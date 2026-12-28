@@ -34,8 +34,9 @@ use vib_models::free_body::ArrowScale;
 use vib_models::live_fluid::{self as lf, CAPACITY, Hold, Kind, LiveFluid, Mode};
 use vib_models::plot::Curve;
 use vib_models::stepping::Budget;
-use vib_models::text::{box_number, box_text, fmt, number};
+use vib_models::text::{fmt, number};
 
+use crate::controls;
 use crate::data::ThemeData;
 use crate::drawn::free_body;
 use crate::fluid_drawn::{FluidDid, FluidPaint, FluidView};
@@ -400,40 +401,6 @@ impl FluidPage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    #[allow(clippy::too_many_arguments)]
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-        enabled: bool,
-    ) -> bool {
-        let v = ui.visuals(); // the Python's rich text, ρ<sub>s</sub>, on one line
-        let job = rich::job(label, v.text_color(), v.strong_text_color(), f32::INFINITY);
-        let l = ui.add(egui::Label::new(job).extend());
-        let speed = (*value).abs().max(range.0.abs().max(1e-3)) * 0.005;
-        let r = ui.add_enabled(
-            enabled,
-            egui::DragValue::new(value)
-                .range(range.0..=range.1)
-                .speed(speed)
-                .max_decimals(digits)
-                .custom_formatter(move |v, _| box_text(v, digits))
-                .custom_parser(box_number)
-                .suffix(suffix),
-        );
-        let name = rich::plain(label.trim_end_matches(':'));
-        let r = r.labelled_by(l.id);
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, enabled, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     fn combo(ui: &mut egui::Ui, label: &str, at: &mut usize, names: &[&str], tip: &str) -> bool {
         let l = ui.label(label);
         let before = *at;
@@ -491,36 +458,21 @@ impl FluidPage {
             ui.strong("The cylinder");
             egui::Grid::new("the cylinder").num_columns(2).show(ui, |ui| {
                 let s = &mut self.state;
-                let mut p = Self::number(
-                    ui,
-                    "Density ρ<sub>s</sub>:",
-                    &mut s.density,
-                    (100.0, 20000.0),
-                    0,
-                    " kg/m³",
-                    &tips["density"],
-                    true,
-                );
-                p |= Self::number(
-                    ui,
-                    "Stiffness k:",
-                    &mut s.stiffness,
-                    (100.0, 1e6),
-                    0,
-                    " N/m",
-                    &tips["stiffness"],
-                    true,
-                );
-                p |= Self::number(
-                    ui,
-                    "Damping c:",
-                    &mut s.damping,
-                    (0.0, 1000.0),
-                    2,
-                    " N·s/m",
-                    &tips["damping"],
-                    true,
-                );
+                let mut p = controls::Number::new("Density ρ<sub>s</sub>:", &mut s.density, (100.0, 20000.0))
+                    .digits(0)
+                    .suffix(" kg/m³")
+                    .tip(&tips["density"])
+                    .show(ui);
+                p |= controls::Number::new("Stiffness k:", &mut s.stiffness, (100.0, 1e6))
+                    .digits(0)
+                    .suffix(" N/m")
+                    .tip(&tips["stiffness"])
+                    .show(ui);
+                p |= controls::Number::new("Damping c:", &mut s.damping, (0.0, 1000.0))
+                    .digits(2)
+                    .suffix(" N·s/m")
+                    .tip(&tips["damping"])
+                    .show(ui);
                 let mut fluid = FLUIDS.iter().position(|f| *f == s.fluid).unwrap_or(0);
                 if Self::combo(ui, "Fluid:", &mut fluid, &FLUID_NAMES, &tips["fluid"]) {
                     s.fluid = FLUIDS[fluid];
@@ -531,16 +483,12 @@ impl FluidPage {
                 p |= r.changed();
                 rich::tip(r, &tips["walled"]);
                 ui.end_row();
-                p |= Self::number(
-                    ui,
-                    "Pipe R<sub>o</sub>/R:",
-                    &mut s.ratio,
-                    (1.02, 20.0),
-                    3,
-                    "",
-                    &tips["ratio"],
-                    s.walled,
-                );
+                p |= controls::Number::new("Pipe R<sub>o</sub>/R:", &mut s.ratio, (1.02, 20.0))
+                    .digits(3)
+                    .suffix("")
+                    .tip(&tips["ratio"])
+                    .enabled(s.walled)
+                    .show(ui);
                 if p {
                     what = what.or(Some(Changed::Params));
                 }
@@ -549,27 +497,21 @@ impl FluidPage {
             ui.strong("The tank");
             egui::Grid::new("the tank").num_columns(2).show(ui, |ui| {
                 let s = &mut self.state;
-                let mut p = Self::number(
-                    ui,
-                    "Length L:",
-                    &mut s.length,
-                    (0.5, 5.0),
-                    2,
-                    " m",
-                    &tips["length"],
-                    true,
-                );
-                p |= Self::number(ui, "Depth d:", &mut s.depth, (0.0, 3.0), 3, " m", &tips["depth"], true);
-                p |= Self::number(
-                    ui,
-                    "Screens ζ<sub>d</sub>:",
-                    &mut s.screens,
-                    (0.1, 30.0),
-                    1,
-                    " %",
-                    &tips["screens"],
-                    true,
-                );
+                let mut p = controls::Number::new("Length L:", &mut s.length, (0.5, 5.0))
+                    .digits(2)
+                    .suffix(" m")
+                    .tip(&tips["length"])
+                    .show(ui);
+                p |= controls::Number::new("Depth d:", &mut s.depth, (0.0, 3.0))
+                    .digits(3)
+                    .suffix(" m")
+                    .tip(&tips["depth"])
+                    .show(ui);
+                p |= controls::Number::new("Screens ζ<sub>d</sub>:", &mut s.screens, (0.1, 30.0))
+                    .digits(1)
+                    .suffix(" %")
+                    .tip(&tips["screens"])
+                    .show(ui);
                 if p {
                     what = what.or(Some(Changed::Params));
                 }
@@ -580,26 +522,16 @@ impl FluidPage {
             ui.strong("The structure");
             egui::Grid::new("the structure").num_columns(2).show(ui, |ui| {
                 let s = &mut self.state;
-                let mut p = Self::number(
-                    ui,
-                    "Mass M:",
-                    &mut s.structure_mass,
-                    (1.0, 100.0),
-                    2,
-                    " t",
-                    &tips["structure_mass"],
-                    true,
-                );
-                p |= Self::number(
-                    ui,
-                    "Frequency f<sub>s</sub>:",
-                    &mut s.structure_hz,
-                    (0.1, 2.0),
-                    3,
-                    " Hz",
-                    &tips["structure_hz"],
-                    true,
-                );
+                let mut p = controls::Number::new("Mass M:", &mut s.structure_mass, (1.0, 100.0))
+                    .digits(2)
+                    .suffix(" t")
+                    .tip(&tips["structure_mass"])
+                    .show(ui);
+                p |= controls::Number::new("Frequency f<sub>s</sub>:", &mut s.structure_hz, (0.1, 2.0))
+                    .digits(3)
+                    .suffix(" Hz")
+                    .tip(&tips["structure_hz"])
+                    .show(ui);
                 if p {
                     what = what.or(Some(Changed::Params));
                 }
@@ -607,16 +539,12 @@ impl FluidPage {
                 let mut e = Self::combo(ui, "Drive:", &mut mode, &MODE_NAMES, &tips["mode"]);
                 s.mode = MODES[mode];
                 let driven = s.mode == Mode::Drive;
-                e |= Self::number(
-                    ui,
-                    "Frequency f:",
-                    &mut s.freq_hz,
-                    (0.05, 5.0),
-                    3,
-                    " Hz",
-                    &tips["freq"],
-                    driven,
-                );
+                e |= controls::Number::new("Frequency f:", &mut s.freq_hz, (0.05, 5.0))
+                    .digits(3)
+                    .suffix(" Hz")
+                    .tip(&tips["freq"])
+                    .enabled(driven)
+                    .show(ui);
                 if e {
                     what = what.or(Some(Changed::Excitation));
                 }

@@ -32,9 +32,10 @@ use vib_models::live_forcing::{self as lf, F, Harmonics, LiveForcing, PulsePeak,
 use vib_models::periodic::{WAVES, Wave};
 use vib_models::plot::Curve;
 use vib_models::stepping::Budget;
-use vib_models::text::{box_number, box_text, fmt, number};
+use vib_models::text::{fmt, number};
 use vib_models::transient::{KINDS, PulseKind};
 
+use crate::controls;
 use crate::controls::action_toggle;
 use crate::data::ThemeData;
 use crate::drawn::{BodyView, Did, Paint, free_body};
@@ -414,38 +415,6 @@ impl ForcingPage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    #[allow(clippy::too_many_arguments)]
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-        enabled: bool,
-    ) -> bool {
-        let l = ui.label(label);
-        let speed = (*value).abs().max(range.0.abs().max(1e-3)) * 0.005;
-        let r = ui.add_enabled(
-            enabled,
-            egui::DragValue::new(value)
-                .range(range.0..=range.1)
-                .speed(speed)
-                .max_decimals(digits)
-                .custom_formatter(move |v, _| box_text(v, digits))
-                .custom_parser(box_number)
-                .suffix(suffix),
-        );
-        let name = label.trim_end_matches(':').to_string();
-        let r = r.labelled_by(l.id);
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     fn combo<T: Copy + PartialEq>(
         ui: &mut egui::Ui,
         label: &str,
@@ -497,27 +466,21 @@ impl ForcingPage {
         ui.strong("Oscillator");
         egui::Grid::new("oscillator").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
-            let mut system = Self::number(ui, "Mass m:", &mut s.mass, (0.01, 1e4), 3, " kg", &tips["mass"], true);
-            system |= Self::number(
-                ui,
-                "Stiffness k:",
-                &mut s.stiffness,
-                (0.01, 1e8),
-                2,
-                " N/m",
-                &tips["stiffness"],
-                true,
-            );
-            system |= Self::number(
-                ui,
-                "Damping c:",
-                &mut s.damping,
-                (0.0, 1e6),
-                3,
-                " N·s/m",
-                &tips["damping"],
-                true,
-            );
+            let mut system = controls::Number::new("Mass m:", &mut s.mass, (0.01, 1e4))
+                .digits(3)
+                .suffix(" kg")
+                .tip(&tips["mass"])
+                .show(ui);
+            system |= controls::Number::new("Stiffness k:", &mut s.stiffness, (0.01, 1e8))
+                .digits(2)
+                .suffix(" N/m")
+                .tip(&tips["stiffness"])
+                .show(ui);
+            system |= controls::Number::new("Damping c:", &mut s.damping, (0.0, 1e6))
+                .digits(3)
+                .suffix(" N·s/m")
+                .tip(&tips["damping"])
+                .show(ui);
             if system {
                 what = Some(Changed::System);
             }
@@ -536,32 +499,22 @@ impl ForcingPage {
             } else {
                 ("Force F:", " N")
             };
-            Self::number(
-                ui,
-                label,
-                &mut s.amplitude,
-                (-1e6, 1e6),
-                4,
-                unit,
-                &tips["amplitude"],
-                true,
-            );
+            controls::Number::new(label, &mut s.amplitude, (-1e6, 1e6))
+                .digits(4)
+                .suffix(unit)
+                .tip(&tips["amplitude"])
+                .show(ui);
             if s.kind.has_duration() {
                 let label = if s.kind == PulseKind::Ramp {
                     "Rise time T:"
                 } else {
                     "Length T:"
                 };
-                Self::number(
-                    ui,
-                    label,
-                    &mut s.duration,
-                    (0.001, 100.0),
-                    4,
-                    " s",
-                    &tips["duration"],
-                    true,
-                );
+                controls::Number::new(label, &mut s.duration, (0.001, 100.0))
+                    .digits(4)
+                    .suffix(" s")
+                    .tip(&tips["duration"])
+                    .show(ui);
             }
         });
         ui.horizontal_wrapped(|ui| {
@@ -584,27 +537,18 @@ impl ForcingPage {
             } else {
                 ("Height F:", " N")
             };
-            wave |= Self::number(
-                ui,
-                label,
-                &mut s.wave_amplitude,
-                (0.0, 1e6),
-                4,
-                unit,
-                &tips["wave_amplitude"],
-                true,
-            );
+            wave |= controls::Number::new(label, &mut s.wave_amplitude, (0.0, 1e6))
+                .digits(4)
+                .suffix(unit)
+                .tip(&tips["wave_amplitude"])
+                .show(ui);
             let tuned = s.tune > 0;
-            wave |= Self::number(
-                ui,
-                "Frequency f₀:",
-                &mut s.freq_hz,
-                (0.01, 1e3),
-                4,
-                " Hz",
-                &tips["freq"],
-                !tuned,
-            );
+            wave |= controls::Number::new("Frequency f₀:", &mut s.freq_hz, (0.01, 1e3))
+                .digits(4)
+                .suffix(" Hz")
+                .tip(&tips["freq"])
+                .enabled(!tuned)
+                .show(ui);
             let l = ui.label("f₀ = fₙ /");
             let mut tune = s.tune as f64;
             let r = ui
@@ -631,7 +575,11 @@ impl ForcingPage {
             rich::tip(r, &tips["tune"]);
             ui.end_row();
             if s.wave == Wave::Pulses {
-                wave |= Self::number(ui, "Duty d:", &mut s.duty, (0.01, 0.99), 2, "", &tips["duty"], true);
+                wave |= controls::Number::new("Duty d:", &mut s.duty, (0.01, 0.99))
+                    .digits(2)
+                    .suffix("")
+                    .tip(&tips["duty"])
+                    .show(ui);
             }
             if wave {
                 what = what.or(Some(Changed::Wave));

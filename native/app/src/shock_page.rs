@@ -39,8 +39,9 @@ use vib_models::shock_trials::{
 };
 use vib_models::shock_views::{self as view, BuildingView, DesignView, SpectrumView};
 use vib_models::stepping::Budget;
-use vib_models::text::{box_number, box_text, number};
+use vib_models::text::number;
 
+use crate::controls;
 use crate::data::ThemeData;
 use crate::drawn::free_body_named;
 use crate::look::color;
@@ -383,41 +384,6 @@ impl ShockPage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    /// A number box in a form's grid, labelled `label` and named `name`: whether it changed.
-    #[allow(clippy::too_many_arguments)]
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        name: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-        enabled: bool,
-    ) -> bool {
-        let l = rich::line(ui, label, false); // the Python's rich text: a<sub>g</sub>
-        let speed = (*value).abs().max(range.0.abs().max(0.1)) * 0.005;
-        let r = ui
-            .add_enabled(
-                enabled,
-                egui::DragValue::new(value)
-                    .range(range.0..=range.1)
-                    .speed(speed)
-                    .max_decimals(digits)
-                    .custom_formatter(move |v, _| box_text(v, digits))
-                    .custom_parser(box_number)
-                    .suffix(suffix),
-            )
-            .labelled_by(l.id);
-        let name = name.to_string();
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     /// A combo box in a form's grid, labelled `label` and named `name`, over `items`: whether it changed.
     fn combo(ui: &mut egui::Ui, label: &str, name: &str, at: &mut usize, items: &[String], tip: &str) -> bool {
         let l = ui.label(label);
@@ -468,31 +434,25 @@ impl ShockPage {
                 }
                 changed = Some("input");
             }
-            if Self::number(
-                ui,
-                "Peak:",
-                "Peak",
-                &mut s.peak,
-                (0.1, 1000.0),
-                2,
-                " g",
-                &t_peak,
-                !s.quake,
-            ) {
+            if controls::Number::new("Peak:", &mut s.peak, (0.1, 1000.0))
+                .name("Peak")
+                .digits(2)
+                .suffix(" g")
+                .tip(&t_peak)
+                .enabled(!s.quake)
+                .show(ui)
+            {
                 changed = Some("peak");
             }
             let mut ms = s.duration.unwrap_or(100.0);
-            if Self::number(
-                ui,
-                "Duration:",
-                "Duration",
-                &mut ms,
-                (0.1, 2000.0),
-                2,
-                " ms",
-                &t_duration,
-                !s.quake,
-            ) {
+            if controls::Number::new("Duration:", &mut ms, (0.1, 2000.0))
+                .name("Duration")
+                .digits(2)
+                .suffix(" ms")
+                .tip(&t_duration)
+                .enabled(!s.quake)
+                .show(ui)
+            {
                 s.duration = Some(ms);
                 changed = Some("duration");
             }
@@ -504,7 +464,13 @@ impl ShockPage {
 
         ui.strong("The row");
         egui::Grid::new("shock row").num_columns(2).show(ui, |ui| {
-            if Self::number(ui, "Q:", "Q", &mut s.q, (1.0, 200.0), 1, "", &t_q, true) {
+            if controls::Number::new("Q:", &mut s.q, (1.0, 200.0))
+                .name("Q")
+                .digits(1)
+                .suffix("")
+                .tip(&t_q)
+                .show(ui)
+            {
                 changed = Some("q");
             }
             let floors = building(&s, &self.chain).map_or(self.chain.n(), |b| b.n());
@@ -932,20 +898,20 @@ impl ShockPage {
         let mut changed = false;
         ui.strong("The design spectrum");
         egui::Grid::new("shock design").num_columns(2).show(ui, |ui| {
-            changed |= Self::number(
-                ui,
-                "a<sub>g</sub>:",
-                "ag",
-                &mut s.pga,
-                (0.05, 1.0),
-                2,
-                " g",
-                &t_pga,
-                true,
-            );
+            changed |= controls::Number::new("a<sub>g</sub>:", &mut s.pga, (0.05, 1.0))
+                .name("ag")
+                .digits(2)
+                .suffix(" g")
+                .tip(&t_pga)
+                .show(ui);
             let items: Vec<String> = GROUND.iter().map(|g| g.0.to_string()).collect();
             changed |= Self::combo(ui, "Ground:", "Ground", &mut s.ground, &items, &t_ground);
-            changed |= Self::number(ui, "ζ:", "ζ", &mut s.zeta_design, (1.0, 30.0), 1, " %", &t_zeta, true);
+            changed |= controls::Number::new("ζ:", &mut s.zeta_design, (1.0, 30.0))
+                .name("ζ")
+                .digits(1)
+                .suffix(" %")
+                .tip(&t_zeta)
+                .show(ui);
             let l = ui.label("Record:");
             let mut record = s.record as usize;
             let r = ui

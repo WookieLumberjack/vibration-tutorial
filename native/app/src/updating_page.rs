@@ -36,13 +36,14 @@ use vib_models::live_updating::{LiveUpdating, MAX_STEPS};
 use vib_models::model_updating::{Kind, Source};
 use vib_models::plot::Curve;
 use vib_models::stepping::Budget;
-use vib_models::text::{box_number, box_text, number};
+use vib_models::text::number;
 use vib_models::updating_trials::{
     self as trials, KINDS, SEED, SPEEDS, TAB_CORRELATION, TAB_SENSORS, TAB_UPDATING, UpdatingState,
 };
 use vib_models::updating_views::{self as view, HEADERS, MODE_COLORS};
 
 use crate::chain_drawn::{ChainDid, ChainPaint, ChainState, ChainView, Grips, MAX_SWING, Sensors};
+use crate::controls;
 use crate::data::ThemeData;
 use crate::drawn::free_body_named;
 use crate::look::color;
@@ -502,39 +503,6 @@ impl UpdatingPage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    /// A number box in a form's grid, labelled `label` and named `name`: whether it changed.
-    #[allow(clippy::too_many_arguments)]
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        name: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-    ) -> bool {
-        let l = ui.label(label);
-        let speed = (*value).abs().max(range.0.max(1e-3)) * 0.005;
-        let r = ui
-            .add(
-                egui::DragValue::new(value)
-                    .range(range.0..=range.1)
-                    .speed(speed)
-                    .max_decimals(digits)
-                    .custom_formatter(move |v, _| box_text(v, digits))
-                    .custom_parser(box_number)
-                    .suffix(suffix),
-            )
-            .labelled_by(l.id);
-        let name = name.to_string();
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     /// A combo box of `items` (their names), named `name`: whether it changed.
     fn pick<T: Copy + PartialEq>(
         ui: &mut egui::Ui,
@@ -669,7 +637,13 @@ impl UpdatingPage {
             ] {
                 let mut v = self.element_value(name);
                 let title = label.trim_end_matches(':');
-                if Self::number(ui, label, title, &mut v, range, digits, suffix, &tips[key]) {
+                if controls::Number::new(label, &mut v, range)
+                    .name(title)
+                    .digits(digits)
+                    .suffix(suffix)
+                    .tip(&tips[key])
+                    .show(ui)
+                {
                     element_change = Some((name, v));
                 }
             }
@@ -704,16 +678,13 @@ impl UpdatingPage {
                 .labelled_by(l.id);
             rich::tip(r, &tips["kinds"]);
             ui.end_row();
-            if Self::number(
-                ui,
-                "Regularization λ:",
-                "Regularization λ",
-                &mut self.state.regularization,
-                (0.0, 1e3),
-                2,
-                "",
-                &tips["regularization"],
-            ) {
+            if controls::Number::new("Regularization λ:", &mut self.state.regularization, (0.0, 1e3))
+                .name("Regularization λ")
+                .digits(2)
+                .suffix("")
+                .tip(&tips["regularization"])
+                .show(ui)
+            {
                 what = Some(Changed::Run);
             }
         });

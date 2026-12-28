@@ -30,8 +30,9 @@ use vib_models::gyroscope_views::{
 use vib_models::live_top::{AXIS, CENTRE, CONTACT, LiveTop, MARK, MOMENTUM, N_COLUMNS, col};
 use vib_models::plot::Curve;
 use vib_models::stepping::{Budget, Stepper};
-use vib_models::text::{box_number, box_text, number};
+use vib_models::text::number;
 
+use crate::controls;
 use crate::data::ThemeData;
 use crate::gyroscope_drawn::{TopDid, TopFrame, TopPaint, TopView};
 use crate::look::color;
@@ -383,42 +384,6 @@ impl GyroscopePage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    /// A number box named `label` in a form's grid, showing `value` × `k` (mm for m): whether it changed.
-    #[allow(clippy::too_many_arguments)]
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        value: &mut f64,
-        k: f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-    ) -> bool {
-        let l = ui.label(label);
-        let mut shown = *value * k;
-        let speed = shown.abs().max(range.0.abs().max(1e-3)) * 0.005;
-        let r = ui.add(
-            egui::DragValue::new(&mut shown)
-                .range(range.0..=range.1)
-                .speed(speed)
-                .max_decimals(digits)
-                .custom_formatter(move |v, _| box_text(v, digits))
-                .custom_parser(box_number)
-                .suffix(suffix),
-        );
-        let name = label.trim_end_matches(':').to_string();
-        let r = r.labelled_by(l.id);
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        if changed {
-            *value = shown / k;
-        }
-        changed
-    }
-
     /// A combo box of `items` (their names), named `label`, in a form's grid: whether it changed.
     fn combo<T: Copy + PartialEq>(
         ui: &mut egui::Ui,
@@ -486,7 +451,12 @@ impl GyroscopePage {
             if !ball && Self::combo(ui, "Shape:", &mut s.shape, &SHAPES, |v| v.name().into(), &tips["shape"]) {
                 what = Some(Field::LetGo);
             }
-            if Self::number(ui, "Mass m:", &mut s.mass, 1.0, (0.001, 100.0), 3, " kg", &tips["mass"]) {
+            if controls::Number::new("Mass m:", &mut s.mass, (0.001, 100.0))
+                .digits(3)
+                .suffix(" kg")
+                .tip(&tips["mass"])
+                .show(ui)
+            {
                 what = what.or(Some(Field::Live));
             }
             let square = s.shape == Shape::Square && !ball;
@@ -497,78 +467,69 @@ impl GyroscopePage {
             } else {
                 ("Disk radius r:", &tips["radius"])
             };
-            if Self::number(ui, label, &mut s.radius, 1e3, (1.0, 500.0), 2, " mm", tip) {
+            if controls::Number::new(label, &mut s.radius, (1.0, 500.0))
+                .digits(2)
+                .suffix(" mm")
+                .tip(tip)
+                .scale(1e3)
+                .show(ui)
+            {
                 what = what.or(Some(Field::Live));
             }
             if !ball
-                && Self::number(
-                    ui,
-                    "Height l:",
-                    &mut s.height,
-                    1e3,
-                    (1.0, 500.0),
-                    1,
-                    " mm",
-                    &tips["height"],
-                )
+                && controls::Number::new("Height l:", &mut s.height, (1.0, 500.0))
+                    .digits(1)
+                    .suffix(" mm")
+                    .tip(&tips["height"])
+                    .scale(1e3)
+                    .show(ui)
             {
                 what = what.or(Some(Field::Live));
             }
             if s.setting == Setting::Table
-                && Self::number(
-                    ui,
-                    "Tip radius R:",
-                    &mut s.tip_radius,
-                    1e3,
-                    (0.5, 100.0),
-                    1,
-                    " mm",
-                    &tips["tip_radius"],
-                )
+                && controls::Number::new("Tip radius R:", &mut s.tip_radius, (0.5, 100.0))
+                    .digits(1)
+                    .suffix(" mm")
+                    .tip(&tips["tip_radius"])
+                    .scale(1e3)
+                    .show(ui)
             {
                 what = Some(Field::LetGo);
             }
             if ball {
-                if Self::number(
-                    ui,
-                    "Weight below center:",
-                    &mut s.low,
-                    1e3,
-                    (0.0, 100.0),
-                    2,
-                    " mm",
-                    &tips["low"],
-                ) {
+                if controls::Number::new("Weight below center:", &mut s.low, (0.0, 100.0))
+                    .digits(2)
+                    .suffix(" mm")
+                    .tip(&tips["low"])
+                    .scale(1e3)
+                    .show(ui)
+                {
                     what = Some(Field::LetGo);
                 }
-                if Self::number(ui, "I₁/I₃:", &mut s.ratio, 1.0, (0.1, 3.0), 2, "", &tips["ratio"]) {
+                if controls::Number::new("I₁/I₃:", &mut s.ratio, (0.1, 3.0))
+                    .digits(2)
+                    .suffix("")
+                    .tip(&tips["ratio"])
+                    .show(ui)
+                {
                     what = Some(Field::LetGo);
                 }
             }
             if !cup
-                && Self::number(
-                    ui,
-                    "Friction μ:",
-                    &mut s.friction,
-                    1.0,
-                    (0.0, 2.0),
-                    3,
-                    "",
-                    &tips["friction"],
-                )
+                && controls::Number::new("Friction μ:", &mut s.friction, (0.0, 2.0))
+                    .digits(3)
+                    .suffix("")
+                    .tip(&tips["friction"])
+                    .show(ui)
             {
                 what = what.or(Some(Field::Live));
             }
-            if Self::number(
-                ui,
-                "Gravity g:",
-                &mut s.gravity,
-                1.0,
-                (0.0, 100.0),
-                2,
-                " m/s²",
-                &tips["gravity"],
-            ) {
+            if controls::Number::new("Gravity g:", &mut s.gravity, (0.0, 100.0))
+                .digits(2)
+                .suffix(" m/s²")
+                .tip(&tips["gravity"])
+                .show(ui)
+            {
                 what = what.or(Some(Field::Live));
             }
         });
@@ -581,19 +542,20 @@ impl GyroscopePage {
 
         ui.strong("Let go");
         egui::Grid::new("gyroscope let go").num_columns(2).show(ui, |ui| {
-            if Self::number(
-                ui,
-                "Spin ω₃:",
-                &mut s.spin_rpm,
-                1.0,
-                (-20000.0, 20000.0),
-                0,
-                " rpm",
-                &tips["spin"],
-            ) {
+            if controls::Number::new("Spin ω₃:", &mut s.spin_rpm, (-20000.0, 20000.0))
+                .digits(0)
+                .suffix(" rpm")
+                .tip(&tips["spin"])
+                .show(ui)
+            {
                 what = Some(Field::LetGo);
             }
-            if Self::number(ui, "Tilt θ₀:", &mut s.tilt, 1.0, (0.1, 179.0), 1, "°", &tips["tilt"]) {
+            if controls::Number::new("Tilt θ₀:", &mut s.tilt, (0.1, 179.0))
+                .digits(1)
+                .suffix("°")
+                .tip(&tips["tilt"])
+                .show(ui)
+            {
                 what = Some(Field::LetGo);
             }
             if cup {
@@ -608,16 +570,11 @@ impl GyroscopePage {
                     what = Some(Field::LetGo);
                 }
                 if s.launch == Launch::Set
-                    && Self::number(
-                        ui,
-                        "φ̇₀:",
-                        &mut s.precession,
-                        1.0,
-                        (-500.0, 500.0),
-                        2,
-                        " rad/s",
-                        &tips["precession"],
-                    )
+                    && controls::Number::new("φ̇₀:", &mut s.precession, (-500.0, 500.0))
+                        .digits(2)
+                        .suffix(" rad/s")
+                        .tip(&tips["precession"])
+                        .show(ui)
                 {
                     what = Some(Field::LetGo);
                 }

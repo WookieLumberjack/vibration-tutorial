@@ -36,7 +36,8 @@ use vib_models::stepping::Budget;
 use vib_models::text::number;
 
 use crate::bases_drawn::{ChainPaint, ChainView, Did};
-use crate::bases_page::{BasesPage, theme_paint};
+use crate::bases_page::theme_paint;
+use crate::controls;
 use crate::data::ThemeData;
 use crate::page::Page;
 use crate::plots::{self, line, still};
@@ -400,12 +401,12 @@ impl StatePage {
         let mut changed = false;
         egui::Grid::new("masses").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
-            changed |= BasesPage::number(ui, "Mass m₁:", &mut s.m1, (0.05, 100.0), 3, " kg", &tips["m1"]);
-            changed |= BasesPage::number(ui, "Mass m₂:", &mut s.m2, (0.05, 100.0), 3, " kg", &tips["m2"]);
-            changed |= BasesPage::number(ui, "Spring k₁:", &mut s.k1, (1.0, 1e5), 1, " N/m", &tips["k1"]);
-            changed |= BasesPage::number(ui, "Coupling k₂:", &mut s.k2, (0.0, 1e5), 1, " N/m", &tips["k2"]);
-            changed |= BasesPage::number(ui, "Spring k₃:", &mut s.k3, (1.0, 1e5), 1, " N/m", &tips["k3"]);
-            changed |= BasesPage::number(ui, "Each damper c:", &mut s.c, (0.0, 100.0), 3, " N·s/m", &tips["c"]);
+            changed |= controls::number(ui, "Mass m₁:", &mut s.m1, (0.05, 100.0), 3, " kg", &tips["m1"]);
+            changed |= controls::number(ui, "Mass m₂:", &mut s.m2, (0.05, 100.0), 3, " kg", &tips["m2"]);
+            changed |= controls::number(ui, "Spring k₁:", &mut s.k1, (1.0, 1e5), 1, " N/m", &tips["k1"]);
+            changed |= controls::number(ui, "Coupling k₂:", &mut s.k2, (0.0, 1e5), 1, " N/m", &tips["k2"]);
+            changed |= controls::number(ui, "Spring k₃:", &mut s.k3, (1.0, 1e5), 1, " N/m", &tips["k3"]);
+            changed |= controls::number(ui, "Each damper c:", &mut s.c, (0.0, 100.0), 3, " N·s/m", &tips["c"]);
         });
         if changed {
             self.handled();

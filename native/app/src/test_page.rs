@@ -44,6 +44,7 @@ use vib_models::stepping::Budget;
 use vib_models::text::{box_number, box_text, number};
 
 use crate::chain_drawn::{ChainDid, ChainPaint, ChainState, ChainView, Grips, Sensors};
+use crate::controls;
 use crate::data::ThemeData;
 use crate::drawn::free_body_named;
 use crate::look::color;
@@ -533,37 +534,6 @@ impl ModalTestPage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    #[allow(clippy::too_many_arguments)]
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        name: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-    ) -> bool {
-        let l = ui.label(label);
-        let speed = (*value).abs().max(range.0.max(1e-3)) * 0.005;
-        let r = ui.add(
-            egui::DragValue::new(value)
-                .range(range.0..=range.1)
-                .speed(speed)
-                .max_decimals(digits)
-                .custom_formatter(move |v, _| box_text(v, digits))
-                .custom_parser(box_number)
-                .suffix(suffix),
-        );
-        let name = name.to_string();
-        let r = r.labelled_by(l.id);
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     /// A combo box of `items` (their names), named `name`, labelled `label` in a form's grid: whether it changed.
     fn combo<T: Copy + PartialEq>(
         ui: &mut egui::Ui,
@@ -645,21 +615,24 @@ impl ModalTestPage {
             ] {
                 let mut v = self.element_value(name);
                 let title = label.trim_end_matches(':');
-                if Self::number(ui, label, title, &mut v, range, digits, suffix, &tips[key]) {
+                if controls::Number::new(label, &mut v, range)
+                    .name(title)
+                    .digits(digits)
+                    .suffix(suffix)
+                    .tip(&tips[key])
+                    .show(ui)
+                {
                     element_change = Some((name, v));
                 }
             }
             let s = &mut self.state;
-            if Self::number(
-                ui,
-                "Friction:",
-                "Friction",
-                &mut s.friction,
-                (0.0, 100.0),
-                2,
-                " N",
-                &tips["friction"],
-            ) {
+            if controls::Number::new("Friction:", &mut s.friction, (0.0, 100.0))
+                .name("Friction")
+                .digits(2)
+                .suffix(" N")
+                .tip(&tips["friction"])
+                .show(ui)
+            {
                 what = Some(Changed::Run);
             }
         });
@@ -695,20 +668,23 @@ impl ModalTestPage {
             }
             let hammer = s.exciter == Exciter::Hammer;
             ui.add_enabled_ui(hammer, |ui| {
-                if Self::number(
-                    ui,
-                    "Blow lasts:",
-                    "Blow lasts",
-                    &mut s.tip,
-                    (1.0, 500.0),
-                    0,
-                    " ms",
-                    &tips["tip"],
-                ) {
+                if controls::Number::new("Blow lasts:", &mut s.tip, (1.0, 500.0))
+                    .name("Blow lasts")
+                    .digits(0)
+                    .suffix(" ms")
+                    .tip(&tips["tip"])
+                    .show(ui)
+                {
                     what = what.or(Some(Changed::Run));
                 }
             });
-            if Self::number(ui, "Force:", "Force", &mut s.blow, (0.1, 1e5), 1, " N", &tips["blow"]) {
+            if controls::Number::new("Force:", &mut s.blow, (0.1, 1e5))
+                .name("Force")
+                .digits(1)
+                .suffix(" N")
+                .tip(&tips["blow"])
+                .show(ui)
+            {
                 what = what.or(Some(Changed::Run));
             }
             let l = ui.label("Accelerometers:");

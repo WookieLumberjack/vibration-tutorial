@@ -31,6 +31,7 @@ use vib_models::sdof_session::{PEAK_SECONDS, SdofSession};
 use vib_models::stepping::Stepper;
 use vib_models::text::{box_number, box_text, fmt, fmt_with, number};
 
+use crate::controls;
 use crate::controls::action_toggle;
 use crate::data::ThemeData;
 use crate::drawn::{BodyView, Did, Paint, free_body};
@@ -381,40 +382,13 @@ impl SdofPage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-    ) -> bool {
-        let l = ui.label(label);
-        let speed = (*value).abs().max(range.0.max(1e-3)) * 0.005;
-        let r = ui.add(
-            egui::DragValue::new(value)
-                .range(range.0..=range.1)
-                .speed(speed)
-                .max_decimals(digits)
-                .custom_formatter(move |v, _| box_text(v, digits))
-                .custom_parser(box_number)
-                .suffix(suffix),
-        );
-        let r = r.labelled_by(l.id);
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     fn controls(&mut self, ui: &mut egui::Ui, force: Color32) {
         ui.strong("Oscillator");
         let tips: [String; 6] =
             ["mass", "stiffness", "damping", "model", "friction_mm", "relax"].map(|k| self.tip(k).to_string());
         let mut changed = false;
         egui::Grid::new("oscillator").num_columns(2).show(ui, |ui| {
-            changed |= Self::number(
+            changed |= controls::number(
                 ui,
                 "Mass m:",
                 Field::Mass.get(&mut self.state),
@@ -423,7 +397,7 @@ impl SdofPage {
                 " kg",
                 &tips[0],
             );
-            changed |= Self::number(
+            changed |= controls::number(
                 ui,
                 "Stiffness k:",
                 Field::Stiffness.get(&mut self.state),
@@ -432,7 +406,7 @@ impl SdofPage {
                 " N/m",
                 &tips[1],
             );
-            changed |= Self::number(
+            changed |= controls::number(
                 ui,
                 "Damping c:",
                 Field::Damping.get(&mut self.state),
@@ -456,7 +430,7 @@ impl SdofPage {
             changed |= self.state.model != before;
             ui.end_row();
             if self.state.model == Model::Coulomb {
-                changed |= Self::number(
+                changed |= controls::number(
                     ui,
                     "Friction at X:",
                     Field::FrictionMm.get(&mut self.state),
@@ -467,7 +441,7 @@ impl SdofPage {
                 );
             }
             if self.state.model == Model::Zener {
-                changed |= Self::number(
+                changed |= controls::number(
                     ui,
                     "Zener peak at:",
                     Field::Relax.get(&mut self.state),
@@ -520,7 +494,7 @@ impl SdofPage {
             } else {
                 ("Force F:", " N", 4)
             };
-            drive |= Self::number(
+            drive |= controls::number(
                 ui,
                 name,
                 Field::Amplitude.get(&mut self.state),
@@ -529,7 +503,7 @@ impl SdofPage {
                 unit,
                 &tips[1],
             );
-            freq = Self::number(
+            freq = controls::number(
                 ui,
                 "Frequency:",
                 Field::Freq.get(&mut self.state),

@@ -52,6 +52,7 @@ use vib_models::text::{box_number, box_text, fixed, number};
 
 use crate::builder_drawn;
 use crate::builder_page::rotor_of;
+use crate::controls;
 use crate::data::ThemeData;
 use crate::look::color;
 use crate::page::Page;
@@ -707,47 +708,6 @@ impl MeasurementsPage {
         }
     }
 
-    /// A number box in a form's grid, labelled `label` and named by it: whether it changed.
-    #[allow(clippy::too_many_arguments)]
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-    ) -> bool {
-        ui.label(label);
-        let r = Self::spin(ui, label.trim_end_matches(':'), value, range, digits, suffix, tip);
-        ui.end_row();
-        r.changed()
-    }
-
-    fn spin(
-        ui: &mut egui::Ui,
-        name: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-    ) -> egui::Response {
-        let speed = (*value).abs().max(range.0.max(1e-3)).max(1.0) * 0.005;
-        let r = ui.add(
-            egui::DragValue::new(value)
-                .range(range.0..=range.1)
-                .speed(speed)
-                .max_decimals(digits)
-                .custom_formatter(move |v, _| box_text(v, digits))
-                .custom_parser(box_number)
-                .suffix(suffix),
-        );
-        let name = name.to_string();
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        rich::tip(r, tip)
-    }
-
     /// A combo box of `items` named `name`: whether it changed.
     fn pick<T: Copy + PartialEq>(
         ui: &mut egui::Ui,
@@ -821,16 +781,18 @@ impl MeasurementsPage {
             );
             ui.end_row();
             if single {
-                Self::number(
-                    ui,
-                    "Natural freq.:",
-                    &mut s.fn_,
-                    (600.0, 12000.0),
-                    0,
-                    " rpm",
-                    &tips["fn"],
-                );
-                Self::number(ui, "Damping:", &mut s.zeta, (0.2, 20.0), 1, " %", &tips["zeta"]);
+                controls::Number::new("Natural freq.:", &mut s.fn_, (600.0, 12000.0))
+                    .digits(0)
+                    .suffix(" rpm")
+                    .tip(&tips["fn"])
+                    .floor(1.0)
+                    .show(ui);
+                controls::Number::new("Damping:", &mut s.zeta, (0.2, 20.0))
+                    .digits(1)
+                    .suffix(" %")
+                    .tip(&tips["zeta"])
+                    .floor(1.0)
+                    .show(ui);
                 ui.label("Drive:");
                 Self::pick(
                     ui,
@@ -873,52 +835,83 @@ impl MeasurementsPage {
                 ui.end_row();
                 if custom && let Some((mut a, mut b)) = shown_pair {
                     let was = (a, b);
-                    Self::number(ui, "Probe 1:", &mut a, (-180.0, 180.0), 0, "°", &tips["angle"]);
-                    Self::number(ui, "Probe 2:", &mut b, (-180.0, 180.0), 0, "°", &tips["angle"]);
+                    controls::Number::new("Probe 1:", &mut a, (-180.0, 180.0))
+                        .digits(0)
+                        .suffix("°")
+                        .tip(&tips["angle"])
+                        .floor(1.0)
+                        .show(ui);
+                    controls::Number::new("Probe 2:", &mut b, (-180.0, 180.0))
+                        .digits(0)
+                        .suffix("°")
+                        .tip(&tips["angle"])
+                        .floor(1.0)
+                        .show(ui);
                     if (a, b) != was {
                         pair = Some((a, b));
                     }
                 }
-                Self::number(
-                    ui,
-                    "From bearing:",
-                    &mut s.distance,
-                    (-500.0, 500.0),
-                    0,
-                    " mm",
-                    &tips["distance"],
-                );
-                Self::number(ui, "Top speed:", &mut top, (500.0, 60000.0), 0, " rpm", &top_tip);
+                controls::Number::new("From bearing:", &mut s.distance, (-500.0, 500.0))
+                    .digits(0)
+                    .suffix(" mm")
+                    .tip(&tips["distance"])
+                    .floor(1.0)
+                    .show(ui);
+                controls::Number::new("Top speed:", &mut top, (500.0, 60000.0))
+                    .digits(0)
+                    .suffix(" rpm")
+                    .tip(&top_tip)
+                    .floor(1.0)
+                    .show(ui);
             }
-            Self::number(ui, "Run-up:", &mut s.accel, (10.0, 2000.0), 0, " rpm/s", &tips["accel"]);
-            Self::number(
-                ui,
-                "Coast-down:",
-                &mut s.decel,
-                (10.0, 2000.0),
-                0,
-                " rpm/s",
-                &tips["decel"],
-            );
-            Self::number(ui, "Noise:", &mut s.noise, (0.0, 20.0), 2, " µm", &tips["noise"]);
+            controls::Number::new("Run-up:", &mut s.accel, (10.0, 2000.0))
+                .digits(0)
+                .suffix(" rpm/s")
+                .tip(&tips["accel"])
+                .floor(1.0)
+                .show(ui);
+            controls::Number::new("Coast-down:", &mut s.decel, (10.0, 2000.0))
+                .digits(0)
+                .suffix(" rpm/s")
+                .tip(&tips["decel"])
+                .floor(1.0)
+                .show(ui);
+            controls::Number::new("Noise:", &mut s.noise, (0.0, 20.0))
+                .digits(2)
+                .suffix(" µm")
+                .tip(&tips["noise"])
+                .floor(1.0)
+                .show(ui);
         });
         if !single {
             ui.separator();
             ui.strong("The shaft");
             egui::Grid::new("measure shaft").num_columns(2).show(ui, |ui| {
                 let s = &mut self.state;
-                Self::number(ui, "Bow:", &mut s.bow, (0.0, 200.0), 1, " µm", &tips["bow"]);
-                Self::number(
-                    ui,
-                    "Bow at:",
-                    &mut s.bow_angle,
-                    (-180.0, 180.0),
-                    0,
-                    "°",
-                    &tips["bow_angle"],
-                );
-                Self::number(ui, "Runout:", &mut s.runout, (0.0, 50.0), 1, " µm", &tips["runout"]);
-                Self::number(ui, "Scratch:", &mut s.scratch, (0.0, 50.0), 1, " µm", &tips["scratch"]);
+                controls::Number::new("Bow:", &mut s.bow, (0.0, 200.0))
+                    .digits(1)
+                    .suffix(" µm")
+                    .tip(&tips["bow"])
+                    .floor(1.0)
+                    .show(ui);
+                controls::Number::new("Bow at:", &mut s.bow_angle, (-180.0, 180.0))
+                    .digits(0)
+                    .suffix("°")
+                    .tip(&tips["bow_angle"])
+                    .floor(1.0)
+                    .show(ui);
+                controls::Number::new("Runout:", &mut s.runout, (0.0, 50.0))
+                    .digits(1)
+                    .suffix(" µm")
+                    .tip(&tips["runout"])
+                    .floor(1.0)
+                    .show(ui);
+                controls::Number::new("Scratch:", &mut s.scratch, (0.0, 50.0))
+                    .digits(1)
+                    .suffix(" µm")
+                    .tip(&tips["scratch"])
+                    .floor(1.0)
+                    .show(ui);
             });
         }
         if self.state.system == System::Single && self.state.tab == TAB_MAC {
@@ -1342,15 +1335,14 @@ impl MeasurementsPage {
             );
             if s.tracking == Tracking::Band {
                 ui.label("Settling:");
-                Self::spin(
-                    ui,
-                    "Settling",
-                    &mut s.settling,
-                    (0.05, 10.0),
-                    2,
-                    " s",
-                    &tips["settling"],
-                );
+                controls::Number::new("", &mut s.settling, (0.05, 10.0))
+                    .name("Settling")
+                    .digits(2)
+                    .suffix(" s")
+                    .tip(&tips["settling"])
+                    .floor(1.0)
+                    .alone()
+                    .show(ui);
                 rich::tip(
                     ui.label(egui::RichText::new(view::band_text(s.settling)).weak()),
                     &tips["settling"],
@@ -1543,15 +1535,14 @@ impl MeasurementsPage {
                 &tips["weight"],
             );
             ui.label("Band:");
-            Self::spin(
-                ui,
-                "Band from",
-                &mut s.band_lo,
-                (0.0, 100_000.0),
-                0,
-                " rpm",
-                &tips["band"],
-            );
+            controls::Number::new("", &mut s.band_lo, (0.0, 100_000.0))
+                .name("Band from")
+                .digits(0)
+                .suffix(" rpm")
+                .tip(&tips["band"])
+                .floor(1.0)
+                .alone()
+                .show(ui);
             ui.label("to");
             let r = ui.add(
                 egui::DragValue::new(&mut s.band_hi)

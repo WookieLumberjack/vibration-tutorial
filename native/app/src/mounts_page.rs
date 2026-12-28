@@ -32,8 +32,9 @@ use vib_models::mounts_views::{
 use vib_models::plot::Curve;
 use vib_models::rigid_mounts::{DOF, Excitation, TWO_PI, elastic_centre};
 use vib_models::stepping::Budget;
-use vib_models::text::{box_number, box_text, number};
+use vib_models::text::number;
 
+use crate::controls;
 use crate::controls::action_toggle;
 use crate::data::ThemeData;
 use crate::look::color;
@@ -438,44 +439,6 @@ impl MountsPage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    /// A number box, in the box's unit (`k` box units a state unit): whether it changed.
-    #[allow(clippy::too_many_arguments)]
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        value: &mut f64,
-        k: f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-    ) -> bool {
-        let v = ui.visuals();
-        let job = rich::job(label, v.text_color(), v.strong_text_color(), f32::INFINITY);
-        let l = ui.add(egui::Label::new(job).extend());
-        let mut shown = *value * k;
-        let speed = shown.abs().max(range.0.abs().max(1e-3)) * 0.005;
-        let r = ui.add(
-            egui::DragValue::new(&mut shown)
-                .range(range.0..=range.1)
-                .speed(speed)
-                .max_decimals(digits)
-                .custom_formatter(move |v, _| box_text(v, digits))
-                .custom_parser(box_number)
-                .suffix(suffix),
-        );
-        let name = rich::plain(label).trim_end_matches(':').to_string();
-        let r = r.labelled_by(l.id);
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        if changed {
-            *value = shown / k;
-        }
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     /// An action that stays on until pressed again (`ActionToggle`), greyed while it has nothing to do: whether it
     /// was clicked.
     fn toggle(ui: &mut egui::Ui, on: bool, texts: (&str, &str), enabled: bool, tip: &str, force: Color32) -> bool {
@@ -511,7 +474,13 @@ impl MountsPage {
                 ),
             ];
             for (label, value, k, range, digits, suffix, key) in rows {
-                if Self::number(ui, label, value, k, range, digits, suffix, &tip(key)) {
+                if controls::Number::new(label, value, range)
+                    .digits(digits)
+                    .suffix(suffix)
+                    .tip(&tip(key))
+                    .scale(k)
+                    .show(ui)
+                {
                     set(Changed::System);
                 }
             }
@@ -578,7 +547,13 @@ impl MountsPage {
                 ("Damping ζ:", &mut s.zeta, 1.0, (0.0, 1.0), 3, "", "zeta"),
             ];
             for (label, value, k, range, digits, suffix, key) in rows {
-                if Self::number(ui, label, value, k, range, digits, suffix, &tip(key)) {
+                if controls::Number::new(label, value, range)
+                    .digits(digits)
+                    .suffix(suffix)
+                    .tip(&tip(key))
+                    .scale(k)
+                    .show(ui)
+                {
                     set(Changed::System);
                 }
             }
@@ -605,7 +580,12 @@ impl MountsPage {
             }
             ui.end_row();
             let s = &mut self.state;
-            if Self::number(ui, "Speed:", &mut s.rpm, 1.0, (0.0, 20000.0), 0, " rpm", &tip("rpm")) {
+            if controls::Number::new("Speed:", &mut s.rpm, (0.0, 20000.0))
+                .digits(0)
+                .suffix(" rpm")
+                .tip(&tip("rpm"))
+                .show(ui)
+            {
                 set(Changed::Rpm);
             }
             let load = if s.excitation == Excitation::Unbalance {
@@ -635,20 +615,21 @@ impl MountsPage {
                 ),
             ];
             for (label, value, k, range, digits, suffix, key) in rows {
-                if Self::number(ui, label, value, k, range, digits, suffix, &tip(key)) {
+                if controls::Number::new(label, value, range)
+                    .digits(digits)
+                    .suffix(suffix)
+                    .tip(&tip(key))
+                    .scale(k)
+                    .show(ui)
+                {
                     set(Changed::System);
                 }
             }
-            Self::number(
-                ui,
-                "Run up/down in:",
-                &mut s.ramp,
-                1.0,
-                (0.1, 600.0),
-                1,
-                " s",
-                &tip("ramp"),
-            );
+            controls::Number::new("Run up/down in:", &mut s.ramp, (0.1, 600.0))
+                .digits(1)
+                .suffix(" s")
+                .tip(&tip("ramp"))
+                .show(ui);
         });
         let live = &self.live;
         let up_enabled = self.run_up || live.target < TWO_PI_RPM * self.state.rpm * (1.0 - 1e-9);

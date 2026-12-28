@@ -29,8 +29,9 @@ use vib_models::continuum_views::{
 };
 use vib_models::live_continuum::{At, LiveContinuum, Which, pace};
 use vib_models::stepping::Budget;
-use vib_models::text::{box_number, box_text, number, tint};
+use vib_models::text::{number, tint};
 
+use crate::controls;
 use crate::data::ThemeData;
 use crate::look::color;
 use crate::page::Page;
@@ -489,42 +490,6 @@ impl ContinuumPage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    #[allow(clippy::too_many_arguments)]
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        scale: f64,
-        tip: &str,
-    ) -> bool {
-        let l = ui.label(label);
-        let mut shown = *value / scale;
-        let speed = shown.abs().max(range.0.abs().max(1e-3)) * 0.005;
-        let r = ui
-            .add(
-                egui::DragValue::new(&mut shown)
-                    .range(range.0..=range.1)
-                    .speed(speed)
-                    .max_decimals(digits)
-                    .custom_formatter(move |v, _| box_text(v, digits))
-                    .custom_parser(box_number)
-                    .suffix(suffix),
-            )
-            .labelled_by(l.id);
-        let name = label.trim_end_matches(':').to_string();
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        if changed {
-            *value = shown * scale;
-        }
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     fn combo<T: Copy + PartialEq>(
         ui: &mut egui::Ui,
         id: &str,
@@ -631,7 +596,13 @@ impl ContinuumPage {
                     "depth" => &mut s.depth,
                     _ => &mut s.thickness,
                 };
-                if Self::number(ui, label, value, range, digits, suffix, scale, &tips[tip_key]) {
+                if controls::Number::new(label, value, range)
+                    .digits(digits)
+                    .suffix(suffix)
+                    .tip(&tips[tip_key])
+                    .scale(1.0 / scale)
+                    .show(ui)
+                {
                     changes.push((field, s.clone()));
                 }
             }
@@ -708,16 +679,11 @@ impl ContinuumPage {
             }
             ui.end_row();
             if two
-                && Self::number(
-                    ui,
-                    "Heavy / light:",
-                    &mut s.cell_ratio,
-                    (1.1, 20.0),
-                    2,
-                    "",
-                    1.0,
-                    &tips["cell_ratio"],
-                )
+                && controls::Number::new("Heavy / light:", &mut s.cell_ratio, (1.1, 20.0))
+                    .digits(2)
+                    .suffix("")
+                    .tip(&tips["cell_ratio"])
+                    .show(ui)
             {
                 changes.push(("cell_ratio", s.clone()));
             }
@@ -729,16 +695,12 @@ impl ContinuumPage {
             }
             if s.joint {
                 egui::Grid::new("joint").num_columns(2).show(ui, |ui| {
-                    if Self::number(
-                        ui,
-                        "Impedance ratio:",
-                        &mut s.joint_ratio,
-                        (0.1, 10.0),
-                        2,
-                        "",
-                        1.0,
-                        &tips["joint_ratio"],
-                    ) {
+                    if controls::Number::new("Impedance ratio:", &mut s.joint_ratio, (0.1, 10.0))
+                        .digits(2)
+                        .suffix("")
+                        .tip(&tips["joint_ratio"])
+                        .show(ui)
+                    {
                         changes.push(("joint_ratio", s.clone()));
                     }
                 });
@@ -761,28 +723,21 @@ impl ContinuumPage {
             changes.push(("shake", s.clone()));
         }
         egui::Grid::new("drive").num_columns(2).show(ui, |ui| {
-            if Self::number(
-                ui,
-                "Frequency f:",
-                &mut s.freq_hz,
-                FREQ_BOUNDS,
-                1,
-                " Hz",
-                1.0,
-                &tips["freq"],
-            ) {
+            if controls::Number::new("Frequency f:", &mut s.freq_hz, FREQ_BOUNDS)
+                .digits(1)
+                .suffix(" Hz")
+                .tip(&tips["freq"])
+                .show(ui)
+            {
                 changes.push(("freq_hz", s.clone()));
             }
-            if Self::number(
-                ui,
-                "Damping ζ:",
-                &mut s.damping,
-                (0.0, 50.0),
-                2,
-                " %",
-                0.01,
-                &tips["damping"],
-            ) {
+            if controls::Number::new("Damping ζ:", &mut s.damping, (0.0, 50.0))
+                .digits(2)
+                .suffix(" %")
+                .tip(&tips["damping"])
+                .scale(100.0)
+                .show(ui)
+            {
                 changes.push(("damping", s.clone()));
             }
         });

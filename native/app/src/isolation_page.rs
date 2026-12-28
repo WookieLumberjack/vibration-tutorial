@@ -33,9 +33,10 @@ use vib_models::live_isolation::{self as li, FLOOR_AMPLITUDE, LiveIsolation, Sha
 use vib_models::plot::Curve;
 use vib_models::recorder::{Recorder, Sweep};
 use vib_models::stepping::Budget;
-use vib_models::text::{box_number, box_text, fmt, number};
+use vib_models::text::{fmt, number};
 
 use crate::challenge::ChallengeBox;
+use crate::controls;
 use crate::controls::action_toggle;
 use crate::data::ThemeData;
 use crate::drawn::{Did, free_body_columns};
@@ -483,36 +484,6 @@ impl IsolationPage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    #[allow(clippy::too_many_arguments)]
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-    ) -> bool {
-        let l = ui.label(label);
-        let speed = (*value).abs().max(range.0.max(1e-3)) * 0.005;
-        let r = ui.add(
-            egui::DragValue::new(value)
-                .range(range.0..=range.1)
-                .speed(speed)
-                .max_decimals(digits)
-                .custom_formatter(move |v, _| box_text(v, digits))
-                .custom_parser(box_number)
-                .suffix(suffix),
-        );
-        let name = label.trim_end_matches(':').to_string();
-        let r = r.labelled_by(l.id);
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     /// An action that stays on until pressed again (`ActionToggle`), greyed while it has nothing to do: whether it
     /// was clicked.
     fn toggle(ui: &mut egui::Ui, on: bool, texts: (&str, &str), enabled: bool, tip: &str, force: Color32) -> bool {
@@ -548,13 +519,13 @@ impl IsolationPage {
         ui.strong("Machine");
         egui::Grid::new("machine").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
-            if Self::number(ui, "Mass M:", &mut s.mass, (0.1, 1e6), 1, " kg", &tips["mass"]) {
+            if controls::number(ui, "Mass M:", &mut s.mass, (0.1, 1e6), 1, " kg", &tips["mass"]) {
                 what = Some(Changed::System);
             }
-            if Self::number(ui, "Speed:", &mut s.rpm, (0.0, 1e5), 0, " rpm", &tips["rpm"]) {
+            if controls::number(ui, "Speed:", &mut s.rpm, (0.0, 1e5), 0, " rpm", &tips["rpm"]) {
                 what = Some(Changed::Rpm);
             }
-            if Self::number(
+            if controls::number(
                 ui,
                 "Unbalance mₑe:",
                 &mut s.unbalance,
@@ -565,10 +536,10 @@ impl IsolationPage {
             ) {
                 what = Some(Changed::System);
             }
-            if Self::number(ui, "Inertia block:", &mut s.block, (0.0, 1e6), 1, " kg", &tips["block"]) {
+            if controls::number(ui, "Inertia block:", &mut s.block, (0.0, 1e6), 1, " kg", &tips["block"]) {
                 what = Some(Changed::System);
             }
-            Self::number(ui, "Run up/down in:", &mut s.ramp, (0.1, 600.0), 1, " s", &tips["ramp"]);
+            controls::number(ui, "Run up/down in:", &mut s.ramp, (0.1, 600.0), 1, " s", &tips["ramp"]);
         });
         let live = &self.live;
         let up_enabled = self.run_up || live.target < TWO_PI_RPM * self.state.rpm * (1.0 - 1e-9);
@@ -624,7 +595,7 @@ impl IsolationPage {
             }
             ui.end_row();
             let s = &mut self.state;
-            let mut system = Self::number(
+            let mut system = controls::number(
                 ui,
                 "Static sag δ:",
                 &mut s.deflection_mm,
@@ -633,9 +604,9 @@ impl IsolationPage {
                 " mm",
                 &tips["deflection"],
             );
-            system |= Self::number(ui, "Damping ζ:", &mut s.zeta, (0.0, 2.0), 3, "", &tips["zeta"]);
+            system |= controls::number(ui, "Damping ζ:", &mut s.zeta, (0.0, 2.0), 3, "", &tips["zeta"]);
             if mount == Mount::Relaxation {
-                system |= Self::number(
+                system |= controls::number(
                     ui,
                     "Damper's spring N:",
                     &mut s.stiffness_ratio,
@@ -646,7 +617,7 @@ impl IsolationPage {
                 );
             }
             if mount == Mount::TwoStage {
-                system |= Self::number(
+                system |= controls::number(
                     ui,
                     "Intermediate mass:",
                     &mut s.stage_mass,
@@ -1194,7 +1165,7 @@ impl IsolationPage {
         ui.strong("Design");
         let target_tip = self.tip("target");
         egui::Grid::new("design").num_columns(2).show(ui, |ui| {
-            Self::number(
+            controls::number(
                 ui,
                 "Isolation wanted:",
                 &mut self.state.target,

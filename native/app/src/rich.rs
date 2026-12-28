@@ -198,11 +198,16 @@ pub fn painted(ui: &mut egui::Ui, text: &str, weak: bool, paint: &dyn Fn(&str) -
     ui.add(egui::Label::new(job).wrap())
 }
 
-/// Hover text for a widget, laid out from rich text.
+/// Hover text for a widget, laid out from rich text, and its AccessKit description (read out, not mouse-only).
 pub fn tip(response: egui::Response, text: &str) -> egui::Response {
     if text.is_empty() {
         return response;
     }
+    // Read out too, not mouse-only: the tooltip is the widget's AccessKit description.
+    let said = plain(text);
+    response
+        .ctx
+        .accesskit_node_builder(response.id, |b| b.set_description(said));
     let text = text.to_string();
     response.on_hover_ui(move |ui| {
         ui.set_max_width(320.0);

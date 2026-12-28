@@ -34,8 +34,9 @@ use vib_models::signals_views::{
     self as view, BLOCKS, SCALES, SPAN, Scale, SignalsState, Start, TAB_SENSORS, TAB_SPECTROGRAM, TAB_WINDOWS,
 };
 use vib_models::stepping::Budget;
-use vib_models::text::{box_number, box_text, number};
+use vib_models::text::number;
 
+use crate::controls;
 use crate::data::ThemeData;
 use crate::drawn::{Accelerometer, BodyView, Did, Paint, free_body_named};
 use crate::look::color;
@@ -321,36 +322,6 @@ impl SignalsPage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    #[allow(clippy::too_many_arguments)]
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-    ) -> bool {
-        let l = ui.label(label);
-        let speed = (*value).abs().max(range.0.max(1e-3)) * 0.005;
-        let r = ui.add(
-            egui::DragValue::new(value)
-                .range(range.0..=range.1)
-                .speed(speed)
-                .max_decimals(digits)
-                .custom_formatter(move |v, _| box_text(v, digits))
-                .custom_parser(box_number)
-                .suffix(suffix),
-        );
-        let name = label.trim_end_matches(':').to_string();
-        let r = r.labelled_by(l.id);
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     /// A combo box of `items` (their names), named `label`, in a form's grid: whether it changed.
     fn combo<T: Copy + PartialEq>(
         ui: &mut egui::Ui,
@@ -411,8 +382,8 @@ impl SignalsPage {
         ui.strong("The body");
         egui::Grid::new("body").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
-            let mut body = Self::number(ui, "Mass m:", &mut s.mass, (0.01, 1e4), 3, " kg", &tips["mass"]);
-            body |= Self::number(
+            let mut body = controls::number(ui, "Mass m:", &mut s.mass, (0.01, 1e4), 3, " kg", &tips["mass"]);
+            body |= controls::number(
                 ui,
                 "Stiffness k:",
                 &mut s.stiffness,
@@ -421,7 +392,7 @@ impl SignalsPage {
                 " N/m",
                 &tips["stiffness"],
             );
-            body |= Self::number(
+            body |= controls::number(
                 ui,
                 "Damping c:",
                 &mut s.damping,
@@ -455,21 +426,21 @@ impl SignalsPage {
                 } else {
                     ("f₁:", "f₂:")
                 };
-                force |= Self::number(ui, first, &mut s.f1, (0.1, 1e5), 2, " Hz", &tips["f1"]);
-                force |= Self::number(ui, "Force F₁:", &mut s.force1, (0.0, 1e4), 4, " N", &tips["force1"]);
-                force |= Self::number(ui, second, &mut s.f2, (0.1, 1e5), 2, " Hz", &tips["f2"]);
+                force |= controls::number(ui, first, &mut s.f1, (0.1, 1e5), 2, " Hz", &tips["f1"]);
+                force |= controls::number(ui, "Force F₁:", &mut s.force1, (0.0, 1e4), 4, " N", &tips["force1"]);
+                force |= controls::number(ui, second, &mut s.f2, (0.1, 1e5), 2, " Hz", &tips["f2"]);
             }
             if tones {
-                force |= Self::number(ui, "Force F₂:", &mut s.force2, (0.0, 1e4), 4, " N", &tips["force2"]);
+                force |= controls::number(ui, "Force F₂:", &mut s.force2, (0.0, 1e4), 4, " N", &tips["force2"]);
             }
             if chirp {
-                force |= Self::number(ui, "Sweep time:", &mut s.sweep, (0.01, 100.0), 2, " s", &tips["sweep"]);
+                force |= controls::number(ui, "Sweep time:", &mut s.sweep, (0.01, 100.0), 2, " s", &tips["sweep"]);
             }
             if s.drive == Drive::Noise {
-                force |= Self::number(ui, "RMS:", &mut s.random, (0.0, 1e4), 3, " N", &tips["random"]);
+                force |= controls::number(ui, "RMS:", &mut s.random, (0.0, 1e4), 3, " N", &tips["random"]);
             }
-            force |= Self::number(ui, "Hammer:", &mut s.hammer, (0.0, 1e5), 1, " N", &tips["hammer"]);
-            force |= Self::number(ui, "Tip T:", &mut s.tip, (0.0001, 0.1), 4, " s", &tips["tip"]);
+            force |= controls::number(ui, "Hammer:", &mut s.hammer, (0.0, 1e5), 1, " N", &tips["hammer"]);
+            force |= controls::number(ui, "Tip T:", &mut s.tip, (0.0001, 0.1), 4, " s", &tips["tip"]);
             if force {
                 what = Some(Changed::Force);
             }
@@ -489,7 +460,7 @@ impl SignalsPage {
         let mut analyzer = false;
         egui::Grid::new("analyzer").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
-            analyzer |= Self::number(ui, "Sample rate fₛ:", &mut s.fs, (16.0, 65536.0), 1, " Hz", &tips["fs"]);
+            analyzer |= controls::number(ui, "Sample rate fₛ:", &mut s.fs, (16.0, 65536.0), 1, " Hz", &tips["fs"]);
         });
         let r = ui.checkbox(&mut self.state.filtered, "Anti-alias filter");
         analyzer |= rich::tip(r, &tips["filtered"]).changed();
@@ -504,7 +475,7 @@ impl SignalsPage {
                 |w| w.name().into(),
                 &tips["window"],
             );
-            analyzer |= Self::number(ui, "Overlap:", &mut s.overlap, (0.0, 75.0), 0, " %", &tips["overlap"]);
+            analyzer |= controls::number(ui, "Overlap:", &mut s.overlap, (0.0, 75.0), 0, " %", &tips["overlap"]);
             let l = ui.label("Averages:");
             let r = ui
                 .add(egui::DragValue::new(&mut s.averages).range(1..=1000).speed(0.2))
@@ -512,7 +483,7 @@ impl SignalsPage {
             r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Averages"));
             analyzer |= rich::tip(r, &tips["averages"]).changed();
             ui.end_row();
-            analyzer |= Self::number(ui, "Noise RMS:", &mut s.noise, (0.0, 1e3), 4, " m/s²", &tips["noise"]);
+            analyzer |= controls::number(ui, "Noise RMS:", &mut s.noise, (0.0, 1e3), 4, " m/s²", &tips["noise"]);
             analyzer |= Self::combo(
                 ui,
                 "Channel:",
@@ -845,7 +816,7 @@ impl SignalsPage {
         let mut changed = false;
         egui::Grid::new("sensor").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
-            changed |= Self::number(
+            changed |= controls::number(
                 ui,
                 "Its mass mₛ:",
                 &mut s.sensor_mass,
@@ -854,8 +825,8 @@ impl SignalsPage {
                 " kg",
                 &tips[0],
             );
-            changed |= Self::number(ui, "Its fₙ:", &mut s.sensor_hz, (1.0, 1e6), 1, " Hz", &tips[1]);
-            changed |= Self::number(ui, "Its damping ζ:", &mut s.sensor_zeta, (0.001, 2.0), 3, "", &tips[2]);
+            changed |= controls::number(ui, "Its fₙ:", &mut s.sensor_hz, (1.0, 1e6), 1, " Hz", &tips[1]);
+            changed |= controls::number(ui, "Its damping ζ:", &mut s.sensor_zeta, (0.001, 2.0), 3, "", &tips[2]);
         });
         if changed {
             self.changed(Changed::Body);

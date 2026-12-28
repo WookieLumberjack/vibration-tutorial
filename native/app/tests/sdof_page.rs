@@ -301,7 +301,7 @@ fn the_trial_buttons_step_through_the_things_to_try_in_order() {
 fn the_boxes_read_as_the_pythons_and_hold_what_they_show() {
     let mut h = harness();
     assert_eq!(
-        h.get_by_label("Mass m:").accesskit_node().value().as_deref(),
+        h.get_by_label("Mass m").accesskit_node().value().as_deref(),
         Some("1 kg")
     );
     h.state_mut().tune();
@@ -309,7 +309,7 @@ fn the_boxes_read_as_the_pythons_and_hold_what_they_show() {
     // a Qt box rounds what's set into it: Tune runs 3.183 Hz, not fₙ = 3.18310 Hz
     assert_eq!(h.state().state.freq_hz, 3.183);
     assert_eq!(
-        h.get_by_label("Frequency:").accesskit_node().value().as_deref(),
+        h.get_by_label("Frequency").accesskit_node().value().as_deref(),
         Some("3.183 Hz")
     );
 }

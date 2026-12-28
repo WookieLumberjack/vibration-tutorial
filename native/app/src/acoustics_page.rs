@@ -42,8 +42,9 @@ use vib_models::live_acoustics::{Kind, LiveAcoustics, pace};
 use vib_models::plot::Curve;
 use vib_models::recorder::Sweep;
 use vib_models::stepping::Budget;
-use vib_models::text::{box_number, box_text, number};
+use vib_models::text::number;
 
+use crate::controls;
 use crate::data::ThemeData;
 use crate::drawn::free_body_columns;
 use crate::look::color;
@@ -467,45 +468,17 @@ impl AcousticsPage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    /// A number box in a form's grid, labelled `label` and named `name`: whether it changed.
-    #[allow(clippy::too_many_arguments)]
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        name: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-        enabled: bool,
-    ) -> bool {
-        let l = ui.add_enabled(enabled, egui::Label::new(label));
-        let speed = (*value).abs().max(range.0.abs().max(1e-3)) * 0.005;
-        let r = ui
-            .add_enabled(
-                enabled,
-                egui::DragValue::new(value)
-                    .range(range.0..=range.1)
-                    .speed(speed)
-                    .max_decimals(digits)
-                    .custom_formatter(move |v, _| box_text(v, digits))
-                    .custom_parser(box_number)
-                    .suffix(suffix),
-            )
-            .labelled_by(l.id);
-        let name = name.to_string();
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, enabled, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     /// The box `f` in a grid row, enabled or not: its field, if it changed.
     fn row(&self, ui: &mut egui::Ui, s: &mut AcousticsState, f: &Field, tip: &str, on: bool) -> Option<&'static str> {
         let (label, name, key, range, digits, unit) = *f;
-        Self::number(ui, label, name, value_of(s, key), range, digits, unit, tip, on).then_some(key)
+        controls::Number::new(label, value_of(s, key), range)
+            .name(name)
+            .digits(digits)
+            .suffix(unit)
+            .tip(tip)
+            .enabled(on)
+            .show(ui)
+            .then_some(key)
     }
 
     /// A combo box in a grid row, labelled `label` and named `name`: the index picked, if it changed.

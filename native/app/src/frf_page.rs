@@ -33,6 +33,7 @@ use vib_models::modal::{ModalResult, modal_analysis};
 use vib_models::plot::Curve;
 use vib_models::text::number;
 
+use crate::controls;
 use crate::data::ThemeData;
 use crate::look;
 use crate::page::Page;
@@ -700,7 +701,14 @@ impl FrfPage {
                 combo(ui, "shape", "Force:", &mut s.shape, &items, &self.tip("shape"));
                 ui.label("Lasting:");
                 let mut ms = s.width * 1e3;
-                if number_box(ui, "Lasting", &mut ms, (10.0, 2000.0), 0, " ms", &self.tip("width")) {
+                if controls::Number::new("", &mut ms, (10.0, 2000.0))
+                    .name("Lasting")
+                    .digits(0)
+                    .suffix(" ms")
+                    .tip(&self.tip("width"))
+                    .alone()
+                    .show(ui)
+                {
                     s.width = ms * 1e-3;
                 }
                 ui.end_row();
@@ -714,20 +722,39 @@ impl FrfPage {
                     &self.tip("measure"),
                 );
                 ui.label("Noise:");
-                number_box(ui, "Noise", &mut s.noise, (0.0, 100.0), 2, " %", &self.tip("noise"));
+                controls::Number::new("", &mut s.noise, (0.0, 100.0))
+                    .name("Noise")
+                    .digits(2)
+                    .suffix(" %")
+                    .tip(&self.tip("noise"))
+                    .alone()
+                    .show(ui);
                 ui.end_row();
                 let items: Vec<(Method, String)> = Method::ALL.iter().map(|v| (*v, v.label().to_string())).collect();
                 combo(ui, "method", "Solved by:", &mut s.method, &items, &self.tip("method"));
                 match s.method {
                     Method::Tikhonov => {
                         ui.label("log₁₀ α:");
-                        number_box(ui, "log₁₀ α", &mut s.log_lam, (-16.0, 6.0), 2, "", &self.tip("lam"));
+                        controls::Number::new("", &mut s.log_lam, (-16.0, 6.0))
+                            .name("log₁₀ α")
+                            .digits(2)
+                            .suffix("")
+                            .tip(&self.tip("lam"))
+                            .alone()
+                            .show(ui);
                         ui.end_row();
                     }
                     Method::Tsvd => {
                         ui.label("Keep q:");
                         let mut keep = s.keep as f64;
-                        if number_box(ui, "Keep q", &mut keep, (1.0, SAMPLES as f64), 0, "", &self.tip("keep")) {
+                        if controls::Number::new("", &mut keep, (1.0, SAMPLES as f64))
+                            .name("Keep q")
+                            .digits(0)
+                            .suffix("")
+                            .tip(&self.tip("keep"))
+                            .alone()
+                            .show(ui)
+                        {
                             s.keep = keep.round() as usize;
                         }
                         ui.end_row();
@@ -787,33 +814,6 @@ fn combo<T: PartialEq + Copy>(
     rich::tip(r, tip);
     ui.end_row();
     *value != before
-}
-
-/// A number box named `name`; whether it changed.
-fn number_box(
-    ui: &mut egui::Ui,
-    name: &str,
-    value: &mut f64,
-    range: (f64, f64),
-    digits: usize,
-    suffix: &str,
-    tip: &str,
-) -> bool {
-    let speed = (range.1 - range.0) * 0.002;
-    let r = ui.add(
-        egui::DragValue::new(value)
-            .range(range.0..=range.1)
-            .speed(speed)
-            .max_decimals(digits)
-            .custom_formatter(move |v, _| vib_models::text::box_text(v, digits))
-            .custom_parser(vib_models::text::box_number)
-            .suffix(suffix),
-    );
-    let name = name.to_string();
-    r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-    let changed = r.changed();
-    rich::tip(r, tip);
-    changed
 }
 
 // ------------------------------------------------------------- the grid, painted

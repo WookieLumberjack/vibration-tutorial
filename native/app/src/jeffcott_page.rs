@@ -29,8 +29,9 @@ use vib_models::plot::Curve;
 use vib_models::rotor_modes::{ANISOTROPIC, CLASSIC, LONG, OFF_CENTER, OVERHUNG};
 use vib_models::rotor_system::RotorSystem;
 use vib_models::stepping::Budget;
-use vib_models::text::{box_number, box_text, number};
+use vib_models::text::number;
 
+use crate::controls;
 use crate::data::ThemeData;
 use crate::look::color;
 use crate::page::Page;
@@ -417,37 +418,6 @@ impl JeffcottPage {
 
     // ------------------------------------------------------------- the left: the controls
 
-    #[allow(clippy::too_many_arguments)]
-    fn number(
-        ui: &mut egui::Ui,
-        label: &str,
-        value: &mut f64,
-        range: (f64, f64),
-        digits: usize,
-        suffix: &str,
-        tip: &str,
-    ) -> bool {
-        let l = ui.label(label);
-        let speed = (*value).abs().max(range.0.max(1e-3)) * 0.005;
-        let r = ui.add(
-            egui::DragValue::new(value)
-                .range(range.0..=range.1)
-                .speed(speed)
-                .max_decimals(digits)
-                .custom_formatter(move |v, _| box_text(v, digits))
-                .custom_parser(box_number)
-                .suffix(suffix),
-        );
-        // named as the Python's box is, its label without the colon
-        let name = label.trim_end_matches(':').to_string();
-        let r = r.labelled_by(l.id);
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     fn controls(&mut self, ui: &mut egui::Ui) {
         ui.strong("Rotor");
         let mut preset_changed = false;
@@ -481,7 +451,7 @@ impl JeffcottPage {
             preset_changed = self.state.preset != before;
             ui.end_row();
             let mut rpm = self.state.running_rpm();
-            if Self::number(ui, "Speed:", &mut rpm, SPEED_RANGE, 0, " rpm", &speed_tip) {
+            if controls::number(ui, "Speed:", &mut rpm, SPEED_RANGE, 0, " rpm", &speed_tip) {
                 self.state.target_rpm = Some(rpm.round());
                 speed_changed = true;
             }
@@ -501,7 +471,7 @@ impl JeffcottPage {
             ui.end_row();
             for (i, b) in boxes.iter().enumerate() {
                 let mut v = b.value;
-                if Self::number(ui, b.label, &mut v, (b.low, b.high), b.decimals, b.unit, b.tip) {
+                if controls::number(ui, b.label, &mut v, (b.low, b.high), b.decimals, b.unit, b.tip) {
                     let d = 10f64.powi(b.decimals as i32);
                     edit = Some((i, (v * d).round() / d));
                 }
@@ -1001,7 +971,7 @@ impl JeffcottPage {
                 .labelled_by(l.id);
             rich::tip(r, &planes_tip);
             ui.end_row();
-            Self::number(
+            controls::number(
                 ui,
                 "Trial weight:",
                 &mut self.trial_weight,
@@ -1010,7 +980,7 @@ impl JeffcottPage {
                 " g·mm",
                 &weight_tip,
             );
-            Self::number(
+            controls::number(
                 ui,
                 "At:",
                 &mut self.trial_angle,
