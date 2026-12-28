@@ -103,6 +103,7 @@ pub fn standalone(course: &Course, name: &str, html: &str) -> String {
         symbols(&body, &page_symbols(course, name))
     };
     let id = title_anchor.map_or(String::new(), |a| format!(" id=\"{a}\""));
+    let (body, _, _) = crate::inline_tex::typeset(&body); // after the symbols, which find the spans as written
     let head = format!("<h1{id}>{}</h1>\n{toc}", escape(&title));
     let main = format!("{head}\n{body}\n{}", pager(course, name));
     let katex = body.contains("data-tex=\"");
@@ -423,9 +424,13 @@ fn symbols(body: &str, symbols: &[Symbol]) -> String {
 /// KaTeX's stylesheet and script from the copy beside the notes, and the line that typesets each `.eq`.
 fn katex_head() -> String {
     let options = r#"{"displayMode": true, "throwOnError": false, "strict": "error", "output": "htmlAndMathml"}"#;
+    // Inline maths (N-3) too, each kept as its Unicode if KaTeX can't set it.
+    let inline = r#"{"throwOnError": true, "strict": "ignore", "output": "htmlAndMathml"}"#;
     let typeset = format!(
         "document.querySelectorAll('.eq[data-tex]').forEach(e => {{ katex.render(e.dataset.tex, e, {options}); \
-         e.removeAttribute('role'); e.removeAttribute('aria-label') }})"
+         e.removeAttribute('role'); e.removeAttribute('aria-label') }}); \
+         document.querySelectorAll('.m[data-tex]').forEach(e => {{ try {{ katex.render(e.dataset.tex, e, {inline}) }} \
+         catch (err) {{}} }})"
     );
     format!(
         "<link rel=\"stylesheet\" href=\"katex/katex.min.css\">\n<script defer src=\"katex/katex.min.js\" onload=\"{}\"></script>\n",

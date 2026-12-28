@@ -55,6 +55,7 @@ main > .search { max-width: 28rem; margin: 0 0 1.5em; }
   .side { position: static; max-height: none; }
 }
 .m { font-family: 'STIX Two Text', serif; white-space: nowrap; font-size: var(--inline-maths); }
+.m .katex { font-size: 1.1em; }  /* KaTeX's 1.21em of the text in all, not again over .m's own size (N-3) */
 .eq > svg, .fig > svg { max-width: 100%; height: auto; }  /* not KaTeX's own: its radicals are SVGs */
 .eq[data-tex] { display: block; text-align: center; margin: 0.5em 0; overflow-x: auto; overflow-y: hidden; }
 .fig { display: block; text-align: center; margin: 1em 0; }
