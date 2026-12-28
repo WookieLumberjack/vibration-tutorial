@@ -53,6 +53,9 @@
 //!
 //! Working on it: no Python, no I/O, nothing that doesn't build for wasm32-unknown-unknown (CI builds
 //! `examples/size.rs` there and holds it to a size budget). Name each model after the Python it mirrors.
+//!
+//! With the `serde` feature (the app turns it on), each page's state reads from its exported JSON by derive
+//! (`plain`), not by indexing the JSON by hand.
 
 pub mod acoustics_problems;
 pub mod acoustics_trials;
@@ -198,6 +201,7 @@ pub mod pendulum_problems;
 pub mod pendulum_trials;
 pub mod pendulum_views;
 pub mod periodic;
+pub mod plain;
 pub mod plot;
 pub mod practice;
 pub mod presets;

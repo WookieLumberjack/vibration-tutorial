@@ -27,6 +27,8 @@ pub enum Matrix {
     G,
 }
 
+crate::plain_by_name!(Matrix, |n: &str| MATRICES.into_iter().find(|m| m.name() == n));
+
 pub const MATRICES: [Matrix; 4] = [Matrix::K, Matrix::M, Matrix::C, Matrix::G];
 
 impl Matrix {
@@ -63,6 +65,8 @@ pub enum Start {
     Mode,
 }
 
+crate::plain_by_name!(Start, |n: &str| STARTS.into_iter().find(|s| s.name() == n));
+
 pub const STARTS: [Start; 4] = [Start::Rest, Start::RunUp, Start::Speed, Start::Mode];
 
 impl Start {
@@ -88,9 +92,11 @@ impl Start {
 
 /// The page's state (`BuilderState`).
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
 pub struct BuilderState {
     pub name: String,
     pub note: String,
+    #[cfg_attr(feature = "serde", serde(skip))] // read by the page (`trial`)
     pub rotor: Rotor,
     /// rpm: the speed it runs at, or heads for.
     pub rpm: f64,
@@ -101,6 +107,7 @@ pub struct BuilderState {
     pub mode: usize,
     pub tab: usize,
     /// The part tinted on the Assembly tab, its free body drawn.
+    #[cfg_attr(feature = "serde", serde(skip))] // read by the page (`trial`)
     pub picked: Option<Selection>,
     pub matrix: Matrix,
     /// m: parts and cuts snap to it.

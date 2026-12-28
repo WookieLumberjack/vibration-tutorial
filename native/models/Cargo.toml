@@ -16,8 +16,14 @@ faer = { version = "0.24.4", default-features = false, features = ["std"] }
 # Transforms of any length (`filters::dft`: the Hilbert envelope, the inverse real transform) by mixed radix where
 # a radix-2 one with Bluestein's chirp took 76 ms on a 4 s record (#922); plain Rust, its SIMD found at run time.
 rustfft = "6.4.1"
+# Optional (the app turns it on): the trials' plain form read by derive (`plain`), in place of a page indexing
+# its JSON by hand (#950 B1).
+serde = { version = "1", features = ["derive"], optional = true }
 # The kernels' matrix exponential and steps (linear and with friction), which the simulator builds on.
 vib-kernels = { path = "../kernels" }
+
+[features]
+serde = ["dep:serde"]
 
 [dev-dependencies]
 serde_json = "1"

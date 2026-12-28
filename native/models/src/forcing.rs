@@ -17,6 +17,8 @@ pub enum ForceKind {
     Chirp,
 }
 
+crate::plain_by_name!(ForceKind, crate::sim_trials::kind_from_key);
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct ForceSettings {
     pub target: usize, // the mass a force pushes (0-based)

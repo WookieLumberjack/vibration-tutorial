@@ -95,35 +95,7 @@ point lands. Press again to stop.";
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `IsolationTrial`).
 pub fn trial(v: &Value) -> IsolationTrial {
-    let d = IsolationTrial::default();
-    let f = |k: &str, dv: f64| v[k].as_f64().unwrap_or(dv);
-    IsolationTrial {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        deflection_mm: f("deflection_mm", d.deflection_mm),
-        zeta: f("zeta", d.zeta),
-        mount: v["mount"].as_str().and_then(Mount::from_name).unwrap_or(d.mount),
-        stiffness_ratio: f("stiffness_ratio", d.stiffness_ratio),
-        stage_mass: f("stage_mass", d.stage_mass),
-        block: f("block", d.block),
-        rpm: f("rpm", d.rpm),
-        ramp: f("ramp", d.ramp),
-        tab: v["tab"].as_u64().map_or(d.tab, |t| t as usize),
-        mass: f("mass", d.mass),
-        unbalance: f("unbalance", d.unbalance),
-        shaking: if v["shaking"].as_u64() == Some(1) {
-            Shaking::Floor
-        } else {
-            Shaking::Machine
-        },
-        target: f("target", d.target),
-        theory: v["theory"].as_bool().unwrap_or(false),
-        start: match v["start"].as_u64() {
-            Some(0) => Some(Start::Run),
-            Some(1) => Some(Start::RunUp),
-            _ => None,
-        },
-    }
+    crate::data::trial(v)
 }
 
 /// A field a grip or a box sets.

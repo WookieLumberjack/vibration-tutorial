@@ -70,9 +70,6 @@ const THEORY: &str = "<p>The notes, with their equations and figures, open in th
 bar, or F1.</p>";
 const CLEAR_TIP: &str = "<p>Forget the landed points, the sweep's dots and the chart's points.</p>";
 
-/// The sweeps as the export names them (`Sweep`'s Python names), in `SWEEPS`' order.
-const SWEEP_KEYS: [&str; 5] = ["HOLD", "UP", "DOWN", "UP_DOWN", "DOWN_UP"];
-
 fn speed_text(s: f64) -> String {
     format!("{}×", number(s, 3))
 }
@@ -83,28 +80,7 @@ fn round3(x: f64) -> f64 {
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `DuffingTrial`): a field it leaves out, the default's.
 pub fn trial(v: &Value) -> DuffingState {
-    let d = DuffingState::default();
-    let f = |k: &str, dv: f64| v[k].as_f64().unwrap_or(dv);
-    DuffingState {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        mode: v["mode"].as_str().and_then(Mode::from_text).unwrap_or(d.mode),
-        mass: f("mass", d.mass),
-        stiffness: f("stiffness", d.stiffness),
-        damping: f("damping", d.damping),
-        cubic: f("cubic", d.cubic),
-        force: f("force", d.force),
-        pump: f("pump", d.pump),
-        freq_hz: f("freq_hz", d.freq_hz),
-        sweep: v["sweep"]
-            .as_str()
-            .and_then(|s| SWEEP_KEYS.iter().position(|k| *k == s))
-            .map_or(d.sweep, |i| SWEEPS[i]),
-        pluck_mm: f("pluck_mm", d.pluck_mm),
-        upper: v["upper"].as_bool().unwrap_or(d.upper),
-        theory: v["theory"].as_bool().unwrap_or(d.theory),
-        tab: v["tab"].as_u64().map_or(d.tab, |x| x as usize),
-    }
+    crate::data::trial(v)
 }
 
 /// What a control changed this frame (`_on_field`'s groups).

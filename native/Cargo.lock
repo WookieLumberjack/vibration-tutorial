@@ -3843,6 +3843,7 @@ version = "0.1.0"
 dependencies = [
  "faer",
  "rustfft",
+ "serde",
  "serde_json",
  "vib-kernels",
 ]

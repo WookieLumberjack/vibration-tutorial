@@ -30,6 +30,8 @@ pub enum Scheme {
     Euler,
 }
 
+crate::plain_by_name!(Scheme, Scheme::from_key);
+
 pub const SCHEMES: [Scheme; 7] = [
     Scheme::Foh,
     Scheme::Central,

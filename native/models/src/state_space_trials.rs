@@ -47,6 +47,7 @@ pub const SNAP: f64 = 0.05; // a dragged shape within this of its plot's half-wi
 
 /// The page's state.
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
 pub struct StateTrial {
     pub name: String,
     pub note: String,

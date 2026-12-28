@@ -27,7 +27,7 @@ use egui_plot::{HLine, LineStyle, PlotImage, PlotPoint, VLine};
 use serde_json::Value;
 use vib_models::diagnostics::{BearingFault, Casing, GearFault};
 use vib_models::diagnostics_trials::{
-    DiagnosticsTrial, PLAYBACK, RAMP, REAL_TIME, TAB_GEAR, TAB_RUNUP, TAB_SHAFT, TRIP, VIEW_CEPSTRUM, VIEW_MESH, VIEWS,
+    DiagnosticsTrial, PLAYBACK, RAMP, TAB_GEAR, TAB_RUNUP, TAB_SHAFT, TRIP, VIEW_CEPSTRUM, VIEW_MESH, VIEWS,
 };
 use vib_models::diagnostics_views::{
     self as view, GearView, MAP_DB, MAP_TOP_HZ, MAP_TOP_ORDER, MapImage, RunUpView, STRIP_S, ShaftView, TOP_HZ,
@@ -75,44 +75,7 @@ const VIRIDIS: [(u8, u8, u8); 5] = [
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `DiagnosticsTrial`).
 pub fn trial(v: &Value) -> DiagnosticsTrial {
-    let d = DiagnosticsTrial::default();
-    let f = |k: &str, x: f64| v[k].as_f64().unwrap_or(x);
-    let u = |k: &str, x: usize| v[k].as_u64().map_or(x, |n| n as usize);
-    let name = |k: &str| v[k].as_str().unwrap_or("NONE").to_string();
-    DiagnosticsTrial {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        rpm: f("rpm", d.rpm),
-        teeth: u("teeth", d.teeth as usize) as u32,
-        gear: match name("gear").as_str() {
-            "ECCENTRIC" => GearFault::Eccentric,
-            "CRACK" => GearFault::Crack,
-            _ => GearFault::None,
-        },
-        bearing: match name("bearing").as_str() {
-            "OUTER" => BearingFault::Outer,
-            "INNER" => BearingFault::Inner,
-            "BALL" => BearingFault::Ball,
-            _ => BearingFault::None,
-        },
-        shaft: match name("shaft").as_str() {
-            "CRACK" => ShaftFault::Crack,
-            "RUB" => ShaftFault::Rub,
-            "MORTON" => ShaftFault::Morton,
-            _ => ShaftFault::None,
-        },
-        noise: f("noise", d.noise),
-        run_to: f("run_to", d.run_to),
-        run_s: f("run_s", d.run_s),
-        run: v["run"].as_bool().unwrap_or(false),
-        low: f("low", d.low),
-        high: f("high", d.high),
-        resonance: f("resonance", d.resonance),
-        mode: f("mode", d.mode),
-        tab: u("tab", d.tab),
-        view: u("view", d.view),
-        playback: u("playback", REAL_TIME),
-    }
+    crate::data::trial(v)
 }
 
 fn speed_text(s: f64) -> String {

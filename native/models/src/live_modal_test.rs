@@ -927,3 +927,6 @@ fn rfft(x: &[f64]) -> Vec<c64> {
     a.truncate(x.len() / 2 + 1);
     a
 }
+
+// The trials' plain form (`plain`).
+crate::plain_by_name!(Exciter, Exciter::from_name);

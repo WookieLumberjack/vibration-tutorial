@@ -38,6 +38,8 @@ pub enum Setting {
     Tippe,
 }
 
+crate::plain_by_name!(Setting, [Setting::Cup, Setting::Table, Setting::Tippe]);
+
 pub const SETTINGS: [Setting; 3] = [Setting::Cup, Setting::Table, Setting::Tippe];
 
 impl Setting {
@@ -52,6 +54,7 @@ impl Setting {
 
 /// The page's state (`GyroTrial`, its prediction left to the trial box).
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
 pub struct GyroState {
     pub name: String,
     pub note: String,

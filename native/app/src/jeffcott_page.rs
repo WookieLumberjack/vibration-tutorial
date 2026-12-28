@@ -23,7 +23,7 @@ use faer::c64;
 use serde_json::Value;
 use vib_models::free_body::ArrowScale;
 use vib_models::jeffcott::{self, BalanceLog, Body, CampbellView, ResponseView};
-use vib_models::jeffcott_trials::{JeffcottTrial, PLAYBACK, REAL_TIME, TAB_BALANCING, TAB_CAMPBELL, TAB_RESPONSE};
+use vib_models::jeffcott_trials::{JeffcottTrial, PLAYBACK, TAB_BALANCING, TAB_CAMPBELL, TAB_RESPONSE};
 use vib_models::live_rotor::LiveRotor;
 use vib_models::plot::Curve;
 use vib_models::rotor_modes::{ANISOTROPIC, CLASSIC, LONG, OFF_CENTER, OVERHUNG};
@@ -60,37 +60,7 @@ const CORRECTED: &str = "The correction is on: read it again.";
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `JeffcottTrial`; no trial sets a whole rotor).
 pub fn trial(v: &Value) -> JeffcottTrial {
-    let o = |k: &str| v[k].as_f64();
-    let u = |k: &str, d: usize| v[k].as_u64().map_or(d, |x| x as usize);
-    let d = JeffcottTrial::default();
-    JeffcottTrial {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        preset: v["preset"].as_str().unwrap_or(CLASSIC).into(),
-        length: o("length"),
-        diameter: o("diameter"),
-        position: o("position"),
-        disc_mass: o("disc_mass"),
-        internal_damping: o("internal_damping"),
-        kx: o("kx"),
-        ky: o("ky"),
-        cx: o("cx"),
-        target_rpm: o("target_rpm"),
-        top_rpm: o("top_rpm"),
-        rotor: None,
-        unbalance: o("unbalance"),
-        unbalance_angle: o("unbalance_angle"),
-        skew: o("skew"),
-        element: u("element", d.element),
-        station: u("station", d.station),
-        direction: v["direction"].as_str().unwrap_or("x").into(),
-        tab: u("tab", d.tab),
-        theory: v["theory"].as_bool().unwrap_or(false),
-        polar: v["polar"].as_bool().unwrap_or(false),
-        playback: u("playback", REAL_TIME),
-        planes: u("planes", 1),
-        ramp: o("ramp").unwrap_or(d.ramp),
-    }
+    crate::data::trial(v)
 }
 
 fn speed_text(s: f64) -> String {

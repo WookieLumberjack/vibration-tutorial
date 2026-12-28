@@ -61,56 +61,7 @@ const PICARD_TITLE: &str = "G's singular values s<sub>i</sub> and the data's |u<
 
 /// A state from its plain JSON (`plain(FrfTrial)`, the export's).
 pub fn trial(v: &Value) -> FrfTrial {
-    let d = FrfTrial::default();
-    let list = |k: &str| -> Vec<f64> {
-        v[k].as_array()
-            .map(|a| a.iter().filter_map(Value::as_f64).collect())
-            .unwrap_or_default()
-    };
-    let indices = |k: &str| -> Vec<usize> {
-        v[k].as_array()
-            .map(|a| a.iter().filter_map(Value::as_u64).map(|i| i as usize).collect())
-            .unwrap_or_default()
-    };
-    let named = |k: &str| v[k].as_str().unwrap_or("").to_string();
-    FrfTrial {
-        name: named("name"),
-        note: named("note"),
-        output: v["output"].as_u64().map_or(d.output, |i| i as usize),
-        inputs: {
-            let i = indices("inputs");
-            if i.is_empty() { d.inputs.clone() } else { i }
-        },
-        quantity: Quantity::ALL
-            .into_iter()
-            .find(|q| q.name() == named("quantity"))
-            .unwrap_or(d.quantity),
-        unticked: indices("unticked"),
-        damping: list("damping"),
-        expansion: [Expansion::Exact, Expansion::Classical]
-            .into_iter()
-            .find(|e| e.name() == named("expansion"))
-            .unwrap_or(d.expansion),
-        show_terms: v["show_terms"].as_bool().unwrap_or(false),
-        stiffness: list("stiffness"),
-        shape: Shape::ALL
-            .into_iter()
-            .find(|s| s.name() == named("shape"))
-            .unwrap_or(d.shape),
-        width: v["width"].as_f64().unwrap_or(d.width),
-        measure: Output::ALL
-            .into_iter()
-            .find(|o| o.name() == named("measure"))
-            .unwrap_or(d.measure),
-        noise: v["noise"].as_f64().unwrap_or(d.noise),
-        method: Method::ALL
-            .into_iter()
-            .find(|m| m.name() == named("method"))
-            .unwrap_or(d.method),
-        log_lam: v["log_lam"].as_f64().unwrap_or(d.log_lam),
-        keep: v["keep"].as_u64().map_or(d.keep, |k| k as usize),
-        tab: v["tab"].as_u64().map_or(d.tab, |t| t as usize),
-    }
+    crate::data::trial(v)
 }
 
 /// `t`'s Forces tab numbers as its boxes hold them (the Python's spin boxes round what they're given): log₁₀ α and

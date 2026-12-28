@@ -143,31 +143,7 @@ pub(crate) fn theme_paint(theme: &ThemeData) -> impl Fn(&str) -> Color32 + use<>
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `BasesTrial`).
 pub fn trial(v: &Value) -> BasesTrial {
-    let d = BasesTrial::default();
-    let f = |k: &str, dv: f64| v[k].as_f64().unwrap_or(dv);
-    let b = |k: &str, dv: bool| v[k].as_bool().unwrap_or(dv);
-    let pair = |k: &str, dv: [f64; 2]| match v[k].as_array() {
-        Some(a) if a.len() == 2 => [a[0].as_f64().unwrap_or(dv[0]), a[1].as_f64().unwrap_or(dv[1])],
-        _ => dv,
-    };
-    BasesTrial {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        m1: f("m1", d.m1),
-        m2: f("m2", d.m2),
-        k1: f("k1", d.k1),
-        k2: f("k2", d.k2),
-        k3: f("k3", d.k3),
-        c: f("c", d.c),
-        v1: pair("v1", d.v1),
-        v2: pair("v2", d.v2),
-        rail: b("rail", d.rail),
-        modes: b("modes", d.modes),
-        weighted: b("weighted", d.weighted),
-        theory: b("theory", d.theory),
-        pluck: pair("pluck", d.pluck),
-        tab: v["tab"].as_u64().map_or(d.tab, |n| n as usize),
-    }
+    crate::data::trial(v)
 }
 
 /// A grip's field in the state.

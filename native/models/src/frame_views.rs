@@ -48,6 +48,8 @@ pub enum Matrix {
     C,
 }
 
+crate::plain_by_name!(Matrix, Matrix::from_key);
+
 pub const MATRICES: [Matrix; 3] = [Matrix::K, Matrix::M, Matrix::C];
 
 impl Matrix {
@@ -89,6 +91,8 @@ pub enum Color {
     Bending,
 }
 
+crate::plain_by_name!(Color, Color::from_key);
+
 pub const COLORS: [Color; 3] = [Color::Plain, Color::Axial, Color::Bending];
 
 impl Color {
@@ -121,6 +125,8 @@ pub enum Start {
     Damped,
 }
 
+crate::plain_by_name!(Start, Start::from_key);
+
 pub const STARTS: [Start; 3] = [Start::Rest, Start::Mode, Start::Damped];
 
 impl Start {
@@ -147,7 +153,9 @@ impl Start {
 
 /// The page's state (`FrameState`), less its name, note and prediction (the export's).
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
 pub struct FrameState {
+    #[cfg_attr(feature = "serde", serde(skip))] // read by the page (`trial`)
     pub frame: Frame,
     pub mode: usize, // the mode picked (from 0)
     pub start: Start,

@@ -24,6 +24,8 @@ pub enum PulseKind {
     HalfSine,
 }
 
+crate::plain_by_name!(PulseKind, PulseKind::from_name);
+
 pub const KINDS: [PulseKind; 5] = [
     PulseKind::Impulse,
     PulseKind::Step,

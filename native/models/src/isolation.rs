@@ -53,6 +53,8 @@ impl Mount {
     }
 }
 
+crate::plain_by_name!(Mount, Mount::from_name);
+
 /// A machine of mass M (kg) with an unbalance mₑe (kg·m), running at `rpm`, on mounts (`Isolator`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Isolator {

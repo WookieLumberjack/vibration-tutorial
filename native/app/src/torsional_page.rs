@@ -113,21 +113,9 @@ pub fn train_from(v: &Value) -> DriveTrain {
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `TorsionalTrial`).
 pub fn trial(v: &Value) -> TorsionalState {
-    let d = TorsionalState::default();
-    let u = |k: &str, dv: usize| v[k].as_u64().map_or(dv, |n| n as usize);
-    TorsionalState {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        preset: v["preset"].as_str().unwrap_or(&d.preset).into(),
-        train: (!v["train"].is_null()).then(|| train_from(&v["train"])),
-        motor: v["motor"].as_str().and_then(MotorKind::from_name).unwrap_or(d.motor),
-        rpm: v["rpm"].as_f64().unwrap_or(d.rpm),
-        element: u("element", d.element),
-        harmonic: u("harmonic", d.harmonic),
-        playback: u("playback", d.playback),
-        tab: u("tab", d.tab),
-        theory: v["theory"].as_bool().unwrap_or(d.theory),
-    }
+    let mut t: TorsionalState = crate::data::trial(v);
+    t.train = (!v["train"].is_null()).then(|| train_from(&v["train"]));
+    t
 }
 
 /// A dense pair of curves as each pixel column's lowest low and highest high, in turn: drawn as a line, egui_plot

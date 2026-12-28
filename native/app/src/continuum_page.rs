@@ -25,7 +25,7 @@ use serde_json::Value;
 use vib_models::continuum::{End, Kind, ends};
 use vib_models::continuum_views::{
     self as view, BodyView, ContinuumState, Curve as ViewCurve, LEFT_ENDS, MASSES, MEDIA, Masses, Medium, PlateView,
-    SECTIONS, Start, TAB_DENSITY, TAB_DISPERSION, TAB_ERRORS,
+    SECTIONS, TAB_DENSITY, TAB_DISPERSION, TAB_ERRORS,
 };
 use vib_models::live_continuum::{At, LiveContinuum, Which, pace};
 use vib_models::stepping::Budget;
@@ -95,66 +95,8 @@ struct Press {
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `ContinuumState`): its state, name and note.
 pub fn trial(v: &Value) -> (ContinuumState, String, String) {
-    let d = ContinuumState::default();
-    let f = |k: &str, dv: f64| v[k].as_f64().unwrap_or(dv);
-    let b = |k: &str, dv: bool| v[k].as_bool().unwrap_or(dv);
-    let end = |k: &str, dv: End| match v[k].as_str() {
-        Some("FIXED") => End::Fixed,
-        Some("CLAMPED") => End::Clamped,
-        Some("PINNED") => End::Pinned,
-        Some("FREE") => End::Free,
-        _ => dv,
-    };
-    let t = ContinuumState {
-        medium: match v["medium"].as_str() {
-            Some("BAR") => Medium::Bar,
-            Some("BEAM") => Medium::Beam,
-            Some("RECT") => Medium::Rect,
-            Some("CIRCLE") => Medium::Circle,
-            _ => Medium::String,
-        },
-        length: f("length", d.length),
-        left: end("left", d.left),
-        right: end("right", d.right),
-        matched: b("matched", d.matched),
-        tension: f("tension", d.tension),
-        line_density: f("line_density", d.line_density),
-        modulus: f("modulus", d.modulus),
-        density: f("density", d.density),
-        width: f("width", d.width),
-        depth: f("depth", d.depth),
-        side: f("side", d.side),
-        thickness: f("thickness", d.thickness),
-        thick: b("thick", d.thick),
-        elements: v["elements"].as_u64().map_or(d.elements, |n| n as usize),
-        masses: match v["masses"].as_str() {
-            Some("CONSISTENT") => Masses::Consistent,
-            Some("MIXED") => Masses::Mixed,
-            Some("TWO") => Masses::Two,
-            _ => Masses::Lumped,
-        },
-        cell_ratio: f("cell_ratio", d.cell_ratio),
-        joint: b("joint", d.joint),
-        joint_at: f("joint_at", d.joint_at),
-        joint_ratio: f("joint_ratio", d.joint_ratio),
-        damping: f("damping", d.damping),
-        start: match v["start"].as_str() {
-            Some("PLUCK") => Start::Pluck,
-            Some("TAP") => Start::Tap,
-            _ => Start::Rest,
-        },
-        start_at: f("start_at", d.start_at),
-        shake: b("shake", d.shake),
-        amplitude: f("amplitude", d.amplitude),
-        freq_hz: f("freq_hz", d.freq_hz),
-        drive_x: f("drive_x", d.drive_x),
-        drive_y: f("drive_y", d.drive_y),
-        mode: v["mode"].as_u64().map_or(d.mode, |n| n as usize),
-        tab: v["tab"].as_u64().map_or(d.tab, |n| n as usize),
-        theory: b("theory", d.theory),
-    };
     let s = |k: &str| v[k].as_str().unwrap_or_default().to_string();
-    (t, s("name"), s("note"))
+    (crate::data::trial(v), s("name"), s("note"))
 }
 
 pub struct ContinuumPage {

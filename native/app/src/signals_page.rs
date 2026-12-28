@@ -27,11 +27,11 @@ use eframe::egui::{self, Color32, Stroke};
 use egui_plot::{LineStyle, MarkerShape, PlotImage, PlotPoint, PlotPoints, Polygon, VLine};
 use serde_json::Value;
 use vib_models::free_body::{ArrowScale, FreeBody};
-use vib_models::live_signals::{CHANNELS, Channel, DRIVES, Drive, LiveSignals};
+use vib_models::live_signals::{CHANNELS, DRIVES, Drive, LiveSignals};
 use vib_models::plot::Curve;
-use vib_models::signals::{WINDOWS, Window};
+use vib_models::signals::WINDOWS;
 use vib_models::signals_views::{
-    self as view, BLOCKS, SCALES, SPAN, Scale, SignalsState, Start, TAB_SENSORS, TAB_SPECTROGRAM, TAB_WINDOWS,
+    self as view, BLOCKS, SCALES, SPAN, SignalsState, TAB_SENSORS, TAB_SPECTROGRAM, TAB_WINDOWS,
 };
 use vib_models::stepping::Budget;
 use vib_models::text::number;
@@ -72,65 +72,8 @@ pub enum Changed {
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `SignalsState`): its state, name and note.
 pub fn trial(v: &Value) -> (SignalsState, String, String) {
-    let n = |k: &str| v[k].as_f64().unwrap_or_else(|| panic!("{k}"));
-    let u = |k: &str| v[k].as_u64().unwrap_or_else(|| panic!("{k}")) as usize;
-    let b = |k: &str| v[k].as_bool().unwrap_or_else(|| panic!("{k}"));
     let s = |k: &str| v[k].as_str().unwrap_or_default().to_string();
-    let t = SignalsState {
-        mass: n("mass"),
-        stiffness: n("stiffness"),
-        damping: n("damping"),
-        sensor_mass: n("sensor_mass"),
-        sensor_hz: n("sensor_hz"),
-        sensor_zeta: n("sensor_zeta"),
-        drive: match v["drive"].as_str() {
-            Some("NONE") => Drive::None,
-            Some("TONES") => Drive::Tones,
-            Some("CHIRP") => Drive::Chirp,
-            Some("NOISE") => Drive::Noise,
-            d => panic!("a drive {d:?}"),
-        },
-        f1: n("f1"),
-        force1: n("force1"),
-        f2: n("f2"),
-        force2: n("force2"),
-        sweep: n("sweep"),
-        random: n("random"),
-        hammer: n("hammer"),
-        tip: n("tip"),
-        auto_hit: b("auto_hit"),
-        fs: n("fs"),
-        filtered: b("filtered"),
-        noise: n("noise"),
-        block: u("block"),
-        window: match v["window"].as_str() {
-            Some("RECTANGULAR") => Window::Rectangular,
-            Some("HANN") => Window::Hann,
-            Some("FLAT_TOP") => Window::FlatTop,
-            w => panic!("a window {w:?}"),
-        },
-        overlap: n("overlap"),
-        averages: u("averages"),
-        channel: match v["channel"].as_str() {
-            Some("ACCELERATION") => Channel::Acceleration,
-            Some("FORCE") => Channel::Force,
-            c => panic!("a channel {c:?}"),
-        },
-        scale: match v["scale"].as_str() {
-            Some("AMPLITUDE") => Scale::Amplitude,
-            Some("PSD") => Scale::Psd,
-            s => panic!("a scale {s:?}"),
-        },
-        zoom: b("zoom"),
-        tab: u("tab"),
-        start: match v["start"].as_str() {
-            None => None,
-            Some("SETTLED") => Some(Start::Settled),
-            Some("RUN") => Some(Start::Run),
-            s => panic!("a start {s:?}"),
-        },
-    };
-    (t, s("name"), s("note"))
+    (crate::data::trial(v), s("name"), s("note"))
 }
 
 /// The spectrogram's picture as last made: what it was made from (the last block's time, how many, the theme).

@@ -64,29 +64,7 @@ const SCHEMATIC_NAME: &str = "The two subsystems and their coupling";
 
 /// A state from its plain JSON (`plain(CouplingTrial)`, the export's).
 pub fn trial(v: &Value) -> CouplingTrial {
-    let d = CouplingTrial::default();
-    let list = |k: &str, default: &[f64]| -> Vec<f64> {
-        v[k].as_array()
-            .map(|a| a.iter().filter_map(Value::as_f64).collect())
-            .unwrap_or_else(|| default.to_vec())
-    };
-    let named = |k: &str, default: &str| v[k].as_str().unwrap_or(default).to_string();
-    let at = |k: &str, default: usize| v[k].as_u64().map_or(default, |i| i as usize);
-    CouplingTrial {
-        name: named("name", ""),
-        note: named("note", ""),
-        masses: list("masses", &d.masses),
-        springs: list("springs", &d.springs),
-        dampers: list("dampers", &d.dampers),
-        split: at("split", d.split),
-        mode_a: at("mode_a", d.mode_a),
-        mode_b: at("mode_b", d.mode_b),
-        a_mass: named("a_mass", &d.a_mass),
-        residual: v["residual"].as_bool().unwrap_or(d.residual),
-        sweep: named("sweep", &d.sweep),
-        frf_point: named("frf_point", &d.frf_point),
-        tab: at("tab", d.tab),
-    }
+    crate::data::trial(v)
 }
 
 /// A theme role's color by name.

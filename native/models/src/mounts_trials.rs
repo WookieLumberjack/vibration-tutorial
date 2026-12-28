@@ -17,6 +17,8 @@ pub enum Start {
     RunUp,
 }
 
+crate::plain_by_index!(Start, [Start::Run, Start::RunUp]);
+
 /// What the Frequencies tab plots the modes against.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Against {
@@ -26,6 +28,8 @@ pub enum Against {
     Shear,
     Speed,
 }
+
+crate::plain_by_name!(Against, Against::from_name);
 
 impl Against {
     pub const ALL: [Against; 5] = [
@@ -87,6 +91,7 @@ impl Against {
 /// four mounts, the disc it carries, what the Frequencies tab plots against, the curves and theory drawn, the tab, and
 /// how a trial sets it going (`start`, or a mode it lets the box go in, `release`).
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
 pub struct MountsTrial {
     pub name: String,
     pub note: String,

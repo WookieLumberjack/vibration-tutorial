@@ -75,31 +75,7 @@ pub fn grip(name: &str) -> Grip {
 /// A trial from the exported JSON (`core/plain.py`'s form of `PlanningState`), its prediction left to the trial box:
 /// a field it leaves out, the default's.
 pub fn trial(v: &Value) -> PlanningState {
-    let d = PlanningState::default();
-    let list = |k: &str| -> Vec<f64> {
-        v[k].as_array()
-            .map(|a| a.iter().filter_map(Value::as_f64).collect())
-            .unwrap_or_default()
-    };
-    PlanningState {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        masses: list("masses"),
-        springs: list("springs"),
-        dampers: list("dampers"),
-        targets: v["targets"].as_u64().map_or(d.targets, |x| x as usize),
-        sensors: v["sensors"].as_u64().map_or(d.sensors, |x| x as usize),
-        method: v["method"].as_str().and_then(Method::from_key).unwrap_or(d.method),
-        hand: v["hand"]
-            .as_array()
-            .map(|a| a.iter().filter_map(|x| x.as_u64().map(|i| i as usize)).collect())
-            .unwrap_or_default(),
-        force: v["force"].as_i64().unwrap_or(d.force),
-        hz: v["hz"].as_f64(),
-        reference: v["reference"].as_i64().unwrap_or(d.reference),
-        speed: v["speed"].as_f64().unwrap_or(d.speed),
-        tab: v["tab"].as_u64().map_or(d.tab, |t| t as usize),
-    }
+    crate::data::trial(v)
 }
 
 fn opening_chain() -> ChainSystem {

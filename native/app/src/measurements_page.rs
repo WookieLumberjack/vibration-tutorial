@@ -100,61 +100,9 @@ fn text_of(v: &Value) -> String {
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `MeasureState`): a field it leaves out, the default's.
 pub fn trial(v: &Value) -> MeasureState {
-    let d = MeasureState::default();
-    let f = |k: &str, x: f64| v[k].as_f64().unwrap_or(x);
-    let b = |k: &str, x: bool| v[k].as_bool().unwrap_or(x);
-    let u = |k: &str, x: usize| v[k].as_u64().map_or(x, |n| n as usize);
-    let key = |k: &str| v[k].as_str().unwrap_or_default().to_string();
-    MeasureState {
-        name: text_of(&v["name"]),
-        note: text_of(&v["note"]),
-        system: System::from_key(&key("system")).unwrap_or(d.system),
-        fn_: f("fn", d.fn_),
-        zeta: f("zeta", d.zeta),
-        drive: Drive::from_key(&key("drive")).unwrap_or(d.drive),
-        rotor: (!v["rotor"].is_null()).then(|| rotor_of(&v["rotor"])),
-        top_rpm: v["top_rpm"].as_f64(),
-        layout: Layout::from_key(&key("layout")).unwrap_or(d.layout),
-        angles: v["angles"]
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .map(|p| (p[0].as_f64().unwrap_or(0.0), p[1].as_f64().unwrap_or(0.0)))
-                    .collect()
-            })
-            .unwrap_or_default(),
-        distance: f("distance", d.distance),
-        bow: f("bow", d.bow),
-        bow_angle: f("bow_angle", d.bow_angle),
-        runout: f("runout", d.runout),
-        scratch: f("scratch", d.scratch),
-        noise: f("noise", d.noise),
-        accel: f("accel", d.accel),
-        decel: f("decel", d.decel),
-        settling: f("settling", d.settling),
-        tracking: Tracking::from_key(&key("tracking")).unwrap_or(d.tracking),
-        legs: Legs::from_key(&key("legs")).unwrap_or(d.legs),
-        checked: v["checked"]
-            .as_array()
-            .map(|a| a.iter().filter_map(Value::as_u64).map(|k| k as usize).collect())
-            .unwrap_or(d.checked.clone()),
-        sensor: u("sensor", d.sensor),
-        compensate: b("compensate", d.compensate),
-        integrate: b("integrate", d.integrate),
-        weight: Weight::ALL
-            .into_iter()
-            .find(|w| w.key() == key("weight"))
-            .unwrap_or(d.weight),
-        method: Method::from_key(&key("method")).unwrap_or(d.method),
-        forcing: Forcing::ALL
-            .into_iter()
-            .find(|w| w.key() == key("forcing"))
-            .unwrap_or(d.forcing),
-        band_lo: f("band_lo", d.band_lo),
-        band_hi: f("band_hi", d.band_hi),
-        tab: u("tab", d.tab),
-        playback: u("playback", d.playback),
-    }
+    let mut t: MeasureState = crate::data::trial(v);
+    t.rotor = (!v["rotor"].is_null()).then(|| rotor_of(&v["rotor"]));
+    t
 }
 
 /// Whether a field the run depends on changed (`RUN_FIELDS`): the run starts again, held.

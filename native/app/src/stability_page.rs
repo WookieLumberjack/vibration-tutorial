@@ -27,7 +27,7 @@ use vib_models::rotor_modes::{ASYMMETRIC, CLASSIC, FULL_RUB, OIL_WHIRL, PARTIAL_
 use vib_models::rotor_system::RotorSystem;
 use vib_models::stability::{self, SHOWN_ZETA, StabilityView, WaterfallView};
 use vib_models::stability_session::{StabilitySession, boxes_note};
-use vib_models::stability_trials::{PLAYBACK, REAL_TIME, StabilityTrial, TAB_STABILITY, TAB_WATERFALL};
+use vib_models::stability_trials::{PLAYBACK, StabilityTrial, TAB_STABILITY, TAB_WATERFALL};
 use vib_models::stepping::Budget;
 use vib_models::text::number;
 
@@ -82,34 +82,7 @@ marked. A whirl that grows by itself swells here before the run trips.</p>";
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `StabilityTrial`; no trial sets a whole rotor).
 pub fn trial(v: &Value) -> StabilityTrial {
-    let o = |k: &str| v[k].as_f64();
-    let u = |k: &str, d: usize| v[k].as_u64().map_or(d, |x| x as usize);
-    StabilityTrial {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        preset: v["preset"].as_str().unwrap_or(CLASSIC).into(),
-        length: o("length"),
-        diameter: o("diameter"),
-        position: o("position"),
-        disc_mass: o("disc_mass"),
-        internal_damping: o("internal_damping"),
-        kx: o("kx"),
-        ky: o("ky"),
-        cx: o("cx"),
-        target_rpm: o("target_rpm"),
-        top_rpm: o("top_rpm"),
-        rotor: None,
-        seal_c: o("seal_c"),
-        seal_swirl: o("seal_swirl"),
-        seal_kxy: o("seal_kxy"),
-        swirl: o("swirl"),
-        element: u("element", 0),
-        tab: u("tab", TAB_STABILITY),
-        theory: v["theory"].as_bool().unwrap_or(false),
-        log: v["log"].as_bool().unwrap_or(true),
-        playback: u("playback", REAL_TIME),
-        ramp: o("ramp").unwrap_or(200.0),
-    }
+    crate::data::trial(v)
 }
 
 fn speed_text(s: f64) -> String {

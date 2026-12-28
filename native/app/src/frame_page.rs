@@ -191,26 +191,9 @@ pub fn frame_of(v: &Value) -> Frame {
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `FrameState`): its state, name and note.
 pub fn trial(v: &Value) -> (FrameState, String, String) {
-    let d = FrameState::default();
-    let index = |k: &str| v[k].as_u64().map(|n| n as usize);
-    let t = FrameState {
-        frame: frame_of(&v["frame"]),
-        mode: index("mode").unwrap_or(d.mode),
-        start: v["start"].as_str().and_then(Start::from_key).unwrap_or(d.start),
-        tab: index("tab").unwrap_or(d.tab),
-        picked: index("picked"),
-        matrix: v["matrix"].as_str().and_then(Matrix::from_key).unwrap_or(d.matrix),
-        free_only: v["free_only"].as_bool().unwrap_or(d.free_only),
-        grid: v["grid"].as_f64().unwrap_or(d.grid),
-        color: v["color"].as_str().and_then(Color::from_key).unwrap_or(d.color),
-        shake: v["shake"].as_bool().unwrap_or(d.shake),
-        drive_node: index("drive_node"),
-        drive_dof: index("drive_dof").unwrap_or(d.drive_dof),
-        force: v["force"].as_f64().unwrap_or(d.force),
-        freq_hz: v["freq_hz"].as_f64().unwrap_or(d.freq_hz),
-        out: index("out"),
-    };
     let s = |k: &str| v[k].as_str().unwrap_or_default().to_string();
+    let mut t: FrameState = crate::data::trial(v);
+    t.frame = frame_of(&v["frame"]);
     (t, s("name"), s("note"))
 }
 

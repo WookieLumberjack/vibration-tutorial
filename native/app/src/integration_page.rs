@@ -66,26 +66,8 @@ fn grip(name: &str) -> Grip {
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `IntegrationTrial`): its state, name and note.
 pub fn trial(v: &Value) -> (IntegrationTrial, String, String) {
-    let d = IntegrationTrial::default();
-    let f = |k: &str, dv: f64| v[k].as_f64().unwrap_or(dv);
-    let scheme = |k: &str, dv: Scheme| v[k].as_str().and_then(Scheme::from_key).unwrap_or(dv);
-    let t = IntegrationTrial {
-        per_period: f("per_period", d.per_period),
-        mass: f("mass", d.mass),
-        stiffness: f("stiffness", d.stiffness),
-        damping: f("damping", d.damping),
-        stiff_hz: f("stiff_hz", d.stiff_hz),
-        x0: f("x0", d.x0),
-        force: f("force", d.force),
-        freq_hz: f("freq_hz", d.freq_hz),
-        scheme_a: scheme("scheme_a", d.scheme_a),
-        scheme_b: scheme("scheme_b", d.scheme_b),
-        alpha: f("alpha", d.alpha),
-        tab: v["tab"].as_u64().map_or(d.tab, |n| n as usize),
-        theory: v["theory"].as_bool().unwrap_or(false),
-    };
     let s = |k: &str| v[k].as_str().unwrap_or_default().to_string();
-    (t, s("name"), s("note"))
+    (crate::data::trial(v), s("name"), s("note"))
 }
 
 /// What a control changed this frame (`_on_field`'s groups).

@@ -42,6 +42,7 @@ pub fn default_level(kind: Input) -> f64 {
 
 /// The page's state (`RandomState`): its trials, `practice_state()` and `load_setup` all use one.
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
 pub struct RandomState {
     pub name: String,
     pub note: String,

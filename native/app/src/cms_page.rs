@@ -32,7 +32,6 @@ use vib_models::cms_views::{
     convergence_view, frf_view, kept_rows, method_text, methods, methods_header, methods_headers, methods_rows,
     methods_tips, reduce, schematic_view, shape_view, summary,
 };
-use vib_models::forcing::ForceKind;
 use vib_models::modal::{ModalResult, modal_analysis};
 use vib_models::plot::Curve;
 use vib_models::substructure::METHODS;
@@ -68,39 +67,7 @@ const SCHEMATIC_NAME: &str = "The substructures and their interfaces";
 
 /// A state from its plain JSON (`plain(CmsTrial)`, the export's).
 pub fn trial(v: &Value) -> CmsTrial {
-    let d = CmsTrial::default();
-    let floats = |k: &str, default: &[f64]| -> Vec<f64> {
-        v[k].as_array()
-            .map(|a| a.iter().filter_map(Value::as_f64).collect())
-            .unwrap_or_else(|| default.to_vec())
-    };
-    let ints = |k: &str, default: &[usize]| -> Vec<usize> {
-        v[k].as_array()
-            .map(|a| a.iter().filter_map(Value::as_u64).map(|i| i as usize).collect())
-            .unwrap_or_else(|| default.to_vec())
-    };
-    let named = |k: &str, default: &str| v[k].as_str().unwrap_or(default).to_string();
-    let at = |k: &str, default: usize| v[k].as_u64().map_or(default, |i| i as usize);
-    let force = match v["force"].as_str() {
-        Some("STEP") => Some(ForceKind::Step),
-        Some("HARMONIC") => Some(ForceKind::Harmonic),
-        Some("PULSE") => Some(ForceKind::Pulse),
-        _ => None,
-    };
-    CmsTrial {
-        name: named("name", ""),
-        note: named("note", ""),
-        masses: floats("masses", &d.masses),
-        springs: floats("springs", &d.springs),
-        dampers: floats("dampers", &d.dampers),
-        interfaces: ints("interfaces", &d.interfaces),
-        kept: ints("kept", &d.kept),
-        method: named("method", &d.method),
-        tab: at("tab", d.tab),
-        force,
-        tune: at("tune", d.tune),
-        mode: at("mode", d.mode),
-    }
+    crate::data::trial(v)
 }
 
 /// A theme role's color by name.

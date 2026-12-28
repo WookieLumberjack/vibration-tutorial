@@ -1055,3 +1055,6 @@ pub fn energy_view(t: &[f64], rows: &[[f64; N_COLUMNS]]) -> Option<EnergyView> {
         "what the source and your hand put in, less what the dampers took out, with the changes' own terms",
     ))
 }
+
+// The trials' plain form (`plain`).
+crate::plain_by_name!(Body, Body::from_text);

@@ -32,7 +32,7 @@ use vib_models::chain::ChainSystem;
 use vib_models::free_body::ArrowScale;
 use vib_models::grips::Grip;
 use vib_models::live_shock::{LiveShock, MAX_STEPS};
-use vib_models::seismic::{GROUND, RECORDS, RULES, Rule};
+use vib_models::seismic::{GROUND, RECORDS, RULES};
 use vib_models::shock::{SHAPES, Shape};
 use vib_models::shock_trials::{
     self as trials, SPEEDS, ShockState, TAB_BUILDING, TAB_DESIGN, TAB_SPECTRUM, building, resolve,
@@ -79,36 +79,7 @@ fn classical() -> Vec<Shape> {
 /// A trial from the exported JSON (`core/plain.py`'s form of `ShockState`), its prediction left to the trial box: a
 /// field it leaves out, the default's.
 pub fn trial(v: &Value) -> ShockState {
-    let d = ShockState::default();
-    let list = |k: &str| -> Vec<f64> {
-        v[k].as_array()
-            .map(|a| a.iter().filter_map(Value::as_f64).collect())
-            .unwrap_or_default()
-    };
-    let f = |k: &str, d: f64| v[k].as_f64().unwrap_or(d);
-    let u = |k: &str, d: usize| v[k].as_u64().map_or(d, |x| x as usize);
-    ShockState {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        masses: list("masses"),
-        springs: list("springs"),
-        dampers: list("dampers"),
-        shape: v["shape"].as_str().and_then(Shape::from_key).unwrap_or(d.shape),
-        quake: v["quake"].as_bool().unwrap_or(d.quake),
-        peak: f("peak", d.peak),
-        duration: v["duration"].as_f64(),
-        q: f("q", d.q),
-        pga: f("pga", d.pga),
-        ground: u("ground", d.ground),
-        zeta_design: f("zeta_design", d.zeta_design),
-        record: v["record"].as_u64().unwrap_or(d.record),
-        mount: u("mount", d.mount),
-        bearings: v["bearings"].as_bool().unwrap_or(d.bearings),
-        rule: v["rule"].as_str().and_then(Rule::from_name).unwrap_or(d.rule),
-        picked: u("picked", d.picked),
-        tab: u("tab", d.tab),
-        speed: f("speed", d.speed),
-    }
+    crate::data::trial(v)
 }
 
 fn opening_chain() -> ChainSystem {

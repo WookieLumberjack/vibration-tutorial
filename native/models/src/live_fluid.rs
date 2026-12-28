@@ -1151,3 +1151,7 @@ pub fn energy_view(t: &[f64], rows: &[[f64; N_COLUMNS]]) -> Option<EnergyView> {
         "what was put in, less what was taken out, with the changes' own terms",
     ))
 }
+
+// The trials' plain form (`plain`).
+crate::plain_by_name!(Kind, Kind::from_text);
+crate::plain_by_name!(Mode, Mode::from_text);

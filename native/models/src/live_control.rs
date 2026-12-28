@@ -847,3 +847,6 @@ pub fn free_body(live: &LiveControl, scale: Option<&mut ArrowScale>) -> FreeBody
         ..FreeBody::default()
     }
 }
+
+// The trials' plain form (`plain`).
+crate::plain_by_name!(Kind, Kind::from_text);

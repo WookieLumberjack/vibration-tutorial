@@ -55,6 +55,8 @@ pub enum GearFault {
     Crack,
 }
 
+crate::plain_by_name!(GearFault, [GearFault::None, GearFault::Eccentric, GearFault::Crack]);
+
 impl GearFault {
     pub fn name(self) -> &'static str {
         match self {
@@ -74,6 +76,16 @@ pub enum BearingFault {
     Inner,
     Ball,
 }
+
+crate::plain_by_name!(
+    BearingFault,
+    [
+        BearingFault::None,
+        BearingFault::Outer,
+        BearingFault::Inner,
+        BearingFault::Ball
+    ]
+);
 
 impl BearingFault {
     pub fn name(self) -> &'static str {

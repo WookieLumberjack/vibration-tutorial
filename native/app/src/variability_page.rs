@@ -77,37 +77,7 @@ pub fn grip(name: &str) -> Grip {
 /// A trial from the exported JSON (`core/plain.py`'s form of `VariabilityState`), its prediction left to the trial
 /// box: a field it leaves out, the default's.
 pub fn trial(v: &Value) -> VariabilityState {
-    let d = VariabilityState::default();
-    let list = |k: &str| -> Vec<f64> {
-        v[k].as_array()
-            .map(|a| a.iter().filter_map(Value::as_f64).collect())
-            .unwrap_or_default()
-    };
-    let f = |k: &str, d: f64| v[k].as_f64().unwrap_or(d);
-    let u = |k: &str, d: usize| v[k].as_u64().map_or(d, |x| x as usize);
-    VariabilityState {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        masses: list("masses"),
-        springs: list("springs"),
-        dampers: list("dampers"),
-        mass: f("mass", d.mass),
-        stiffness: f("stiffness", d.stiffness),
-        damping: f("damping", d.damping),
-        count: u("count", d.count),
-        blades: u("blades", d.blades),
-        coupling: f("coupling", d.coupling),
-        mistuning: f("mistuning", d.mistuning),
-        seed: v["seed"].as_u64().unwrap_or(d.seed),
-        pattern: list("pattern"),
-        engine_order: v["engine_order"].as_i64().unwrap_or(d.engine_order),
-        hz: v["hz"].as_f64(),
-        sweep: v["sweep"].as_bool().unwrap_or(d.sweep),
-        blade: u("blade", d.blade),
-        mode: u("mode", d.mode),
-        tab: u("tab", d.tab),
-        speed: f("speed", d.speed),
-    }
+    crate::data::trial(v)
 }
 
 fn opening_chain() -> ChainSystem {

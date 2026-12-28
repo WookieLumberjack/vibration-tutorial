@@ -110,50 +110,7 @@ pub fn grip(name: &str) -> Grip {
 /// A trial from the exported JSON (`core/plain.py`'s form of `ModalTestState`), its prediction left to the trial
 /// box: a field it leaves out, the default's.
 pub fn trial(v: &Value) -> ModalTestState {
-    let d = ModalTestState::default();
-    let f = |k: &str, x: f64| v[k].as_f64().unwrap_or(x);
-    let u = |k: &str, x: usize| v[k].as_u64().map_or(x, |n| n as usize);
-    let i = |k: &str, x: i64| v[k].as_i64().unwrap_or(x);
-    let b = |k: &str, x: bool| v[k].as_bool().unwrap_or(x);
-    let list = |k: &str| -> Vec<f64> {
-        v[k].as_array()
-            .map(|a| a.iter().filter_map(Value::as_f64).collect())
-            .unwrap_or_default()
-    };
-    ModalTestState {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        masses: list("masses"),
-        springs: list("springs"),
-        dampers: list("dampers"),
-        exciter: v["exciter"].as_str().and_then(Exciter::from_name).unwrap_or(d.exciter),
-        at: i("at", d.at),
-        sensors: v["sensors"]
-            .as_array()
-            .map(|a| a.iter().filter_map(Value::as_i64).collect())
-            .unwrap_or_default(),
-        tip: f("tip", d.tip),
-        blow: f("blow", d.blow),
-        block: u("block", d.block),
-        averages: u("averages", d.averages),
-        window: v["window"].as_str().and_then(Window::from_name),
-        exp_end: f("exp_end", d.exp_end),
-        estimator: v["estimator"]
-            .as_str()
-            .and_then(Estimator::from_name)
-            .unwrap_or(d.estimator),
-        force_noise: f("force_noise", d.force_noise),
-        response_noise: f("response_noise", d.response_noise),
-        shown: i("shown", d.shown),
-        method: v["method"].as_str().and_then(Method::from_name).unwrap_or(d.method),
-        order: u("order", d.order),
-        correct: b("correct", d.correct),
-        real: b("real", d.real),
-        shape: u("shape", d.shape),
-        friction: f("friction", d.friction),
-        speed: f("speed", d.speed),
-        tab: u("tab", d.tab),
-    }
+    crate::data::trial(v)
 }
 
 fn opening_chain() -> ChainSystem {

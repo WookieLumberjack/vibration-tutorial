@@ -24,7 +24,7 @@ use egui_plot::{HLine, VLine};
 use faer::c64;
 use serde_json::Value;
 use vib_models::bearings::{self, BodyView, FilmView};
-use vib_models::bearings_trials::{BearingsTrial, PLAYBACK, REAL_TIME, SHAKE, TAB_FILM, TAB_MAGNET};
+use vib_models::bearings_trials::{BearingsTrial, PLAYBACK, SHAKE, TAB_FILM, TAB_MAGNET};
 use vib_models::free_body::ArrowScale;
 use vib_models::live_bearing::LiveBearing;
 use vib_models::plot::Curve;
@@ -71,41 +71,7 @@ bearing, its four magnets, each filled as far as its coil carries of twice the b
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `BearingsTrial`; no trial sets a whole rotor).
 pub fn trial(v: &Value) -> BearingsTrial {
-    let o = |k: &str| v[k].as_f64();
-    let u = |k: &str, d: usize| v[k].as_u64().map_or(d, |x| x as usize);
-    let d = BearingsTrial::default();
-    BearingsTrial {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        preset: v["preset"].as_str().unwrap_or(JOURNAL).into(),
-        length: o("length"),
-        diameter: o("diameter"),
-        position: o("position"),
-        disc_mass: o("disc_mass"),
-        internal_damping: o("internal_damping"),
-        kx: o("kx"),
-        ky: o("ky"),
-        cx: o("cx"),
-        target_rpm: o("target_rpm"),
-        top_rpm: o("top_rpm"),
-        rotor: None,
-        bearing_length: o("bearing_length"),
-        bearing_diameter: o("bearing_diameter"),
-        clearance: o("clearance"),
-        viscosity: o("viscosity"),
-        kp: o("kp"),
-        ki: o("ki"),
-        kd: o("kd"),
-        bias: o("bias"),
-        amplifier_hz: o("amplifier_hz"),
-        element: u("element", d.element),
-        tab: u("tab", d.tab),
-        theory: v["theory"].as_bool().unwrap_or(false),
-        shaking: v["shaking"].as_bool().unwrap_or(false),
-        shake_hz: o("shake_hz").unwrap_or(d.shake_hz),
-        playback: u("playback", REAL_TIME),
-        ramp: o("ramp").unwrap_or(d.ramp),
-    }
+    crate::data::trial(v)
 }
 
 fn speed_text(s: f64) -> String {

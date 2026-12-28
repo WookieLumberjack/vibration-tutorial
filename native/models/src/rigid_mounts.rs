@@ -473,6 +473,12 @@ pub enum Excitation {
     Torque,
 }
 
+crate::plain_by_name!(Excitation, |n: &str| Some(if n == "TORQUE" {
+    Excitation::Torque
+} else {
+    Excitation::Unbalance
+}));
+
 impl Excitation {
     pub const ALL: [Excitation; 2] = [Excitation::Unbalance, Excitation::Torque];
 

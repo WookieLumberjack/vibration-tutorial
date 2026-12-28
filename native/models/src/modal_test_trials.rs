@@ -33,6 +33,7 @@ pub fn usual_window(exciter: Exciter) -> Window {
 
 /// The page's state, and a trial (see the module).
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
 pub struct ModalTestState {
     pub name: String,
     pub note: String,

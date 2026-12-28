@@ -36,6 +36,8 @@ pub enum Shape {
     Burst,
 }
 
+crate::plain_by_name!(Shape, |n: &str| Shape::ALL.into_iter().find(|x| x.name() == n));
+
 impl Shape {
     pub const ALL: [Shape; 3] = [Shape::Impact, Shape::Double, Shape::Burst];
 
@@ -63,6 +65,8 @@ pub enum Output {
     Acceleration,
 }
 
+crate::plain_by_name!(Output, |n: &str| Output::ALL.into_iter().find(|x| x.name() == n));
+
 impl Output {
     pub const ALL: [Output; 2] = [Output::Displacement, Output::Acceleration];
 
@@ -87,6 +91,8 @@ pub enum Method {
     Tsvd,
     Tikhonov,
 }
+
+crate::plain_by_name!(Method, |n: &str| Method::ALL.into_iter().find(|x| x.name() == n));
 
 impl Method {
     pub const ALL: [Method; 3] = [Method::Inverse, Method::Tsvd, Method::Tikhonov];

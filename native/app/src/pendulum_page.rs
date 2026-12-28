@@ -96,28 +96,7 @@ the pendulum, some ask you to predict what you'll see first.</p>";
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `PendulumTrial`).
 pub fn trial(v: &Value) -> PendulumTrial {
-    let d = PendulumTrial::default();
-    let f = |k: &str, dv: f64| v[k].as_f64().unwrap_or(dv);
-    let kind = match v["kind"].as_str() {
-        Some("ROD") => Kind::Rod,
-        Some("TORSION") => Kind::Torsion,
-        Some("INVERTED") => Kind::Inverted,
-        _ => Kind::Simple,
-    };
-    PendulumTrial {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        kind,
-        mass: f("mass", d.mass),
-        length: f("length", d.length),
-        pivot: f("pivot", d.pivot),
-        spring: f("spring", d.spring),
-        gravity: f("gravity", d.gravity),
-        zeta: f("zeta", d.zeta),
-        angle: f("angle", d.angle),
-        theory: v["theory"].as_bool().unwrap_or(false),
-        tab: v["tab"].as_u64().map_or(TAB_PERIOD, |t| t as usize),
-    }
+    crate::data::trial(v)
 }
 
 /// A curve's stretches between NaNs, each a line of its own (egui_plot joins across a gap).

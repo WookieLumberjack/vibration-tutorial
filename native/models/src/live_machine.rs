@@ -75,6 +75,11 @@ pub enum ShaftFault {
     Morton,
 }
 
+crate::plain_by_name!(
+    ShaftFault,
+    [ShaftFault::None, ShaftFault::Crack, ShaftFault::Rub, ShaftFault::Morton]
+);
+
 pub const SHAFT_FAULTS: [ShaftFault; 4] = [ShaftFault::None, ShaftFault::Crack, ShaftFault::Rub, ShaftFault::Morton];
 
 impl ShaftFault {

@@ -80,41 +80,7 @@ const NO_DRIFT: &str = "Press <i>Step them</i> to step the body's start three wa
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `RigidTrial`).
 pub fn trial(v: &Value) -> RigidTrial {
-    let d = RigidTrial::default();
-    let f = |k: &str, dv: f64| v[k].as_f64().unwrap_or(dv);
-    let u = |k: &str, dv: usize| v[k].as_u64().map_or(dv, |n| n as usize);
-    let b = |k: &str, dv: bool| v[k].as_bool().unwrap_or(dv);
-    RigidTrial {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        shape: v["shape"].as_str().map_or(d.shape, Shape::from_key),
-        mass: f("mass", d.mass),
-        a: f("a", d.a),
-        b: f("b", d.b),
-        c: f("c", d.c),
-        point: f("point", d.point),
-        point_x: f("point_x", d.point_x),
-        point_y: f("point_y", d.point_y),
-        point_z: f("point_z", d.point_z),
-        spin_axis: u("spin_axis", d.spin_axis),
-        rate: f("rate", d.rate),
-        nudge: f("nudge", d.nudge),
-        pose_phi: f("pose_phi", d.pose_phi),
-        pose_theta: f("pose_theta", d.pose_theta),
-        pose_psi: f("pose_psi", d.pose_psi),
-        kick_axis: u("kick_axis", d.kick_axis),
-        kick_size: f("kick_size", d.kick_size),
-        kicked: b("kicked", d.kicked),
-        tab: u("tab", d.tab),
-        show: u("show", d.show),
-        frame: v["frame"].as_str().map_or(d.frame, Axes::from_key),
-        vectors: b("vectors", d.vectors),
-        principal: b("principal", d.principal),
-        path: u("path", d.path),
-        drift_step: u("drift_step", d.drift_step),
-        drift_span: u("drift_span", d.drift_span),
-        speed: f("speed", d.speed),
-    }
+    crate::data::trial(v)
 }
 
 /// The Components tab's samples: times, the body's axes as rows, L and τ.

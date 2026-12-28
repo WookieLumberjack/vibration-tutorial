@@ -31,6 +31,8 @@ pub enum Shaking {
     Floor,
 }
 
+crate::plain_by_index!(Shaking, [Shaking::Machine, Shaking::Floor]);
+
 pub const SHAKING: [&str; 2] = ["The machine (its unbalance)", "The floor"];
 pub const FLOOR_AMPLITUDE: f64 = 1e-4; // m: the floor's motion when it shakes
 pub const STEPS_PER_PERIOD: f64 = 40.0; // a period of the mounts' fastest mode

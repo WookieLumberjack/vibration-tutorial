@@ -917,3 +917,6 @@ fn pruned(
     }
     Ok(fit)
 }
+
+// The trials' plain form (`plain`).
+crate::plain_by_name!(Forcing, |n: &str| Forcing::ALL.into_iter().find(|f| f.key() == n));

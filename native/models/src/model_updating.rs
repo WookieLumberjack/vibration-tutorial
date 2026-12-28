@@ -676,3 +676,7 @@ pub fn update(
         history,
     })
 }
+
+// The trials' plain form (`plain`).
+crate::plain_by_name!(Source, [Source::Hammer, Source::Exact]);
+crate::plain_by_name!(Kind, [Kind::Mass, Kind::Spring, Kind::Damper]);

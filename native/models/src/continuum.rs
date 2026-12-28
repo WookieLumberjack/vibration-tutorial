@@ -55,6 +55,8 @@ pub enum End {
     Clamped, // beam: no deflection, no slope
 }
 
+crate::plain_by_name!(End, [End::Fixed, End::Free, End::Pinned, End::Clamped]);
+
 impl End {
     pub fn name(self) -> &'static str {
         match self {

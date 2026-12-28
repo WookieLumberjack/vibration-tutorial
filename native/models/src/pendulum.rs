@@ -21,6 +21,8 @@ pub enum Kind {
     Inverted,
 }
 
+crate::plain_by_name!(Kind, all Kind::ALL);
+
 impl Kind {
     pub const ALL: [Kind; 4] = [Kind::Simple, Kind::Rod, Kind::Torsion, Kind::Inverted];
 

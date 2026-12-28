@@ -83,46 +83,7 @@ pub fn grip(name: &str) -> Grip {
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `RandomState`), its prediction left to the trial box.
 pub fn trial(v: &Value) -> RandomState {
-    let num = |k: &str| v[k].as_f64().unwrap_or_else(|| panic!("{k}"));
-    let opt = |k: &str| v[k].as_f64();
-    let list = |k: &str| -> Vec<f64> {
-        v[k].as_array()
-            .map(|a| a.iter().filter_map(Value::as_f64).collect())
-            .unwrap_or_default()
-    };
-    RandomState {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        masses: list("masses"),
-        springs: list("springs"),
-        dampers: list("dampers"),
-        kind: match v["kind"].as_str() {
-            Some("FORCE_ONE") => Input::ForceOne,
-            Some("FORCE_ALL") => Input::ForceAll,
-            Some("BASE") => Input::Base,
-            k => panic!("an input {k:?}"),
-        },
-        level: opt("level"),
-        f_lo: opt("f_lo"),
-        f_hi: opt("f_hi"),
-        mass: v["mass"].as_i64().unwrap_or(-1),
-        quantity: match v["quantity"].as_str() {
-            Some("DISPLACEMENT") => Quantity::Displacement,
-            Some("ACCELERATION") => Quantity::Acceleration,
-            Some("SPRING") => Quantity::Spring,
-            q => panic!("a quantity {q:?}"),
-        },
-        index: v["index"].as_i64().unwrap_or(-1),
-        block: v["block"].as_u64().map(|b| b as usize),
-        stretch: num("stretch"),
-        speed: num("speed"),
-        tab: v["tab"].as_u64().unwrap_or(0) as usize,
-        band: v["band"]
-            .as_array()
-            .map(|b| (b[0].as_f64().expect("a band"), b[1].as_f64().expect("a band"))),
-        block_scale: num("block_scale"),
-        settled: v["settled"].as_bool().unwrap_or(true),
-    }
+    crate::data::trial(v)
 }
 
 /// The course's opening chain: four masses of 1 kg on 400 N/m springs and 2 N·s/m dampers.

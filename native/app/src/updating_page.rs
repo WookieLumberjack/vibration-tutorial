@@ -91,62 +91,7 @@ pub fn kind_name(k: Kind) -> &'static str {
 /// A trial from the exported JSON (`core/plain.py`'s form of `UpdatingState`), its prediction left to the trial
 /// box: a field it leaves out, the default's.
 pub fn trial(v: &Value) -> UpdatingState {
-    let d = UpdatingState::default();
-    let f = |k: &str, x: f64| v[k].as_f64().unwrap_or(x);
-    let list = |k: &str| -> Vec<f64> {
-        v[k].as_array()
-            .map(|a| a.iter().filter_map(Value::as_f64).collect())
-            .unwrap_or_default()
-    };
-    let kinds = v["kinds"]
-        .as_array()
-        .map(|a| {
-            a.iter()
-                .filter_map(|k| match k.as_str()? {
-                    "MASS" => Some(Kind::Mass),
-                    "SPRING" => Some(Kind::Spring),
-                    "DAMPER" => Some(Kind::Damper),
-                    _ => None,
-                })
-                .collect()
-        })
-        .unwrap_or_else(|| d.kinds.clone());
-    UpdatingState {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        masses: list("masses"),
-        springs: list("springs"),
-        dampers: list("dampers"),
-        source: match v["source"].as_str() {
-            Some("HAMMER") => Source::Hammer,
-            Some("EXACT") => Source::Exact,
-            _ => d.source,
-        },
-        sensors: v["sensors"]
-            .as_array()
-            .map(|a| a.iter().filter_map(Value::as_i64).collect())
-            .unwrap_or_default(),
-        mass_factors: list("mass_factors"),
-        spring_factors: list("spring_factors"),
-        damper_factors: list("damper_factors"),
-        changes: v["changes"]
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .filter_map(|c| Some((c[0].as_str()?.to_string(), c[1].as_i64()?, c[2].as_f64()?)))
-                    .collect()
-            })
-            .unwrap_or_default(),
-        scale_springs: f("scale_springs", d.scale_springs),
-        scale_dampers: f("scale_dampers", d.scale_dampers),
-        mode: v["mode"].as_u64().map_or(d.mode, |m| m as usize),
-        kinds,
-        shapes: v["shapes"].as_bool().unwrap_or(d.shapes),
-        damping: v["damping"].as_bool().unwrap_or(d.damping),
-        regularization: f("regularization", d.regularization),
-        speed: f("speed", d.speed),
-        tab: v["tab"].as_u64().map_or(d.tab, |t| t as usize),
-    }
+    crate::data::trial(v)
 }
 
 fn opening_chain() -> ChainSystem {

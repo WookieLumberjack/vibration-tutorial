@@ -28,6 +28,8 @@ pub enum Shape {
     Rectangle,
 }
 
+crate::plain_by_name!(Shape, [Shape::Disc, Shape::Square, Shape::Rectangle]);
+
 pub const SHAPES: [Shape; 3] = [Shape::Disc, Shape::Square, Shape::Rectangle];
 
 impl Shape {
@@ -206,6 +208,8 @@ pub enum Launch {
     Fast,
     Set,
 }
+
+crate::plain_by_name!(Launch, [Launch::Rest, Launch::Slow, Launch::Fast, Launch::Set]);
 
 pub const LAUNCHES: [Launch; 4] = [Launch::Rest, Launch::Slow, Launch::Fast, Launch::Set];
 

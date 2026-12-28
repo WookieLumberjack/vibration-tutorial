@@ -88,37 +88,7 @@ the system, some ask you to predict what you'll see first.</p>";
 
 /// A trial from the exported JSON (`core/plain.py`'s form of `DerivingTrial`).
 pub fn trial(v: &Value) -> DerivingTrial {
-    let d = DerivingTrial::default();
-    let f = |k: &str, dv: f64| v[k].as_f64().unwrap_or(dv);
-    let u = |k: &str, dv: usize| v[k].as_u64().map_or(dv, |n| n as usize);
-    DerivingTrial {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        system: u("system", d.system),
-        block: f("block", d.block),
-        disc: f("disc", d.disc),
-        radius: f("radius", d.radius),
-        shape: v["shape"].as_str().and_then(Shape::from_name).unwrap_or(d.shape),
-        k1: f("k1", d.k1),
-        c1: f("c1", d.c1),
-        k2: f("k2", d.k2),
-        c2: f("c2", d.c2),
-        friction: f("friction", d.friction),
-        coordinates: v["coordinates"]
-            .as_str()
-            .and_then(Coordinates::from_name)
-            .unwrap_or(d.coordinates),
-        upper: f("upper", d.upper),
-        lower: f("lower", d.lower),
-        upper_length: f("upper_length", d.upper_length),
-        lower_length: f("lower_length", d.lower_length),
-        damping: f("damping", d.damping),
-        gravity: f("gravity", d.gravity),
-        angles: v["angles"].as_str().and_then(Angles::from_name).unwrap_or(d.angles),
-        pull1: f("pull1", d.pull1),
-        pull2: f("pull2", d.pull2),
-        tab: u("tab", d.tab),
-    }
+    crate::data::trial(v)
 }
 
 /// A grip's field in the state.

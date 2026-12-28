@@ -88,36 +88,7 @@ pub fn grip(name: &str) -> Grip {
 /// A trial from the exported JSON (`core/plain.py`'s form of `ControlState`), its prediction left to the trial box:
 /// a field it leaves out, the default's.
 pub fn trial(v: &Value) -> ControlState {
-    let d = ControlState::default();
-    let list = |k: &str| -> Vec<f64> {
-        v[k].as_array()
-            .map(|a| a.iter().filter_map(Value::as_f64).collect())
-            .unwrap_or_default()
-    };
-    let f = |k: &str, dv: f64| v[k].as_f64().unwrap_or(dv);
-    let i = |k: &str, dv: i64| v[k].as_i64().unwrap_or(dv);
-    ControlState {
-        name: v["name"].as_str().unwrap_or_default().into(),
-        note: v["note"].as_str().unwrap_or_default().into(),
-        masses: list("masses"),
-        springs: list("springs"),
-        dampers: list("dampers"),
-        sensor: i("sensor", d.sensor),
-        actuator: i("actuator", d.actuator),
-        law: v["law"].as_str().and_then(Law::from_text).unwrap_or(d.law),
-        gain: f("gain", d.gain),
-        lag_ms: f("lag_ms", d.lag_ms),
-        limit: f("limit", d.limit),
-        on: v["on"].as_bool().unwrap_or(d.on),
-        kind: v["kind"].as_str().and_then(Kind::from_text).unwrap_or(d.kind),
-        mass: i("mass", d.mass),
-        hz: v["hz"].as_f64(),
-        absorber: v["absorber"].as_bool().unwrap_or(d.absorber),
-        ratio: f("ratio", d.ratio),
-        out: i("out", d.out),
-        speed: f("speed", d.speed),
-        tab: v["tab"].as_u64().map_or(d.tab, |t| t as usize),
-    }
+    crate::data::trial(v)
 }
 
 fn opening_chain() -> ChainSystem {
