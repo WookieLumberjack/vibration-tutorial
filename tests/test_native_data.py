@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 from pathlib import Path
 
 from vib_tutorial.course import links, native_data, style
@@ -19,7 +20,7 @@ def test_the_ports_data_is_current():
 
 
 def test_it_holds_every_page_theme_and_key():
-    data = {name: json.loads(text) for name, text in native_data.texts().items()}
+    data = {name: json.loads(text) for name, text in native_data.texts().items() if name.endswith(".json")}
     pages = [p["attr"] for g in data["course.json"]["groups"] for p in g["pages"]]
     assert tuple(pages) == links.order()
     themes = {t["name"]: t for t in data["themes.json"]["themes"]}
@@ -45,4 +46,29 @@ def test_the_script_writes_them(tmp_path):
     script = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(script)
     assert script.main([str(tmp_path)]) == 0
-    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(native_data.texts())
+    written = sorted(p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*") if p.is_file())
+    assert written == sorted(native_data.texts())
+
+
+def test_the_notes_data_holds_every_page_and_figure():
+    """`notes.json` and `figures/`, for the Rust exporter (`native/notes`): every page's notes file and the parts
+    the Rust doesn't make, and every figure the notes show, its colors the theme's."""
+    texts = native_data.texts()
+    notes = json.loads(texts["notes.json"])
+    assert list(notes["pages"]) == [*links.order(), "glossary"]
+    assert notes["pages"]["sdof_page"] == {
+        "file": "sdof",
+        "trials": "trials",
+        "parts": {k: notes["pages"]["sdof_page"]["parts"][k] for k in ("course", "keys", "paths")},
+    }
+    assert notes["pages"]["duffing_page"]["trials"] == "presets"
+    shown = {
+        f.removeprefix("fig:")
+        for f in re.findall(r'<img src="(fig:[^"]+)"', "".join(map(links.notes_source, links.order())))
+    }
+    figures = {name.removeprefix("figures/").removesuffix(".svg") for name in texts if name.startswith("figures/")}
+    assert shown <= figures
+    assert all(
+        "style=\"fill:var(--" in texts[f"figures/{name}.svg"] or "stroke:var(--" in texts[f"figures/{name}.svg"]
+        for name in figures
+    )

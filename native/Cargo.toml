@@ -18,7 +18,7 @@ vib-kernels = { path = "kernels" }
 
 # The kernels (plain Rust), this binding over them, the models (plain Rust on faer) and the egui app (#689).
 [workspace]
-members = ["app", "kernels", "models"]
+members = ["app", "kernels", "models", "notes"]
 
 # The release's version, pyproject.toml's too (tests/test_docs.py checks they agree; release.yml's tag checks both).
 [workspace.package]

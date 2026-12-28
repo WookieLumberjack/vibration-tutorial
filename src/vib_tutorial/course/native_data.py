@@ -12,6 +12,9 @@ rather than a copy kept by hand:
   widget colors; and `method`, the roles the theme works out for the methods of component mode synthesis
   (`Theme.method`). A view model names a color by its role (`style.role`: "force", "mass.0", "energy.kinetic"), and
   the port looks it up the same way.
+- `notes.json` and `figures/`: what the Rust exporter of the notes (`native/notes`) takes from the Python
+  (`notes`): each page's notes file and the parts its module fills in, the symbols and references; and every
+  figure, frozen as the exported notes show it, its colors the theme's CSS variables (`figures`).
 - `keys.json`: the app's keys (`links.KEYS`) and how macOS writes them (`links.MAC_KEYS`).
 - `<page>.json`, a page the port runs (`PORTED`): its Things to try (each trial's state as `core/plain.py` writes
   it, its prediction's choices in the order they show, `Prediction.shown_order`, or `placement` marking a `Placement`), its controls' tips, and its practice problems' keys, titles, hints and
@@ -28,7 +31,9 @@ nothing), so a regenerated file differs only where the data did.
 from __future__ import annotations
 
 import dataclasses
+import inspect
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -886,11 +891,66 @@ PORTED = {
 }  # the pages the port runs, by file
 
 
+NOTES_PARTS = ("trials", "presets")  # the part a page's notes list its Things to try in, which the Rust writes
+
+
+def notes() -> dict[str, Any]:
+    """What the Rust exporter of the notes (`native/notes`) takes from the Python: every page's notes file and the
+    parts its module fills in that the Rust doesn't make itself (the course map, the keys, a table worked out), the
+    glossary's, the symbols and the references. The trials' part it writes from `<page>.json`'s trials."""
+    from . import abbreviations, references
+    from .notation import SYMBOLS, glossary_html
+    from .trials_text import trials_html
+
+    pages: dict[str, Any] = {}
+    for attr in links.order():
+        module = links.page_module(attr)
+        name = re.search(r'load_notes\(\s*"(\w+)"', inspect.getsource(module))
+        assert name, f"{attr}: no load_notes in {module.__name__}"
+        parts = links.LOADED[name.group(1)]
+        listed = trials_html(getattr(module, "TRIALS", ()))
+        trials = [k for k in NOTES_PARTS if parts.get(k) == listed]
+        pages[attr] = {
+            "file": name.group(1),
+            "trials": trials[0] if trials else None,
+            "parts": {k: v for k, v in sorted(parts.items()) if k not in trials},
+        }
+    pages["glossary"] = {
+        "file": "glossary",
+        "trials": None,
+        "parts": {"abbreviations": abbreviations.abbreviations_html(), "glossary": glossary_html()},
+    }
+    return {
+        "about": "The notes' files and the parts their modules fill in, the symbols and the references, for the Rust "
+        "exporter (native/notes). Written by scripts/export_native_data.py.",
+        "pages": pages,
+        "page_titles": links.PAGE_TITLES,
+        "symbols": [dataclasses.asdict(s) for s in SYMBOLS],
+        "references": [dataclasses.asdict(r) for r in references.REFERENCES],
+    }
+
+
+def figures() -> dict[str, str]:
+    """Every figure the notes show, by its name, as the exported notes put it (`notes_export.figure_svg`): frozen
+    here for the Rust exporter, until each figure is drawn in Rust (#950 B2)."""
+    from . import figures as registry
+    from . import notes_export
+
+    for attr in links.order():
+        links.page_module(attr)  # registers its notes' figures
+    return {
+        key.removeprefix("fig:"): notes_export.figure_svg(key.removeprefix("fig:")) for key in sorted(registry.FIGURES)
+    }
+
+
 def texts() -> dict[str, str]:
-    """Each file's name and its JSON text."""
+    """Each file's name and its text: JSON, and the figures' SVG."""
     made = {"course.json": course(), "themes.json": themes(), "keys.json": keys()}
     made.update({name: make() for name, make in PORTED.items()})
-    return {name: json.dumps(data, indent=2, ensure_ascii=False) + "\n" for name, data in made.items()}
+    made["notes.json"] = notes()
+    out = {name: json.dumps(data, indent=2, ensure_ascii=False) + "\n" for name, data in made.items()}
+    out.update({f"figures/{name}.svg": svg + "\n" for name, svg in figures().items()})
+    return out
 
 
 def write(folder: Path = FOLDER) -> list[Path]:
@@ -898,6 +958,7 @@ def write(folder: Path = FOLDER) -> list[Path]:
     written = []
     for name, text in texts().items():
         path = folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
         written.append(path)
     return written

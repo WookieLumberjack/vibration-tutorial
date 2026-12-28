@@ -1,5 +1,8 @@
 """The notes as static HTML and SVG: every page's Theory, readable in a browser with no Qt (#478 item 9).
 
+The release's notes are the Rust's now (`native/notes`, `vib-notes`, #950 B2), a port of this module that writes
+the same pages (`scripts/compare_notes.py`); this stays as its reference until it's retired, with only small fixes.
+
 `export(out, theme)` writes a page's notes to `<out>/<page>.html` for every page in the course's order, the
 glossary to `glossary.html` and the contents to `index.html`, with the bundled fonts in `<out>/fonts` and KaTeX in
 `<out>/katex`. Each page is `notes_pages.page_html`'s, made to stand alone by `standalone`:
@@ -206,12 +209,28 @@ def themed(svg: str, roles: dict[str, str]) -> str:
     return out
 
 
+def figure_svg(name: str) -> str:
+    """Figure `name` as the notes show it: drawn in `_probe`'s theme, its colors the stylesheet's (`themed`), named
+    for a screen reader (`_described`) and `FIG_SCALE` times its size."""
+    draw = figures.build(f"fig:{name}")
+    if draw is None:
+        raise KeyError(f"no figure module registered fig:{name}")
+    probe, roles = _probe()
+    before = style.current()
+    style.set_theme(probe)
+    try:
+        svg = draw()
+    finally:
+        style.set_theme(before)
+    named = svg.replace("<svg ", f'<svg role="img" aria-label="{_described(draw)}" ', 1)
+    return _scaled(themed(named, roles))
+
+
 def standalone(name: str, html: str, equations: str = "katex") -> str:
     """Page `name`'s notes `html` (`page_html`'s) as a document of its own, its equations for KaTeX or as SVG and its
     figures in the stylesheet's colors: see the module."""
     if equations not in EQUATIONS:
         raise ValueError(f"equations are one of {EQUATIONS}, not {equations!r}")
-    probe, roles = _probe()
     if name in links.NOTES_MODULES:
         html = _with_quiz(html, quiz_html(name))
 
@@ -225,17 +244,9 @@ def standalone(name: str, html: str, equations: str = "katex") -> str:
         return f'<span class="eq" role="img" aria-label="{alt}">{svg}</span>'
 
     def figure(m: re.Match[str]) -> str:
-        draw = figures.build(f"fig:{m.group(1)}")
-        if draw is None:
+        if figures.build(f"fig:{m.group(1)}") is None:
             raise KeyError(f"{name}'s notes show fig:{m.group(1)}, which no figure module registered")
-        before = style.current()
-        style.set_theme(probe)
-        try:
-            svg = draw()
-        finally:
-            style.set_theme(before)
-        named = svg.replace("<svg ", f'<svg role="img" aria-label="{_described(draw)}" ', 1)
-        return f'<span class="fig">{_scaled(themed(named, roles))}</span>'
+        return f'<span class="fig">{figure_svg(m.group(1))}</span>'
 
     body = EQ_IMG.sub(equation, html)
     body = _figures(FIG_IMG.sub(figure, body))

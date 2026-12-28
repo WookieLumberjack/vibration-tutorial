@@ -66,6 +66,10 @@ jobs:
       - name: models' tests
         run: cargo test -p vib-models
 
+      # The notes' exporter: the whole course exported, and what its pages hold.
+      - name: notes' tests
+        run: cargo test -p vib-notes
+
       - name: models for WebAssembly, within its size
         run: |
           cargo build -p vib-models --release --target wasm32-unknown-unknown --example size

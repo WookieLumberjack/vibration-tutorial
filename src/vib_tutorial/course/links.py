@@ -72,6 +72,9 @@ def recap(points: list[str], problems: list[tuple[str, str, str]]) -> str:
 
 
 THEORY = resources.files("vib_tutorial") / "theory"
+# Each notes file loaded, by name, and the parts `load_notes` filled it with: `native_data.notes` gives them to the
+# Rust exporter (`native/notes`), which fills in the rest itself.
+LOADED: dict[str, dict[str, str]] = {}
 BEFORE = re.compile(r"<before>(.*?)</before>", re.S)
 TAKEAWAYS = re.compile(r"<takeaways>(.*?)</takeaways>", re.S)
 RECAP = re.compile(r'<recap problems="([a-z0-9 -]*)">(.*?)</recap>', re.S)
@@ -166,6 +169,7 @@ def load_notes(
 
     if figures:
         figure_registry.register(figures)  # the figures these notes show
+    LOADED[name] = dict(parts)
 
     html = (THEORY / f"{name}.html").read_text(encoding="utf-8")
     html = EQ.sub(lambda m: maths.display(m.group(1)), html)  # first: its LaTeX is raw, & and < as they are

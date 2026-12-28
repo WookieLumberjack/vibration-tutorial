@@ -16,7 +16,7 @@
 //! - The keys are the Python app's (`links.KEYS`): Space starts or pauses the page's motion, Ctrl+PgDown/PgUp the
 //!   next or previous page, Ctrl+Shift+PgDown/PgUp the next or previous group (at the page it last showed),
 //!   Ctrl+1 … Ctrl+9 a group, F1 the page's notes.
-//! - The notes stay HTML (#689 item 14): `scripts/export_notes.py` writes them, `<attr>.html` a page, and Notes
+//! - The notes stay HTML (#689 item 14): `vib-notes` (`native/notes`) writes them, `<attr>.html` a page, and Notes
 //!   opens the page's in the browser. The running app serves them (`serve_notes`, `notes_server`: on the loopback
 //!   address, behind a random token), so a goal's *Try it* and *Practice it* in the notes come back to the app
 //!   (`follow`: the page shown, its trial set up or its problem in Practice); unserved (a test, or the server
@@ -164,7 +164,7 @@ pub struct Shell {
 
 impl Shell {
     /// The shell on the course's first page, in the Light theme, with the notes in `notes` (a folder
-    /// `scripts/export_notes.py` wrote), opened by `opener`.
+    /// `vib-notes` wrote), opened by `opener`.
     pub fn new(notes: Option<PathBuf>, opener: Opener) -> Self {
         let groups = data::course();
         let order: Vec<PageInfo> = groups.iter().flat_map(|g| g.pages.clone()).collect();
@@ -1131,7 +1131,7 @@ impl Shell {
                 "The page's notes, in the browser (F1)".to_owned()
             } else {
                 "The notes aren't beside the app: unpack the whole download, keeping the notes folder next to \
-                 the app. (Built from source: scripts/export_notes.py writes them, and VIB_NOTES names their folder.)"
+                 the app. (Built from source: cargo run -p vib-notes -- <folder> writes them, and VIB_NOTES names their folder.)"
                     .to_owned()
             };
             if ui

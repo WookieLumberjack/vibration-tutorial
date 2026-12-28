@@ -16,8 +16,8 @@ it for the app.
 
 ```bash
 uv sync                                        # .venv and the dependencies
-uv run python scripts/export_notes.py notes    # the notes, for the app's F1
-cd native && VIB_NOTES=../notes cargo run --release -p vib-app
+cd native && cargo run -p vib-notes -- ../notes   # the notes, for the app's F1
+VIB_NOTES=../notes cargo run --release -p vib-app
 uvx pre-commit install                         # ruff and mypy before each commit
 ```
 

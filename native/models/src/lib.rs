@@ -213,6 +213,7 @@ pub mod plain;
 pub mod plot;
 pub mod practice;
 pub mod presets;
+pub mod problems;
 pub mod quarter_car;
 pub mod quarter_car_problems;
 pub mod quarter_car_trials;
