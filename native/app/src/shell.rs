@@ -821,9 +821,13 @@ impl Shell {
 
     /// Serve the notes to the browser from here on (`notes_server`), `wake` asking for a frame when a link in them
     /// asks something of the app; false if there are none, or the server couldn't start (they open as files).
-    pub fn serve_notes(&mut self, wake: impl Fn() + Send + 'static) -> bool {
+    /// The same address each run (`notes_server::PORT`, the token kept beside the settings) when the settings are
+    /// kept; any free port and a new token when they aren't (the tests').
+    pub fn serve_notes(&mut self, wake: impl Fn() + Send + Sync + 'static) -> bool {
         let Some(folder) = self.notes.clone() else { return false };
-        match NotesServer::start(folder, wake) {
+        let kept = self.settings.path().and_then(std::path::Path::parent);
+        let port = if kept.is_some() { crate::notes_server::PORT } else { 0 };
+        match NotesServer::start(folder, crate::notes_server::kept_token(kept), port, wake) {
             Ok(server) => {
                 self.served = Some(server);
                 true

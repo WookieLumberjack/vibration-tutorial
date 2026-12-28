@@ -97,6 +97,26 @@ if (typeof document !== "undefined") (function () {
       quiz.querySelector(".quiz-answer").open = true;
     }
   });
+  // A goal's Try it and Practice it, served (N-8): asked with fetch, so the page stays put and says what happened
+  // beside the link: the app took it, or nothing answered (the app isn't running), or the app didn't know it.
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest ? e.target.closest("a.app-link") : null;
+    if (!a || !document.documentElement.classList.contains("served") || !window.fetch) return;
+    e.preventDefault();
+    var actions = a.closest(".app-actions") || a.parentElement, said = actions.querySelector(".app-said");
+    if (!said) {
+      said = document.createElement("span");
+      said.className = "app-said"; said.setAttribute("role", "status");
+      actions.appendChild(said);
+    }
+    said.textContent = "Opening in the app…";
+    fetch(a.href, {cache: "no-store"}).then(function (r) {
+      said.textContent = r.status === 204 ? "Opened in the app."
+        : "The app didn't know this one: open the notes again from the app (F1).";
+    }, function () {
+      said.textContent = "The app isn't answering: start it, then try again.";
+    });
+  });
   document.addEventListener("submit", function (e) {
     var form = e.target;
     if (!form.classList || !form.classList.contains("quiz-number")) return;

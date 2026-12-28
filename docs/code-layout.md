@@ -420,7 +420,8 @@ lives. The app's paths are under `native/app/src/`, the models' under `native/mo
   `look.rs`, the fonts and the theme; `rich.rs`, the course's rich text; `present.rs`, F5's folded panes.
 - **The notes:** `theory/<page>.html`, read by `links.load_notes`, exported as static HTML by `vib-notes`
   (`native/notes`), which the app serves to the browser on the loopback address
-  (`notes_server.rs`), so a goal's *Try it* and *Practice it* come back to the app; unserved, it opens them as files
+  (`notes_server.rs`: the same address every run, a thread a request), so a goal's *Try it* and *Practice it* come
+  back to the app, the notes saying whether it took them; unserved, it opens them as files
   (`notes_link.rs`, the URL and the redirect that keeps a section's anchor).
 
 ## The pages, module by module
