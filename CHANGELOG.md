@@ -8,8 +8,11 @@ when a group of pages is done, folds them and renames *Unreleased* to its versio
 
 ## 0.5.0 (2026-12-28)
 
-Polish after the port (#950 B1–B7): the notes are exported and served by the app itself, with KaTeX throughout; F6 and F7 bring a pointer and ink for presenting; grips, the window and empty plots read better; a running page draws at most 60 times a second.
+Polish after the port (#950 B1–B7): the notes are exported and served by the app itself, with KaTeX throughout; F6 and F7 bring a pointer and ink for presenting; grips, the window and empty plots read better; a running page draws at most 60 times a second, and a large window's height goes to the plots.
 
+- On a tall window a page's plots take its height, where 18 pages left a band empty under capped plots (Single
+  oscillator among them), and a right-hand pane can be dragged wider on a wide screen, to nearly half the window;
+  the docs' screenshots are taken again, B7's changes included (#950)
 - Presenting and handling: F6 puts a pointer on the page and F7 ink (drag to draw; Esc clears it); a grip shows the
   open hand and a halo under the pointer, the closed hand while held. The window keeps its place and size, has a
   minimum size and an icon. The stub Theory tabs are gone (the notes are in the browser, F1); an empty plot says
