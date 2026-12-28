@@ -77,10 +77,7 @@ fn every_control_is_named_and_it_opens_whole() {
     h.run_steps(2);
     h.get_by_label("Force and response at");
     let page = h.state();
-    assert!(
-        !page.has_motion(),
-        "nothing to Start: the shapes swing whenever they show"
-    );
+    assert!(!page.has_motion(), "nothing for the run bar off the Mode shapes tab");
     let state = page.practice();
     assert_eq!(
         (state.split, state.mode_a, state.mode_b),
@@ -240,4 +237,29 @@ fn the_shapes_swing_and_their_nodes_stay_put() {
         assert_eq!(nodes(&x, &now, 1.0), vec![1.5]);
     }
     assert!(nodes(&x, &[0.0; 4], 1.0).is_empty(), "flat, as it passes through zero");
+}
+
+#[test]
+fn the_shapes_swing_from_the_start_and_pause_on_the_run_bar() {
+    // #950 B6: mode shapes move on their own (#184), and the run bar pauses them; paused, the page settles (`run`
+    // fails on a page that keeps repainting)
+    let mut h = harness();
+    h.state_mut().set_tab(TAB_SHAPES);
+    h.run_steps(2);
+    assert!(h.state().has_motion() && h.state().running(), "swinging as it shows");
+    h.state_mut().set_running(false);
+    h.run();
+    let before = h.state().wall;
+    h.state_mut().frame(0.5);
+    assert_eq!(h.state().wall, before, "paused, still");
+    h.state_mut().set_running(true);
+    h.state_mut().frame(0.5);
+    assert!(h.state().wall > before);
+    h.state_mut().reset();
+    assert!(
+        !h.state().running() && h.state().wall == 0.0,
+        "Reset: at the peak, still"
+    );
+    h.state_mut().set_tab(TAB_MATRICES);
+    assert!(!h.state().has_motion(), "nothing to run off the Mode shapes tab");
 }

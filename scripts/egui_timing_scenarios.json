@@ -61,5 +61,11 @@
   {"label": "Rotor measurements: a fast run-up, Bode tab", "page": "rotor_measurements_page", "trial": "A fast run-up", "tab": "Bode"},
   {"label": "Rotor measurements: the split critical, Fit tab", "page": "rotor_measurements_page", "trial": "45° probes on a split critical", "tab": "Fit"},
   {"label": "Random vibration: base shake at 100×, PSD tab", "page": "random_page", "trial": "Base shake", "tab": "PSD", "speed": 100.0},
-  {"label": "Random vibration: base shake at 100×, Statistics tab", "page": "random_page", "trial": "Base shake", "tab": "Statistics", "speed": 100.0}
+  {"label": "Random vibration: base shake at 100×, Statistics tab", "page": "random_page", "trial": "Base shake", "tab": "Statistics", "speed": 100.0},
+  {"label": "FRF matrix: a driving point (H22) built term by term", "page": "frf_page", "trial": "A driving point (H22)"},
+  {"label": "Rigid body on mounts: run up through the modes", "page": "mounts_page", "trial": "Run up through the modes"},
+  {"label": "Modal coupling: two equal halves, Mode shapes tab", "page": "coupling_page", "trial": "Two equal halves", "tab": "Mode shapes"},
+  {"label": "Substructuring: driving at mode 4, Time response tab", "page": "cms_page", "trial": "Driving at mode 4", "tab": "Time response"},
+  {"label": "Substructuring: back expansion after a step", "page": "cms_page", "trial": "Back expansion after a step", "tab": "Back expansion"},
+  {"label": "Numerical integration: a stiff mode beside the slow one", "page": "integration_page", "trial": "A stiff mode beside the slow one"}
 ]

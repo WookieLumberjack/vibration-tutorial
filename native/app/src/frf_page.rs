@@ -109,6 +109,7 @@ pub struct FrfPage {
     pub building: bool,         // Build H running
     build_paused: bool,         // paused mid-build: Resume carries on from the slider, Start from one term
     build_clock: f64,
+    built_s: f64, // s the build has run, for a timing scenario's clock
     pub trials: Vec<FrfTrial>,
     pub trial_box: TrialBox,
     tips: HashMap<String, String>,
@@ -154,6 +155,7 @@ impl FrfPage {
             building: false,
             build_paused: false,
             build_clock: 0.0,
+            built_s: 0.0,
             trials,
             trial_box,
             tips,
@@ -1389,11 +1391,17 @@ impl Page for FrfPage {
         self.refresh_practice();
     }
 
+    /// The build's clock, at 1×, for a timing scenario.
+    fn sim_clock(&self) -> Option<(f64, f64)> {
+        Some((self.built_s, 1.0))
+    }
+
     fn frame(&mut self, dt: f64) {
         if !self.building {
             return;
         }
         self.build_clock += dt;
+        self.built_s += dt;
         while self.building && self.build_clock >= BUILD_S {
             self.build_clock -= BUILD_S;
             self.build_step();

@@ -17,6 +17,7 @@
 //! Working on it: `tests/torsional_page.rs` runs it headless (a trial, a live change, a twist by hand, the points
 //! landing, Holzer's walk, add and remove, the tabs, every control named).
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -25,6 +26,7 @@ use egui_plot::{HLine, LineStyle, MarkerShape, PlotPoints, Polygon, VLine};
 use serde_json::Value;
 use vib_models::free_body::ArrowScale;
 use vib_models::live_train::LiveTrain;
+use vib_models::memo::Memo;
 use vib_models::plot::Curve;
 use vib_models::stepping::Budget;
 use vib_models::text::{box_number, box_text, number};
@@ -175,6 +177,7 @@ pub struct TorsionalPage {
     pub live: LiveTrain,
     pub train: DriveTrain,     // the train as the boxes have it (a refused change leaves the run's)
     pub state: TorsionalState, // the controls' values: what Defaults and a practice spec read
+    modes_memo: RefCell<Memo<DriveTrain, Vec<f64>>>, // its natural frequencies, kept while the train stays (#950 B6)
     pub trials: Vec<TorsionalState>,
     pub trial_box: TrialBox,
     tips: HashMap<String, String>,
@@ -196,6 +199,17 @@ pub struct TorsionalPage {
 }
 
 impl TorsionalPage {
+    /// The train's natural frequencies (Hz) above the rigid-body mode, kept while it stays: the controls and the
+    /// Holzer tab show them each frame.
+    fn modes_hz(&self) -> Vec<f64> {
+        self.modes_memo
+            .borrow_mut()
+            .get(&self.train, |t| {
+                modes(t).iter().map(|m| m.freq_hz).filter(|f| *f > 1e-6).collect()
+            })
+            .clone()
+    }
+
     pub fn new() -> Self {
         let data: Value = serde_json::from_str(DATA).expect("native/data/torsional_page.json is the export's");
         let list = data["trials"].as_array().expect("trials");
@@ -229,6 +243,7 @@ impl TorsionalPage {
                 CAPACITY,
             ),
             train,
+            modes_memo: RefCell::new(Memo::new()),
             state: first,
             trials,
             trial_box,
@@ -540,11 +555,7 @@ impl TorsionalPage {
                 }
             });
         }
-        let ms: Vec<f64> = modes(&self.train)
-            .iter()
-            .map(|m| m.freq_hz)
-            .filter(|f| *f > 1e-6)
-            .collect();
+        let ms: Vec<f64> = self.modes_hz();
         let text: Vec<String> = ms.iter().take(4).map(|f| format!("{} Hz", number(*f, 4))).collect();
         rich::label(
             ui,
@@ -988,11 +999,7 @@ impl TorsionalPage {
             let r = ui.checkbox(&mut self.holzer_curve, "Show the curve");
             rich::tip(r, &tip);
         });
-        let ms: Vec<f64> = modes(&self.train)
-            .iter()
-            .map(|m| m.freq_hz)
-            .filter(|f| *f > 1e-6)
-            .collect();
+        let ms: Vec<f64> = self.modes_hz();
         let near: Vec<f64> = ms
             .iter()
             .copied()

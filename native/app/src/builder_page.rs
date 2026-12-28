@@ -1362,10 +1362,11 @@ impl BuilderPage {
         let b = &self.state.rotor.bearings[i];
         match b.kind {
             BearingKind::Film => {
-                let Ok(a) = vb::solved(&self.state.rotor) else {
+                // the live run's assembly, kept in step with the rotor (`set_rotor`), not one assembled every frame
+                // (#950 B6, P-2); no live run, no rotor that can be worked out
+                let Some(w) = self.live.as_ref().and_then(|l| l.assembly.loads.get(i).copied()) else {
                     return String::new();
                 };
-                let w = a.loads[i];
                 let st = film_state(&b.film, w, self.omega());
                 format!("Load {} N; at the speed, ε = {:.3}.", number(w, 4), st.eccentricity)
             }
@@ -2326,7 +2327,9 @@ impl Page for BuilderPage {
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
         self.collect();
         if self.worker.any_busy() {
-            ui.ctx().request_repaint(); // its result shows when it comes
+            // its result shows when it comes: looked for at most 60 times a second, as a running page is drawn
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_secs_f64(1.0 / 60.0));
         }
         self.keys(ui);
         let paint = self.paint(theme);

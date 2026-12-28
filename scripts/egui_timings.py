@@ -13,7 +13,8 @@ first gets three, as its window is the app's start too), then `--seconds` of fra
 log by `frame_report.MARK`'s rows. <out>/report.md has a line
 per scenario (`frame_report.summarize`): frames per second, the work and paint per frame (median and 95th
 percentile), the work split into stepping the model and drawing the page, how many frames were late, and how
-fast the simulation ran against what was asked.
+fast the simulation ran against what was asked; a last line gives the app's peak resident memory over the whole
+run.
 
 A scenario's label is the one the Python app's timings gave the same run, so old reports line up. The egui app's
 paint is what eframe reports of a frame's CPU time less the app's own update: egui's tessellation and the wgpu
@@ -35,6 +36,7 @@ import os
 import platform
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -59,8 +61,57 @@ def build() -> Path:
     return BINARY
 
 
-def run(app: Path, picked: list[dict], out: Path, seconds: float, size: str, theme: str) -> Path:
-    """The app run through `picked`, its frame log written to <out>/frames.csv (returned)."""
+def peak_mb(proc: subprocess.Popen) -> float | None:
+    """The finished process's peak resident memory (MB), waiting for it (#950 B6): its own, not its children's or
+    this script's. On Linux, its VmHWM read as it runs (Linux carries the parent's high-water mark through fork and
+    exec into `ru_maxrss`; VmHWM is the new program's own, and only rises); on macOS, `os.wait4` on its pid; on
+    Windows, its handle's peak working set. None where none works."""
+    status = Path(f"/proc/{proc.pid}/status")
+    if sys.platform.startswith("linux") and status.exists():
+        peak = 0.0
+        while proc.poll() is None:
+            try:
+                for line in status.read_text().splitlines():
+                    if line.startswith("VmHWM:"):
+                        peak = max(peak, int(line.split()[1]) * 1024 / 1e6)
+            except (OSError, ValueError):
+                pass
+            time.sleep(0.2)
+        return peak or None
+    if hasattr(os, "wait4"):
+        _, status, usage = os.wait4(proc.pid, 0)
+        proc.returncode = os.waitstatus_to_exitcode(status)
+        per = 1 if sys.platform == "darwin" else 1024  # ru_maxrss: bytes on macOS, KiB on Linux
+        return usage.ru_maxrss * per / 1e6
+    proc.wait()
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
+
+        class Counters(ctypes.Structure):
+            _fields_ = [
+                ("cb", wintypes.DWORD),
+                ("PageFaultCount", wintypes.DWORD),
+                ("PeakWorkingSetSize", ctypes.c_size_t),
+                ("WorkingSetSize", ctypes.c_size_t),
+                ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                ("PagefileUsage", ctypes.c_size_t),
+                ("PeakPagefileUsage", ctypes.c_size_t),
+            ]
+
+        c = Counters()
+        c.cb = ctypes.sizeof(c)
+        handle = wintypes.HANDLE(int(proc._handle))  # type: ignore[attr-defined]
+        if ctypes.WinDLL("psapi").GetProcessMemoryInfo(handle, ctypes.byref(c), c.cb):
+            return c.PeakWorkingSetSize / 1e6
+    return None
+
+
+def run(app: Path, picked: list[dict], out: Path, seconds: float, size: str, theme: str) -> tuple[Path, float | None]:
+    """The app run through `picked`, its frame log written to <out>/frames.csv (returned, with its peak memory)."""
     out.mkdir(parents=True, exist_ok=True)
     listed = out / "egui_scenarios.json"
     listed.write_text(json.dumps(picked, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -68,8 +119,16 @@ def run(app: Path, picked: list[dict], out: Path, seconds: float, size: str, the
     command = [str(app), "--timings", str(listed), "--frames", str(frames), "--seconds", f"{seconds:g}"]
     command += ["--size", size, "--theme", theme]
     timeout = 60 + len(picked) * (seconds + frame_report.SETTLE_S + 5)  # the pages' first builds take a moment
-    subprocess.run(command, check=True, timeout=timeout)
-    return frames
+    proc = subprocess.Popen(command)
+    timer = threading.Timer(timeout, proc.kill)
+    timer.start()
+    try:
+        peak = peak_mb(proc)
+    finally:
+        timer.cancel()
+    if proc.returncode != 0:
+        raise subprocess.CalledProcessError(proc.returncode, command)
+    return frames, peak
 
 
 def cut(rows: list[dict[str, str]]) -> tuple[dict[str, list[dict[str, str]]], list[str], list[str]]:
@@ -142,7 +201,7 @@ def main() -> int:
         return 1
     app = Path(args.app) if args.app else build()
     out = Path(args.out)
-    csv_path = run(app, picked, out, args.seconds, args.size, args.theme)
+    csv_path, peak = run(app, picked, out, args.seconds, args.size, args.theme)
     frames, infos, failed = cut(frame_report.read(str(csv_path)))
     window = infos[0] if infos else "window not reported"
     lines = [
@@ -155,6 +214,8 @@ def main() -> int:
         " paint: egui's tessellation and the wgpu calls.",
         "",
         *table(picked, frames),
+        "",
+        f"Peak memory: {peak:.0f} MB resident, over the whole run." if peak else "Peak memory: not measured here.",
     ]
     if failed:
         lines += ["", "Failed to set up (the rest of its scenario ran as far as it got):", ""]

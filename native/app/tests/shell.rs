@@ -707,3 +707,42 @@ fn a_page_s_plots_keep_their_own_ranges() {
         "the strip fits a swing of millimeters: {painted:?}"
     );
 }
+
+#[test]
+fn a_running_page_asks_for_its_next_frame_a_sixtieth_of_a_second_on() {
+    // #950 B6: at most 60 frames a second while a page runs, not every frame a 120 Hz display gives; no page's own
+    // repaint asks for more
+    let mut h = harness(None, quiet());
+    let mut uncapped = Vec::new();
+    for info in h.state().order().to_vec() {
+        h.state_mut().show(&info.attr);
+        h.run_steps(3);
+        if !h.state_mut().page_mut().has_motion() {
+            continue;
+        }
+        h.state_mut().page_mut().set_running(true);
+        h.run_steps(3); // past the frames where Start's change lays the run bar out again
+        // of the next 10 frames, at most 2 asked at once (a legend's first room, a plot's first fit), not each one
+        let mut at_once = Vec::new();
+        for _ in 0..10 {
+            h.step();
+            let delay = h.output().viewport_output[&egui::ViewportId::ROOT].repaint_delay;
+            assert!(
+                delay <= std::time::Duration::from_secs_f64(1.0 / 60.0),
+                "{}: {delay:?}",
+                info.attr
+            );
+            // the shell's own zero is a frame over its budget (a slow page in this unoptimized build): not a page
+            // asking for every frame
+            let causes: Vec<String> = h.ctx.repaint_causes().iter().map(|c| c.to_string()).collect();
+            if delay.is_zero() && causes.iter().any(|c| !c.contains("shell.rs")) {
+                at_once.push(causes.join(", "));
+            }
+        }
+        if at_once.len() > 2 {
+            uncapped.push((info.attr.clone(), at_once));
+        }
+        h.state_mut().page_mut().set_running(false);
+    }
+    assert!(uncapped.is_empty(), "{uncapped:?}");
+}

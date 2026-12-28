@@ -1017,13 +1017,60 @@ pub fn points(c: &Curve, lx: bool, ly: bool) -> Vec<[f64; 2]> {
         .collect()
 }
 
+/// The most points a line is drawn with (#950 B6): a longer one is thinned (`decimated`) to about this, more than
+/// a plot at 1280 px has pixels across (a few to a pixel), so the line looks the same and costs a fraction to draw.
+pub const MOST_POINTS: usize = 8192;
+
+/// `pts` thinned to at most `most`, in order: split into runs, and each run's points at its least and greatest x and
+/// y kept (the first and last too). A peak, a spike and the turn of an orbit stay, as plain every-kth thinning
+/// would lose them, and x need not rise (a phase plane, an orbit) for it to keep the shape.
+pub fn decimated(pts: Vec<[f64; 2]>, most: usize) -> Vec<[f64; 2]> {
+    if pts.len() <= most || most < 8 {
+        return pts;
+    }
+    let runs = (most - 2) / 4;
+    let size = pts.len().div_ceil(runs);
+    let mut out = Vec::with_capacity(most);
+    out.push(pts[0]);
+    for (r, run) in pts.chunks(size).enumerate() {
+        let at = |key: fn(&[f64; 2]) -> f64, least: bool| {
+            let pick = run.iter().enumerate().map(|(i, p)| (i, key(p)));
+            let best = if least {
+                pick.min_by(|a, b| a.1.total_cmp(&b.1))
+            } else {
+                pick.max_by(|a, b| a.1.total_cmp(&b.1))
+            };
+            best.map_or(0, |b| b.0)
+        };
+        let mut keep = [
+            at(|p| p[0], true),
+            at(|p| p[0], false),
+            at(|p| p[1], true),
+            at(|p| p[1], false),
+        ];
+        keep.sort_unstable();
+        let mut last = usize::MAX;
+        for i in keep {
+            if i != last && !(r == 0 && i == 0) {
+                out.push(run[i]);
+            }
+            last = i;
+        }
+    }
+    let end = *pts.last().expect("more than most");
+    if out.last() != Some(&end) {
+        out.push(end);
+    }
+    out
+}
+
 pub fn line(name: &str, c: &Curve, color: Color32, width: f32, logs: (bool, bool)) -> Line<'static> {
     let pts = points(c, logs.0, logs.1);
     if LEGEND.get() {
         crate::shown::record("series", name); // a name shows only in a legend
     }
-    keep(name, &pts, true, color);
-    Line::new(name.to_string(), shown(name, pts))
+    keep(name, &pts, true, color); // every point: a held curve and a CSV keep the data whole
+    Line::new(name.to_string(), shown(name, decimated(pts, MOST_POINTS)))
         .color(color)
         .width(width * crate::look::line_scale())
         .allow_hover(false)
@@ -1535,5 +1582,44 @@ mod tests {
         assert!(swing.len() <= 60, "{}", swing.len());
         assert!(swing.iter().all(|(x, y)| (24..=26).contains(x) && (0..=50).contains(y)));
         assert_eq!(clipped(Pos2::new(-10.0, 50.0), Pos2::new(-5.0, 60.0), &frame), None);
+    }
+
+    #[test]
+    fn a_long_line_is_thinned_keeping_its_peaks_ends_and_order() {
+        // a sine sampled 100 000 times with one spike: thinned to at most MOST_POINTS, the spike, both ends and the
+        // swing's full height kept, x still rising
+        let n = 100_000;
+        let mut pts: Vec<[f64; 2]> = (0..n)
+            .map(|i| {
+                let t = i as f64 / n as f64;
+                [t, (std::f64::consts::TAU * 50.0 * t).sin()]
+            })
+            .collect();
+        pts[61_234][1] = 7.0;
+        let thin = decimated(pts.clone(), MOST_POINTS);
+        assert!(
+            thin.len() <= MOST_POINTS && thin.len() > MOST_POINTS / 2,
+            "{}",
+            thin.len()
+        );
+        assert_eq!((thin[0], *thin.last().unwrap()), (pts[0], pts[n - 1]));
+        assert!(thin.windows(2).all(|w| w[0][0] < w[1][0]), "in order");
+        assert!(thin.contains(&pts[61_234]), "the spike");
+        let low = thin.iter().map(|p| p[1]).fold(f64::INFINITY, f64::min);
+        assert!(low < -0.9999, "{low}");
+        // an orbit (x going back and forth) keeps its extent too
+        let orbit: Vec<[f64; 2]> = (0..n)
+            .map(|i| {
+                let a = std::f64::consts::TAU * 30.0 * i as f64 / n as f64;
+                [a.cos(), a.sin()]
+            })
+            .collect();
+        let thin = decimated(orbit, MOST_POINTS);
+        let (x0, x1) = thin
+            .iter()
+            .fold((1.0f64, -1.0f64), |(a, b), p| (a.min(p[0]), b.max(p[0])));
+        assert!(x0 < -0.9999 && x1 > 0.9999 && thin.len() <= MOST_POINTS);
+        // a short line is left as it is
+        assert_eq!(decimated(pts[..100].to_vec(), MOST_POINTS), pts[..100].to_vec());
     }
 }

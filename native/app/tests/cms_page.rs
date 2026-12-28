@@ -89,11 +89,9 @@ fn every_control_is_named_and_it_opens_whole() {
             h.get_by_label(name);
         }
     }
+    h.state_mut().set_tab(TAB_MODES);
     let page = h.state();
-    assert!(
-        !page.has_motion(),
-        "nothing for the run bar: the live tabs run while they show"
-    );
+    assert!(!page.has_motion(), "nothing for the run bar off the live tabs");
     let s = page.practice();
     assert_eq!(
         (s.interfaces.clone(), s.kept.clone()),
@@ -271,4 +269,38 @@ fn a_practice_design_meets_its_goal_on_the_page() {
     h.state_mut().load_setup(&design);
     h.run_steps(2);
     assert!(goal(&state(&h)).iter().all(|r| r.met), "its design does");
+}
+
+#[test]
+fn the_live_tabs_wait_for_start_and_ask_no_frames_paused() {
+    // #950 B6: the run bar drives the live runs; at rest the page settles (`run` fails on a page that keeps
+    // repainting)
+    let mut h = harness();
+    for tab in [TAB_TIME, TAB_RECOVERY] {
+        h.state_mut().set_tab(tab);
+        h.run();
+        let page = h.state_mut();
+        assert!(page.has_motion() && !page.running(), "tab {tab}: opens at rest");
+        page.step(0.5);
+        assert!(!page.started(), "tab {tab}: waits for Start");
+        page.set_running(true);
+        page.step(0.5);
+        assert!(page.started(), "tab {tab}: Start runs it");
+        page.set_running(false);
+        h.run();
+        page_reset(&mut h);
+    }
+    h.state_mut().set_tab(TAB_MODES);
+    assert!(
+        !h.state().has_motion() && !h.state().running(),
+        "nothing to run off the live tabs"
+    );
+}
+
+fn page_reset(h: &mut Harness<'static, CmsPage>) {
+    h.state_mut().reset();
+    assert!(
+        !h.state().started() && !h.state().running(),
+        "Reset: back at rest, stopped"
+    );
 }

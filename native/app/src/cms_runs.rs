@@ -9,7 +9,7 @@
 //!
 //! Both share the force controls, speed and window (`Drive`, the Python's `CMSRunView`). A new model (method, cut,
 //! modes kept, or chain) starts both from rest; the same model again (a theme change) keeps the motion going. They
-//! run while their tab shows, as the Python's frame loops do.
+//! run while their tab shows and the run bar runs them (`CmsPage`: they open at rest, a trial starts them, #950 B6).
 
 use std::collections::VecDeque;
 
@@ -704,6 +704,10 @@ impl RecoveryRun {
         }
         self.drive.target = 0.0;
         self.record.clear();
+    }
+
+    pub fn t(&self) -> f64 {
+        self.sim.as_ref().map_or(0.0, |s| s.run.t)
     }
 
     pub fn step(&mut self, duration: f64) {

@@ -10,8 +10,9 @@
 //! swept), Mode shapes (each 2-DOF mode on the chain over the chain's own, which swings), Drive-point FRF, Matrices
 //! (every step from the chain to the 2-DOF model, with the current numbers) and Theory.
 //!
-//! The page follows the course's chain (`Page::chain`): the Simulation page edits it, a trial here replaces it. It
-//! has no motion of its own: the shapes swing whenever they show, as the Python's do.
+//! The page follows the course's chain (`Page::chain`): the Simulation page edits it, a trial here replaces it. On
+//! the Mode shapes tab the run bar drives the shapes' swing: they swing from the start, as mode shapes do (#184),
+//! and Space pauses them; paused, the page asks for no frames (#950 B6).
 //!
 //! Working on it: `tests/coupling_page.rs` runs it headless (every trial, a split, a mode picked from its row, each
 //! tab, Defaults, a practice design, every control named).
@@ -101,6 +102,9 @@ pub struct CouplingPage {
     sweep_names: HashMap<String, String>,
     point_names: HashMap<String, String>,
     pub wall: f64, // s, the shapes' swing
+    /// Whether the shapes swing: they do from the start, as mode shapes do (#184), and the run bar pauses them;
+    /// paused, the page asks for no frames (#950 B6).
+    pub swinging: bool,
     practice: CouplingTrial,
 }
 
@@ -157,6 +161,7 @@ impl CouplingPage {
             sweep_names: texts("sweeps"),
             point_names: texts("points"),
             wall: 0.0,
+            swinging: true,
             practice: CouplingTrial::default(),
         };
         page.refresh();
@@ -237,6 +242,7 @@ impl CouplingPage {
 
     /// A state: its chain (handed to the course's), then how it's split and coupled and what shows (`apply_trial`).
     pub fn apply_trial(&mut self, t: &CouplingTrial) {
+        self.swinging = true; // a trial sets the shapes going
         self.shown = CouplingTrial {
             name: String::new(),
             note: String::new(),
@@ -1596,6 +1602,36 @@ impl Page for CouplingPage {
         self.apply_trial(&CouplingTrial::default());
         self.shown.tab = tab;
         self.trial_box.unpick();
+        self.wall = 0.0;
+        self.swinging = true;
+    }
+
+    /// The run bar drives the Mode shapes tab's swing.
+    fn has_motion(&self) -> bool {
+        self.shown.tab == TAB_SHAPES && !self.views.shapes.is_empty()
+    }
+
+    fn running(&self) -> bool {
+        self.swinging && self.has_motion()
+    }
+
+    fn set_running(&mut self, on: bool) {
+        self.swinging = on;
+    }
+
+    fn started(&self) -> bool {
+        self.wall > 0.0
+    }
+
+    /// The swing's clock, at 1×, for a timing scenario.
+    fn sim_clock(&self) -> Option<(f64, f64)> {
+        Some((self.wall, 1.0))
+    }
+
+    /// The shapes back at their peak, still.
+    fn reset(&mut self) {
+        self.wall = 0.0;
+        self.swinging = false;
     }
 
     fn set_tab(&mut self, i: usize) {
@@ -1614,7 +1650,9 @@ impl Page for CouplingPage {
     }
 
     fn frame(&mut self, dt: f64) {
-        self.wall += dt;
+        if self.running() {
+            self.wall += dt;
+        }
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, theme: &ThemeData) {
@@ -1628,9 +1666,6 @@ impl Page for CouplingPage {
                     .auto_shrink(false)
                     .show(ui, |ui| self.controls(ui, &paint));
             });
-        egui::CentralPanel::default().show(ui, |ui| self.tabs(ui, &paint));
-        if self.shown.tab == TAB_SHAPES && !self.views.shapes.is_empty() {
-            ui.ctx().request_repaint(); // the shapes swing
-        }
+        egui::CentralPanel::default().show(ui, |ui| self.tabs(ui, &paint)); // swinging, the shell repaints
     }
 }
