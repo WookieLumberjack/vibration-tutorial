@@ -64,6 +64,8 @@ td .m { white-space: normal; }  /* a notation row's long list of symbols wraps *
 caption { caption-side: top; text-align: left; font-size: 0.9em; color: var(--muted); padding: 0 8px 4px; }
 html:not(.served) .app-actions { display: none; }
 html:not(.served) a.app-link { color: inherit; text-decoration: none; pointer-events: none; }
+.app-said { margin-left: 0.5em; font-size: 0.9em; color: var(--muted); }
+.app-said:empty { display: none; }
 
 abbr.sym { text-decoration: underline dotted color-mix(in srgb, var(--page-text) 45%, transparent);
             text-underline-offset: 0.2em; cursor: help; }
