@@ -1,0 +1,7 @@
+# The Rust every build uses (#950 B5): the workflows install it from here (`rustup toolchain install`), and rustup
+# picks it for any cargo run in the repository, maturin's for the Python package too. Bump `channel` in a pull
+# request of its own, once `cargo clippy --workspace --all-targets -- -D warnings` and the tests pass on it.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

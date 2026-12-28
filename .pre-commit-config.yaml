@@ -1,5 +1,6 @@
-# The Lint workflow's Python checks before each commit, with the locked ruff and mypy (through uv, not
-# pre-commit's own environments, so the versions can't drift from the CI's). Install once with
+# The Lint workflow's checks before each commit: the Python's with the locked ruff and mypy (through uv, not
+# pre-commit's own environments, so the versions can't drift from the CI's), the Rust's with rust-toolchain.toml's
+# rustfmt and clippy. Install once with
 # `uvx pre-commit install`; `uvx pre-commit run --all-files` runs them on everything.
 repos:
   - repo: local
@@ -33,5 +34,23 @@ repos:
         entry: uvx vulture src/vib_tutorial scripts tests vulture_whitelist.txt --min-confidence 60
         language: system
         types: [python]
+        pass_filenames: false
+        require_serial: true
+
+      # The Rust's (#950 B5), when any of it changes: rustfmt over the workspace, then clippy as the Lint workflow runs
+      # it (the workspace with its tests and examples, every warning an error).
+      - id: rustfmt
+        name: rustfmt
+        entry: cargo fmt --manifest-path native/Cargo.toml --all --check
+        language: system
+        types: [rust]
+        pass_filenames: false
+        require_serial: true
+
+      - id: clippy
+        name: clippy
+        entry: cargo clippy --manifest-path native/Cargo.toml --workspace --all-targets --locked -- -D warnings
+        language: system
+        types: [rust]
         pass_filenames: false
         require_serial: true
