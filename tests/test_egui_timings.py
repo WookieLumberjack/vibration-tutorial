@@ -66,10 +66,11 @@ def test_a_run_that_ends_in_the_window_is_timed_until_its_clock_stops():
 
 
 def test_peak_memory_is_the_apps_own():
-    # a child that holds 60 MB reads at least that, and this process's own (larger, with pytest) isn't it
+    # a child that holds 60 MB reads at least that, and this process's own (larger, with pytest) isn't it. The base
+    # interpreter, not the venv's: on Windows that's a launcher that runs the real one as its child
     proc = subprocess.Popen(
         [
-            sys.executable,
+            getattr(sys, "_base_executable", sys.executable),
             "-c",
             "import time; x = bytearray(60_000_000); x[::4096] = b'1' * len(x[::4096]); time.sleep(1)",
         ]
