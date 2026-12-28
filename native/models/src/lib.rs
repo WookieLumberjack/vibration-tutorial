@@ -53,6 +53,14 @@
 //!
 //! Working on it: no Python, no I/O, nothing that doesn't build for wasm32-unknown-unknown (CI builds
 //! `examples/size.rs` there and holds it to a size budget). Name each model after the Python it mirrors.
+//!
+//! Memo caches (#950 A-5): a few models keep what's slow to work out and asked for again in a `thread_local!`, so
+//! each thread (a page's worker, a test) has its own. Each is bounded by what it's keyed on, not by a size limit,
+//! which keeps them small: `radiation`'s Gauss–Legendre rules (a few orders), `beams_plates`' clamped-circle roots
+//! (by count), `continuum`'s beam roots and convergence runs (by end conditions, scheme and count, from fixed
+//! lists), `continuum_bodies`' unit shapes (the same keys) and its plates (the last 16 kept), `cms_problems`' fewest
+//! coordinates (a problem's few cases) and `filters`' FFT plans (by length, the lengths a page uses). A new cache
+//! keyed on something the reader sets freely (a mass, a speed) needs a bound like the plates'.
 
 pub mod acoustics_problems;
 pub mod acoustics_trials;
