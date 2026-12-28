@@ -1,7 +1,7 @@
 ## Downloads
 
-The app is now written in Rust with an [egui](https://www.egui.rs/) interface: the same 39 pages, a much smaller
-download, faster to start. Download the one for your system, unpack it and run it; it needs no Python install.
+The app is written in Rust with an [egui](https://www.egui.rs/) interface: 39 pages, a small download, quick to
+start. Download the one for your system, unpack it and run it; it needs no Python install.
 The notes open in your browser (F1, or **Notes**). The builds are not code-signed, so the operating system warns
 the first time you open one.
 
@@ -11,8 +11,8 @@ the first time you open one.
 | macOS (Apple Silicon) | `vib-tutorial-*-macos-arm64.zip` | Unzip to get **Vibration Tutorial.app**. If macOS says the app "is damaged" or "can't be opened", run `xattr -dr com.apple.quarantine "Vibration Tutorial.app"` in Terminal once, then open it. |
 | Linux (x86-64) | `vib-tutorial-*-linux-x86_64.tar.gz` | `tar xzf vib-tutorial-*-linux-x86_64.tar.gz`, then run `vib-tutorial/vib-tutorial-egui`. Needs an X11 or Wayland desktop, and `libxkbcommon-x11-0` on X11 (`sudo apt install libxkbcommon-x11-0` on Debian or Ubuntu). |
 
-**Your progress starts over.** The pages you've seen, the Things to try you've tried and the problems you've
-solved in the Python app aren't carried over: this app keeps its own, from the first time you open it.
+**Coming from the Python app (v0.3.0 or earlier)?** Your progress there (the pages you've seen, the Things to try
+you've tried, the problems you've solved) isn't carried over: this app keeps its own, from the first time you open it.
 
 If a build doesn't run on your system (for example an Intel Mac), build it from source with
 [Rust](https://rustup.rs/): in a clone of the repository at this release's tag, run

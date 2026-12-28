@@ -6,6 +6,34 @@ yet released is under *Unreleased*. A pull request that changes what the app doe
 [`changelog.d/`](changelog.d/README.md), which `scripts/changelog.py` folds in here; a release, about monthly or
 when a group of pages is done, folds them and renames *Unreleased* to its version.
 
+## 0.5.0 (2026-12-28)
+
+Polish after the port (#950 B1–B7): the notes are exported and served by the app itself, with KaTeX throughout; F6 and F7 bring a pointer and ink for presenting; grips, the window and empty plots read better; a running page draws at most 60 times a second.
+
+- Presenting and handling: F6 puts a pointer on the page and F7 ink (drag to draw; Esc clears it); a grip shows the
+  open hand and a halo under the pointer, the closed hand while held. The window keeps its place and size, has a
+  minimum size and an icon. The stub Theory tabs are gone (the notes are in the browser, F1); an empty plot says
+  "Nothing yet" with no 0-to-1 numbers; a stopped rotor no longer shows "motion ×62,000,000"; the first-visit strip
+  names F1 only where there are notes; a mass's label is never drawn under 12 px; every plot has a name a screen
+  reader reads, and every page fits 1280×800 with the course list open (#950 B7)
+- A running page is drawn at most 60 times a second, so a 120 Hz display no longer halves each frame's time;
+  Substructuring's Time response and Back expansion now wait for Start and pause on Space, as other live runs do,
+  and Modal coupling's swinging shapes pause on Space; paused, neither page keeps redrawing. A long curve is thinned
+  for drawing, its peaks kept (#950 B6).
+- The served notes keep their address from one run of the app to the next, so a bookmark or a restored tab works again
+  once the app is running; Try it and Practice it say in the page whether the app took them ("Opened in the app", or
+  "start it" when it isn't running); the pages' files load without stalling, and fonts and KaTeX come from the browser's
+  cache (#950 B3).
+- The notes' inline maths is typeset by KaTeX, as the display equations are, so the two look alike; a number written
+  with a thin space (18 200) no longer shows a stray backslash (#950 B2).
+- The notes in the browser: lines about 75 characters long, no title shown twice, a quiz's verdict said in words for a
+  screen reader, the answers printed, symbols reached by Tab, and search finding a Greek letter by its name ("zeta") and
+  a dash by any dash (#950 B2).
+- The notes are exported by the Rust now (`cargo run -p vib-notes -- <folder>`), so the release needs no Python:
+  the same pages, each page's Check yourself asked by the same problems as the app's Practice window (#950 B2).
+- Every number box is one control now, drawn as a framed text field: a click types a value, a drag on its label (or on
+  the field with Ctrl, Cmd on a Mac) changes it, and its tooltip is read out by a screen reader (#950 B1).
+
 ## 0.4.0 (2026-12-27)
 
 The course is the egui app alone (#950 Phase A): the Python app is retired, and the download is the Rust app, 15–19
