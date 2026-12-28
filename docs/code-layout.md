@@ -538,7 +538,8 @@ and holds the models' build to a size budget), for a browser front end.
   app to its first painted frame (`timing::Startup`). The *Frame timings* workflow runs it on GitHub's runners.
 - **The notes' exporter.** `native/notes/` (`vib-notes`, #950 B2): `cargo run -p vib-notes -- <out>` writes every
   page's Theory as static HTML, the theory files' tags written out (`load.rs`), each page laid out for a browser
-  (`page.rs`: figures, headings and contents, chips, the course down the side, symbols named), the stylesheet with
+  (`page.rs`: figures, headings and contents, chips, the course down the side, symbols named; the inline maths read
+  back as LaTeX for KaTeX, `inline_tex.rs`, the Unicode kept as its fallback), the stylesheet with
   every theme's colors (`style.rs`), the search index, and each page's Check yourself asked by `vib-models`'
   problems (`quiz.rs`, `problems::ask`). It took over from the Python's `course/notes_export.py` (retired; in the git
   history) writing the same pages but the quizzes' numbers; its tests export the whole course and check them, and

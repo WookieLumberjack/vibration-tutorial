@@ -359,7 +359,7 @@ fn one_stylesheet_paints_every_theme_and_prints_in_light() {
 #[test]
 fn a_symbol_on_its_own_says_what_it_is_and_links_to_the_glossary() {
     let page_ = page("isolation_page.html");
-    let zeta = "<abbr class=\"sym\" data-sym=\"zeta\" title=\"ζ: damping ratio, c/cc\"><span class=\"m\"><i>ζ</i></span></abbr>";
+    let zeta = "<abbr class=\"sym\" data-sym=\"zeta\" title=\"ζ: damping ratio, c/cc\"><span class=\"m\" data-tex=\"\\zeta\"><i>ζ</i></span></abbr>";
     assert!(page_.contains(zeta));
     assert!(
         !between(&page_, "<caption>Each symbol on this page", "</table>").contains("<abbr"),
@@ -480,9 +480,19 @@ fn the_equations_carry_their_latex_for_the_katex_beside_them() {
         "the stand-in name goes once MathML is there"
     );
     assert!(
-        !page("glossary.html").contains("katex.min.js"),
-        "a page with no equations loads no KaTeX"
+        page("glossary.html").contains("katex.min.js"),
+        "its symbols set by KaTeX too"
     );
+    // Every inline span carries its LaTeX (N-3): KaTeX sets it, the Unicode the span holds is the fallback.
+    let course = Course::load(Sources::repo());
+    for attr in course.order() {
+        let text = page(&format!("{attr}.html"));
+        assert!(
+            !text.contains("<span class=\"m\">"),
+            "{attr}: an inline span the converter couldn't read"
+        );
+    }
+    assert!(page_.contains(".m[data-tex]") && page_.contains("data-tex=\"\\sqrt{2}f_{n}\""));
     assert!(page("notes.js").contains("classList.add(\"served\")"));
     let goals = between(&page_, "<h2 id=\"goals\">", "</ul>");
     assert!(

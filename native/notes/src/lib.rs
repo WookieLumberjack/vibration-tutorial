@@ -17,6 +17,7 @@
 
 pub mod data;
 pub mod html;
+pub mod inline_tex;
 pub mod load;
 pub mod maths;
 pub mod page;
