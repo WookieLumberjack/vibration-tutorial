@@ -63,6 +63,7 @@ mod modal_test_views;
 mod model_updating;
 mod mounts_views;
 mod noise;
+mod numerics_edges;
 mod oma;
 mod oma_views;
 mod pendulum;
