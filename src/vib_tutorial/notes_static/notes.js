@@ -1,0 +1,201 @@
+// The notes' theme (#915): ?theme=<name> (the app passes its own), else the one chosen last, else the system's
+// light or dark (notes.css). Carried on to the next page by its links. Served over HTTP (by the running app), the
+// page is marked "served", which shows the links back into the app (a goal's Try it and Practice it).
+// The sections of `index` (search-index.js) holding every word of `query`, best first: each a page's file, its
+// title, the section's id and heading, and a snippet of its text, the words in <mark>, as HTML.
+function notesSearch(index, query, limit) {
+  function fold(text) { return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+  function escape(text) { return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  var words = fold(query).split(/\s+/).filter(function (w) { return w.length > 0; });
+  if (!words.length) return [];
+  var found = [], phrase = words.join(" ");
+  index.forEach(function (page) {
+    var title = fold(page[1]);
+    page[2].forEach(function (section) {
+      var heading = fold(section[1]), text = fold(section[2]), score = 0;
+      for (var i = 0; i < words.length; i++) {
+        var w = words[i], inHeading = heading.indexOf(w) >= 0, inTitle = title.indexOf(w) >= 0, n = 0, at = -1;
+        while (n < 5 && (at = text.indexOf(w, at + 1)) >= 0) n++;
+        if (!inHeading && !inTitle && !n) return;
+        score += (inHeading ? 10 : 0) + (inTitle ? 3 : 0) + n;
+      }
+      if (words.length > 1) score += (heading.indexOf(phrase) >= 0 ? 20 : 0) + (text.indexOf(phrase) >= 0 ? 8 : 0);
+      var raw = section[2], first = text.indexOf(words[0]), from = Math.max(0, first - 60);
+      var to = first < 0 ? 140 : first + 100, snippet = raw.slice(first < 0 ? 0 : from, to);
+      var folded = fold(snippet), marks = [], marked = "";
+      // each word marked where the folded snippet has it (folding keeps a letter a letter, so the places agree)
+      if (folded.length === snippet.length) words.forEach(function (w) {
+        for (var at = folded.indexOf(w); at >= 0; at = folded.indexOf(w, at + 1))
+          for (var j = at; j < at + w.length; j++) marks[j] = true;
+      });
+      for (var j = 0; j <= snippet.length; j++) {
+        if (marks[j] && !marks[j - 1]) marked += "<mark>";
+        if (!marks[j] && marks[j - 1]) marked += "</mark>";
+        if (j < snippet.length) marked += escape(snippet[j]);
+      }
+      found.push({file: page[0], title: page[1], id: section[0], heading: section[1], score: score,
+                  snippet: (from > 0 && first >= 0 ? "… " : "") + marked + (to < raw.length ? " …" : "")});
+    });
+  });
+  found.sort(function (a, b) { return b.score - a.score; });
+  return found.slice(0, limit || 30);
+}
+
+if (typeof document !== "undefined") (function () {
+  var key = "vib-theme", theme = null;
+  if (/^https?:$/.test(location.protocol)) document.documentElement.classList.add("served");
+
+  document.documentElement.classList.add("js");
+  try { theme = new URLSearchParams(location.search).get("theme"); } catch (e) {}
+  try { if (theme) localStorage.setItem(key, theme); else theme = localStorage.getItem(key); } catch (e) {}
+  if (theme) {
+    theme = theme.toLowerCase();
+    document.documentElement.setAttribute("data-theme", theme);
+  }
+  // A derivation is folded (#915): opened when a link lands inside it, and while the page prints.
+  function reveal() {
+    var target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1))), opened = false;
+    for (var e = target; e; e = e.parentElement) if (e.tagName === "DETAILS" && !e.open) e.open = opened = true;
+    if (opened) target.scrollIntoView();
+  }
+  window.addEventListener("hashchange", reveal);
+  var closed = [];
+  window.addEventListener("beforeprint", function () {
+    closed = [].filter.call(document.querySelectorAll("details.derivation"), function (d) { return !d.open; });
+    closed.forEach(function (d) { d.open = true; });
+  });
+  window.addEventListener("afterprint", function () { closed.forEach(function (d) { d.open = false; }); });
+
+  // Check yourself (#915): a choice says whether it's right (and if not, why), a number whether it's within its
+  // tolerance; a right answer opens the working.
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest(".quiz-choice") : null;
+    if (!b || b.disabled) return;
+    var quiz = b.closest(".quiz"), right = b.hasAttribute("data-right"), why = b.parentElement.querySelector(".quiz-why");
+    b.classList.add(right ? "right" : "wrong");
+    if (why) why.hidden = false;
+    if (right) {
+      quiz.querySelectorAll(".quiz-choice").forEach(function (c) { c.disabled = true; });
+      quiz.querySelector(".quiz-answer").open = true;
+    }
+  });
+  document.addEventListener("submit", function (e) {
+    var form = e.target;
+    if (!form.classList || !form.classList.contains("quiz-number")) return;
+    e.preventDefault();
+    var text = form.querySelector("input").value.trim().replace(/\u2212/g, "-").replace(/,/g, ".").replace(/\s/g, "")
+      .replace(/[x×*]10\^/, "e");
+    var value = text === "" ? NaN : Number(text), answer = Number(form.dataset.answer);
+    var verdict = form.querySelector(".quiz-verdict"), quiz = form.closest(".quiz");
+    if (!isFinite(value)) { verdict.className = "quiz-verdict"; verdict.textContent = "Type a number."; return; }
+    var right = Math.abs(value - answer) <= Number(form.dataset.tolerance) * Math.abs(answer);
+    verdict.className = "quiz-verdict " + (right ? "right" : "wrong");
+    verdict.textContent = right ? "Right." : "Not quite: try again, or open the answer.";
+    if (right) quiz.querySelector(".quiz-answer").open = true;
+  });
+  document.addEventListener("DOMContentLoaded", function () {
+    symbols();
+    reveal();
+    // The course list: folded on a narrow screen, scrolled to this page on a wide one.
+    var course = document.querySelector(".course"), here = document.querySelector('.course [aria-current="page"]');
+    if (course && window.matchMedia("(max-width: 1000px)").matches) course.querySelector("details").removeAttribute("open");
+    else if (course && here) course.scrollTop = here.offsetTop - course.clientHeight / 3;
+    search();
+    if (!theme) return;
+    document.querySelectorAll("a[href]").forEach(carryTheme);
+  });
+
+  function carryTheme(a) {
+    if (!theme) return;
+    var href = a.getAttribute("href"), at = href.indexOf("#");
+    if (!/^[a-z_]+\.html(#|$)/.test(href)) return;
+    var page = at < 0 ? href : href.slice(0, at), anchor = at < 0 ? "" : href.slice(at);
+    a.setAttribute("href", page + "?theme=" + encodeURIComponent(theme) + anchor);
+  }
+
+  // The search box: search-index.js loaded the first time it's used, the results listed as each word is typed,
+  // Enter going to the first and Escape clearing it.
+  function search() {
+    var form = document.querySelector(".search");
+    if (!form) return;
+    var input = form.querySelector("input"), count = form.querySelector(".search-count"),
+        list = form.querySelector(".search-results"), loading = false, timer = null;
+    form.hidden = false;
+    function load(then) {
+      if (window.NOTES_SEARCH) return then();
+      if (loading) return;
+      loading = true;
+      var s = document.createElement("script");
+      s.src = "search-index.js";
+      s.onload = then;
+      s.onerror = function () { count.textContent = "The search's index is missing."; };
+      document.head.appendChild(s);
+    }
+    function show() {
+      var query = input.value.trim();
+      list.innerHTML = "";
+      if (!query) { count.textContent = ""; return; }
+      var found = notesSearch(window.NOTES_SEARCH, query, 30);
+      count.textContent = found.length ? (found.length === 30 ? "The first 30 sections" : found.length + (found.length === 1 ? " section" : " sections")) : "Nothing found";
+      found.forEach(function (f) {
+        var li = document.createElement("li"), a = document.createElement("a"), p = document.createElement("p");
+        a.setAttribute("href", f.file + (f.id ? "#" + f.id : ""));
+        a.innerHTML = (f.heading ? f.heading.replace(/&/g, "&amp;").replace(/</g, "&lt;") + ' <span class="where">· ' : '<span class="where">') + f.title.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</span>";
+        carryTheme(a);
+        p.innerHTML = f.snippet;
+        li.appendChild(a); li.appendChild(p); list.appendChild(li);
+      });
+    }
+    input.addEventListener("focus", function () { load(function () {}); });
+    input.addEventListener("input", function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () { load(show); }, 120);
+    });
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var first = list.querySelector("a");
+      if (first) location.href = first.href;
+    });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") { input.value = ""; show(); }
+    });
+  }
+
+  // A symbol's popover (#915): its meaning and units from the page's notation rows, and a link to the glossary.
+  // Shown while the pointer is over the symbol or the popover, or by a click (a touch); Escape or a click away
+  // closes it.
+  function symbols() {
+    var data = document.getElementById("symbols");
+    if (!data) return;
+    var rows = JSON.parse(data.textContent), tip = null, at = null, timer = null;
+    function hide() { if (tip) { tip.remove(); tip = null; } if (at) at.removeAttribute("aria-describedby"); at = null; }
+    function show(abbr) {
+      if (at === abbr) return;
+      hide();
+      var row = rows[abbr.dataset.sym];
+      if (!row) return;
+      tip = document.createElement("div");
+      tip.className = "sym-tip"; tip.id = "sym-tip"; tip.setAttribute("role", "tooltip");
+      var units = row[2] && row[2] !== "–" ? ' <span class="units">(' + row[2] + ")</span>" : "";
+      var glossary = "glossary.html" + (theme ? "?theme=" + encodeURIComponent(theme) : "") + "#sym-" + abbr.dataset.sym;
+      tip.innerHTML = row[0] + ": " + row[1] + units + '<br><a href="' + glossary + '">In the glossary</a>';
+      document.body.appendChild(tip);
+      var r = abbr.getBoundingClientRect(), w = tip.offsetWidth, room = document.documentElement.clientWidth;
+      tip.style.left = (window.scrollX + Math.max(8, Math.min(r.left, room - w - 8))) + "px";
+      tip.style.top = (window.scrollY + r.bottom + 6) + "px";
+      tip.addEventListener("mouseenter", function () { clearTimeout(timer); });
+      tip.addEventListener("mouseleave", later);
+      at = abbr;
+      abbr.setAttribute("aria-describedby", "sym-tip");
+    }
+    function later() { clearTimeout(timer); timer = setTimeout(hide, 250); }
+    document.querySelectorAll("abbr.sym").forEach(function (abbr) {
+      abbr.removeAttribute("title"); // the popover says it
+      abbr.addEventListener("mouseenter", function () { clearTimeout(timer); show(abbr); });
+      abbr.addEventListener("mouseleave", later);
+      abbr.addEventListener("click", function (e) { e.stopPropagation(); if (at === abbr) hide(); else show(abbr); });
+    });
+    document.addEventListener("click", function (e) { if (tip && !tip.contains(e.target)) hide(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
+  }
+})();

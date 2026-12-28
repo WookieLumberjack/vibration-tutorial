@@ -24,10 +24,10 @@ glossary to `glossary.html` and the contents to `index.html`, with the bundled f
   subset would be an OFL Modified Version, barred from Plex's Reserved Font Name), copied to `<out>/fonts` with
   their licenses.
 
-Every page shares `notes.css` (`stylesheet`: the fonts, the page's look, and each of `style.THEMES`' colors as CSS
-variables) and `notes.js` (`SCRIPT`), which picks the theme before the page paints: `?theme=<name>` (the egui app
-passes its own, `notes_link.rs`), else the one chosen last, else the system's light or dark, and carries it on in
-the pages' links.
+Every page shares `notes.css` (`stylesheet`: the fonts, each of `style.THEMES`' colors as CSS variables, then the
+page's look, `notes_static/notes.css`) and `notes.js` (`notes_static/notes.js`, `SCRIPT`), which picks the theme
+before the page paints: `?theme=<name>` (the egui app passes its own, `notes_link.rs`), else the one chosen last,
+else the system's light or dark, and carries it on in the pages' links.
 
 Printed (#915 phase 2, `PRINT`), a page is its notes alone, in Light whatever the theme on screen: no course list,
 contents, pager or skip link; no break inside an equation, a figure or a table, nor straight after a heading; and
@@ -103,6 +103,9 @@ GOAL_ACTIONS = re.compile(r' (<a href="trial:[^"]*">[^<]*</a> · <a href="practi
 # by their sha384 hashes, and its woff2 fonts), copied beside the notes; the tests run the same script.
 KATEX = "0.19.1"
 KATEX_DIR = Path(__file__).resolve().parent.parent / "katex"
+# `notes.js` and the static rules of `notes.css`, as files (#950 B2, A-1): linted as what they are, and shared with the
+# Rust exporter to come.
+STATIC = Path(__file__).resolve().parent.parent / "notes_static"
 KATEX_JS = "sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE"
 KATEX_CSS = "sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG"
 # a failure shows the LaTeX in red; HTML to see, MathML beside it for screen readers
@@ -627,334 +630,16 @@ def stylesheet(default: str = "Light") -> str:
         )
     blocks += [f':root[data-theme="{slug(n)}"] {{ {_variables(t)} }}' for n, t in themes.items()]
     printed = PRINT.replace("VARIABLES", _variables(themes["Light"]))
-    rules = f"""body {{ font-family: 'IBM Plex Sans', sans-serif; font-size: {TEXT_PX}px; line-height: 1.5;
-       color: var(--page-text); background: var(--page-background); margin: 0; padding: 16px; }}
-main {{ max-width: 760px; margin: 0 auto; min-width: 0; }}
-.layout {{ display: grid; grid-template-columns: 15rem minmax(0, 760px); gap: 2.5rem; justify-content: center;
-          align-items: start; }}
-.layout > main {{ margin: 0; }}
-a {{ color: var(--page-link); }}
-h1 {{ font-size: 1.75em; line-height: 1.2; margin: 0.4em 0 0.6em; }}
-h2 {{ font-size: 1.3em; margin-top: 1.6em; }}
-h3 {{ font-size: 1.1em; }}
-.side {{ position: sticky; top: 16px; max-height: calc(100vh - 32px); display: flex; flex-direction: column;
-         gap: 0.6em; }}
-.course {{ overflow-y: auto; min-height: 0; flex: 1 1 auto; font-size: 0.875em; line-height: 1.35; }}
-.search input {{ width: 100%; box-sizing: border-box; font: inherit; font-size: 0.9em; padding: 4px 8px;
-                color: var(--page-text); background: var(--page-background); border: 1px solid var(--faint);
-                border-radius: 6px; }}
-.search input:focus {{ outline: 2px solid var(--page-link); outline-offset: 0; }}
-.search-count {{ margin: 0.3em 0 0; font-size: 0.8em; color: var(--muted); }}
-.search-count:empty {{ display: none; }}
-.search-results {{ list-style: none; margin: 0.3em 0 0; padding: 0; max-height: 50vh; overflow-y: auto;
-                   font-size: 0.85em; line-height: 1.35; }}
-.search-results li {{ margin: 0 0 0.6em; }}
-.search-results a {{ font-weight: bold; text-decoration: none; }}
-.search-results a:hover {{ text-decoration: underline; }}
-.search-results .where {{ color: var(--muted); font-weight: normal; }}
-.search-results p {{ margin: 0.1em 0 0; }}
-mark {{ background: color-mix(in srgb, var(--page-link) 25%, transparent); color: inherit; }}
-main > .search {{ max-width: 28rem; margin: 0 0 1.5em; }}
-.course summary {{ font-weight: bold; cursor: pointer; }}
-.course ul {{ list-style: none; margin: 0 0 0.6em; padding: 0; }}
-.course li a {{ display: block; padding: 2px 6px; border-radius: 4px; text-decoration: none; }}
-.course li a:hover {{ text-decoration: underline; }}
-.course a[aria-current="page"] {{ font-weight: bold; color: var(--page-text);
-          background: color-mix(in srgb, var(--page-link) 14%, transparent); }}
-.course .group {{ margin: 0.8em 0 0.2em; color: var(--muted); font-size: 0.85em; text-transform: uppercase;
-          letter-spacing: 0.04em; }}
-.course .top {{ margin-top: 0.5em; }}
-.toc {{ margin: 0 0 1em; }}
-.toc summary {{ cursor: pointer; color: var(--muted); }}
-.toc ol {{ margin: 0.3em 0; }}
-.before {{ display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin: 0 0 1em; color: var(--muted);
-          font-size: 0.9em; }}
-.before ul {{ display: contents; list-style: none; }}
-.chip {{ display: inline-block; padding: 1px 10px; border: 1px solid var(--faint); border-radius: 999px;
-         text-decoration: none; }}
-.chip:hover {{ border-color: var(--page-link); }}
-.chip-page {{ color: var(--muted); margin-left: 0.5em; font-size: 0.9em; }}
-.pager {{ display: flex; justify-content: space-between; gap: 1em; margin: 2.5em 0 1em; padding-top: 1em;
-          border-top: 1px solid var(--faint); }}
-.pager a[rel="next"] {{ margin-left: auto; text-align: right; }}
-@media (max-width: 1000px) {{
-  .layout {{ grid-template-columns: minmax(0, 760px); gap: 0.5em; }}
-  .side {{ position: static; max-height: none; }}
-}}
-.m {{ font-family: 'STIX Two Text', serif; white-space: nowrap; font-size: {maths.INLINE_SIZE}em; }}
-.eq > svg, .fig > svg {{ max-width: 100%; height: auto; }}  /* not KaTeX's own: its radicals are SVGs */
-.eq[data-tex] {{ display: block; text-align: center; margin: 0.5em 0; overflow-x: auto; overflow-y: hidden; }}
-.fig {{ display: block; text-align: center; margin: 1em 0; }}
-figcaption {{ max-width: 560px; margin: 0.4em auto 0; text-align: left; font-size: 0.9em; color: var(--muted); }}
-td .m {{ white-space: normal; }}  /* a notation row's long list of symbols wraps */
-caption {{ caption-side: top; text-align: left; font-size: 0.9em; color: var(--muted); padding: 0 8px 4px; }}
-html:not(.served) .app-actions {{ display: none; }}
-html:not(.served) a.app-link {{ color: inherit; text-decoration: none; pointer-events: none; }}
-
-abbr.sym {{ text-decoration: underline dotted color-mix(in srgb, var(--page-text) 45%, transparent);
-            text-underline-offset: 0.2em; cursor: help; }}
-.sym-tip {{ position: absolute; z-index: 2; max-width: 22rem; padding: 6px 10px; font-size: 0.875em; line-height: 1.4;
-            color: var(--page-text); background: var(--page-background); border: 1px solid var(--faint);
-            border-radius: 6px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18); }}
-.sym-tip .units {{ color: var(--muted); }}
-.sym-tip a {{ display: inline-block; margin-top: 2px; font-size: 0.9em; }}
-
-details.derivation {{ margin: 1em 0; padding: 0.1em 0 0.1em 14px; border-left: 3px solid var(--faint); }}
-details.derivation > summary {{ cursor: pointer; font-weight: bold; color: var(--page-link); }}
-details.derivation[open] > summary {{ margin-bottom: 0.4em; }}
-
-.quiz {{ margin: 1em 0; padding: 0.6em 1em; border: 1px solid var(--faint); border-radius: 8px; }}
-.quiz-kind {{ margin: 0 0 0.3em; font-size: 0.85em; color: var(--muted); }}
-.quiz-prompt p {{ margin: 0.3em 0; }}
-.quiz-choices {{ list-style: none; margin: 0.5em 0; padding: 0; }}
-.quiz-choices li {{ margin: 0.3em 0; }}
-.quiz-choice {{ font: inherit; text-align: left; color: var(--page-text); background: transparent; cursor: pointer;
-               padding: 3px 10px; border: 1px solid var(--faint); border-radius: 6px; }}
-.quiz-choice:hover:not(:disabled) {{ border-color: var(--page-link); }}
-.quiz-choice.right {{ border-color: var(--good); box-shadow: inset 3px 0 0 var(--good); }}
-.quiz-choice.wrong {{ border-color: var(--poor); box-shadow: inset 3px 0 0 var(--poor); }}
-.quiz-choice.right::after {{ content: " ✓"; color: var(--good); }}
-.quiz-choice.wrong::after {{ content: " ✗"; color: var(--poor); }}
-.quiz-why {{ margin: 0.2em 0 0.4em 1em; font-size: 0.9em; color: var(--muted); }}
-.quiz-number {{ margin: 0.5em 0; }}
-.quiz-number input {{ font: inherit; width: 8em; padding: 2px 6px; color: var(--page-text); background: transparent;
-                      border: 1px solid var(--faint); border-radius: 4px; }}
-.quiz-number button {{ font: inherit; padding: 2px 10px; cursor: pointer; }}
-.quiz-verdict {{ margin-left: 0.6em; }}
-.quiz-verdict.right {{ color: var(--good); }}
-.quiz-verdict.wrong {{ color: var(--poor); }}
-html:not(.js) .quiz-number {{ display: none; }}
-.quiz-answer > summary {{ cursor: pointer; color: var(--page-link); }}
-.quiz-answer p {{ margin: 0.3em 0; }}
-.skip {{ position: absolute; left: 8px; top: -40px; padding: 4px 10px; background: var(--page-background);
-         border: 1px solid var(--page-link); z-index: 1; }}
-.skip:focus {{ top: 8px; }}
-main:focus {{ outline: none; }}
-table {{ border-collapse: collapse; }}
-td, th {{ padding: 2px 8px; vertical-align: top; }}
-"""
-    return "\n".join([_font_faces(), *blocks, rules, printed]) + "\n"
+    sizes = f":root {{ --text-size: {TEXT_PX}px; --inline-maths: {maths.INLINE_SIZE}em; }}"
+    rules = (STATIC / "notes.css").read_text(encoding="utf-8")
+    return "\n".join([_font_faces(), *blocks, sizes, printed, rules])
 
 
 # Printing: the notes alone, in Light (`VARIABLES`, `stylesheet`'s), kept together where a break would hurt.
-PRINT = """@media print {
-  :root, :root[data-theme] { VARIABLES; }
-  @page { margin: 18mm 16mm; }
-  body { font-size: 10.5pt; line-height: 1.4; padding: 0; background: none; }
-  .layout { display: block; }
-  main, .layout > main { max-width: none; margin: 0; }
-  .side, .course, .toc, .pager, .skip, .search { display: none !important; }
-  h1, h2, h3, h4 { break-after: avoid; page-break-after: avoid; }
-  .eq, .fig, figure, table, pre, .quiz { break-inside: avoid; page-break-inside: avoid; }
-  p, li { orphans: 3; widows: 3; }
-  .fig > svg { max-width: 100%; height: auto; }
-  main a { color: inherit; }
-  main a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 0.85em; word-break: break-all; }
-}"""
+PRINT = "@media print { :root, :root[data-theme] { VARIABLES; } }"
 
 # `notes.js`: the theme, before the page paints, and the search (#915).
-SCRIPT = """// The notes' theme (#915): ?theme=<name> (the app passes its own), else the one chosen last, else the system's
-// light or dark (notes.css). Carried on to the next page by its links. Served over HTTP (by the running app), the
-// page is marked "served", which shows the links back into the app (a goal's Try it and Practice it).
-// The sections of `index` (search-index.js) holding every word of `query`, best first: each a page's file, its
-// title, the section's id and heading, and a snippet of its text, the words in <mark>, as HTML.
-function notesSearch(index, query, limit) {
-  function fold(text) { return text.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase(); }
-  function escape(text) { return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
-  var words = fold(query).split(/\\s+/).filter(function (w) { return w.length > 0; });
-  if (!words.length) return [];
-  var found = [], phrase = words.join(" ");
-  index.forEach(function (page) {
-    var title = fold(page[1]);
-    page[2].forEach(function (section) {
-      var heading = fold(section[1]), text = fold(section[2]), score = 0;
-      for (var i = 0; i < words.length; i++) {
-        var w = words[i], inHeading = heading.indexOf(w) >= 0, inTitle = title.indexOf(w) >= 0, n = 0, at = -1;
-        while (n < 5 && (at = text.indexOf(w, at + 1)) >= 0) n++;
-        if (!inHeading && !inTitle && !n) return;
-        score += (inHeading ? 10 : 0) + (inTitle ? 3 : 0) + n;
-      }
-      if (words.length > 1) score += (heading.indexOf(phrase) >= 0 ? 20 : 0) + (text.indexOf(phrase) >= 0 ? 8 : 0);
-      var raw = section[2], first = text.indexOf(words[0]), from = Math.max(0, first - 60);
-      var to = first < 0 ? 140 : first + 100, snippet = raw.slice(first < 0 ? 0 : from, to);
-      var folded = fold(snippet), marks = [], marked = "";
-      // each word marked where the folded snippet has it (folding keeps a letter a letter, so the places agree)
-      if (folded.length === snippet.length) words.forEach(function (w) {
-        for (var at = folded.indexOf(w); at >= 0; at = folded.indexOf(w, at + 1))
-          for (var j = at; j < at + w.length; j++) marks[j] = true;
-      });
-      for (var j = 0; j <= snippet.length; j++) {
-        if (marks[j] && !marks[j - 1]) marked += "<mark>";
-        if (!marks[j] && marks[j - 1]) marked += "</mark>";
-        if (j < snippet.length) marked += escape(snippet[j]);
-      }
-      found.push({file: page[0], title: page[1], id: section[0], heading: section[1], score: score,
-                  snippet: (from > 0 && first >= 0 ? "… " : "") + marked + (to < raw.length ? " …" : "")});
-    });
-  });
-  found.sort(function (a, b) { return b.score - a.score; });
-  return found.slice(0, limit || 30);
-}
-
-if (typeof document !== "undefined") (function () {
-  var key = "vib-theme", theme = null;
-  if (/^https?:$/.test(location.protocol)) document.documentElement.classList.add("served");
-
-  document.documentElement.classList.add("js");
-  try { theme = new URLSearchParams(location.search).get("theme"); } catch (e) {}
-  try { if (theme) localStorage.setItem(key, theme); else theme = localStorage.getItem(key); } catch (e) {}
-  if (theme) {
-    theme = theme.toLowerCase();
-    document.documentElement.setAttribute("data-theme", theme);
-  }
-  // A derivation is folded (#915): opened when a link lands inside it, and while the page prints.
-  function reveal() {
-    var target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1))), opened = false;
-    for (var e = target; e; e = e.parentElement) if (e.tagName === "DETAILS" && !e.open) e.open = opened = true;
-    if (opened) target.scrollIntoView();
-  }
-  window.addEventListener("hashchange", reveal);
-  var closed = [];
-  window.addEventListener("beforeprint", function () {
-    closed = [].filter.call(document.querySelectorAll("details.derivation"), function (d) { return !d.open; });
-    closed.forEach(function (d) { d.open = true; });
-  });
-  window.addEventListener("afterprint", function () { closed.forEach(function (d) { d.open = false; }); });
-
-  // Check yourself (#915): a choice says whether it's right (and if not, why), a number whether it's within its
-  // tolerance; a right answer opens the working.
-  document.addEventListener("click", function (e) {
-    var b = e.target.closest ? e.target.closest(".quiz-choice") : null;
-    if (!b || b.disabled) return;
-    var quiz = b.closest(".quiz"), right = b.hasAttribute("data-right"), why = b.parentElement.querySelector(".quiz-why");
-    b.classList.add(right ? "right" : "wrong");
-    if (why) why.hidden = false;
-    if (right) {
-      quiz.querySelectorAll(".quiz-choice").forEach(function (c) { c.disabled = true; });
-      quiz.querySelector(".quiz-answer").open = true;
-    }
-  });
-  document.addEventListener("submit", function (e) {
-    var form = e.target;
-    if (!form.classList || !form.classList.contains("quiz-number")) return;
-    e.preventDefault();
-    var text = form.querySelector("input").value.trim().replace(/\\u2212/g, "-").replace(/,/g, ".").replace(/\\s/g, "")
-      .replace(/[x×*]10\\^/, "e");
-    var value = text === "" ? NaN : Number(text), answer = Number(form.dataset.answer);
-    var verdict = form.querySelector(".quiz-verdict"), quiz = form.closest(".quiz");
-    if (!isFinite(value)) { verdict.className = "quiz-verdict"; verdict.textContent = "Type a number."; return; }
-    var right = Math.abs(value - answer) <= Number(form.dataset.tolerance) * Math.abs(answer);
-    verdict.className = "quiz-verdict " + (right ? "right" : "wrong");
-    verdict.textContent = right ? "Right." : "Not quite: try again, or open the answer.";
-    if (right) quiz.querySelector(".quiz-answer").open = true;
-  });
-  document.addEventListener("DOMContentLoaded", function () {
-    symbols();
-    reveal();
-    // The course list: folded on a narrow screen, scrolled to this page on a wide one.
-    var course = document.querySelector(".course"), here = document.querySelector('.course [aria-current="page"]');
-    if (course && window.matchMedia("(max-width: 1000px)").matches) course.querySelector("details").removeAttribute("open");
-    else if (course && here) course.scrollTop = here.offsetTop - course.clientHeight / 3;
-    search();
-    if (!theme) return;
-    document.querySelectorAll("a[href]").forEach(carryTheme);
-  });
-
-  function carryTheme(a) {
-    if (!theme) return;
-    var href = a.getAttribute("href"), at = href.indexOf("#");
-    if (!/^[a-z_]+\\.html(#|$)/.test(href)) return;
-    var page = at < 0 ? href : href.slice(0, at), anchor = at < 0 ? "" : href.slice(at);
-    a.setAttribute("href", page + "?theme=" + encodeURIComponent(theme) + anchor);
-  }
-
-  // The search box: search-index.js loaded the first time it's used, the results listed as each word is typed,
-  // Enter going to the first and Escape clearing it.
-  function search() {
-    var form = document.querySelector(".search");
-    if (!form) return;
-    var input = form.querySelector("input"), count = form.querySelector(".search-count"),
-        list = form.querySelector(".search-results"), loading = false, timer = null;
-    form.hidden = false;
-    function load(then) {
-      if (window.NOTES_SEARCH) return then();
-      if (loading) return;
-      loading = true;
-      var s = document.createElement("script");
-      s.src = "search-index.js";
-      s.onload = then;
-      s.onerror = function () { count.textContent = "The search's index is missing."; };
-      document.head.appendChild(s);
-    }
-    function show() {
-      var query = input.value.trim();
-      list.innerHTML = "";
-      if (!query) { count.textContent = ""; return; }
-      var found = notesSearch(window.NOTES_SEARCH, query, 30);
-      count.textContent = found.length ? (found.length === 30 ? "The first 30 sections" : found.length + (found.length === 1 ? " section" : " sections")) : "Nothing found";
-      found.forEach(function (f) {
-        var li = document.createElement("li"), a = document.createElement("a"), p = document.createElement("p");
-        a.setAttribute("href", f.file + (f.id ? "#" + f.id : ""));
-        a.innerHTML = (f.heading ? f.heading.replace(/&/g, "&amp;").replace(/</g, "&lt;") + ' <span class="where">· ' : '<span class="where">') + f.title.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</span>";
-        carryTheme(a);
-        p.innerHTML = f.snippet;
-        li.appendChild(a); li.appendChild(p); list.appendChild(li);
-      });
-    }
-    input.addEventListener("focus", function () { load(function () {}); });
-    input.addEventListener("input", function () {
-      clearTimeout(timer);
-      timer = setTimeout(function () { load(show); }, 120);
-    });
-    form.addEventListener("submit", function (e) {
-      e.preventDefault();
-      var first = list.querySelector("a");
-      if (first) location.href = first.href;
-    });
-    input.addEventListener("keydown", function (e) {
-      if (e.key === "Escape") { input.value = ""; show(); }
-    });
-  }
-
-  // A symbol's popover (#915): its meaning and units from the page's notation rows, and a link to the glossary.
-  // Shown while the pointer is over the symbol or the popover, or by a click (a touch); Escape or a click away
-  // closes it.
-  function symbols() {
-    var data = document.getElementById("symbols");
-    if (!data) return;
-    var rows = JSON.parse(data.textContent), tip = null, at = null, timer = null;
-    function hide() { if (tip) { tip.remove(); tip = null; } if (at) at.removeAttribute("aria-describedby"); at = null; }
-    function show(abbr) {
-      if (at === abbr) return;
-      hide();
-      var row = rows[abbr.dataset.sym];
-      if (!row) return;
-      tip = document.createElement("div");
-      tip.className = "sym-tip"; tip.id = "sym-tip"; tip.setAttribute("role", "tooltip");
-      var units = row[2] && row[2] !== "–" ? ' <span class="units">(' + row[2] + ")</span>" : "";
-      var glossary = "glossary.html" + (theme ? "?theme=" + encodeURIComponent(theme) : "") + "#sym-" + abbr.dataset.sym;
-      tip.innerHTML = row[0] + ": " + row[1] + units + '<br><a href="' + glossary + '">In the glossary</a>';
-      document.body.appendChild(tip);
-      var r = abbr.getBoundingClientRect(), w = tip.offsetWidth, room = document.documentElement.clientWidth;
-      tip.style.left = (window.scrollX + Math.max(8, Math.min(r.left, room - w - 8))) + "px";
-      tip.style.top = (window.scrollY + r.bottom + 6) + "px";
-      tip.addEventListener("mouseenter", function () { clearTimeout(timer); });
-      tip.addEventListener("mouseleave", later);
-      at = abbr;
-      abbr.setAttribute("aria-describedby", "sym-tip");
-    }
-    function later() { clearTimeout(timer); timer = setTimeout(hide, 250); }
-    document.querySelectorAll("abbr.sym").forEach(function (abbr) {
-      abbr.removeAttribute("title"); // the popover says it
-      abbr.addEventListener("mouseenter", function () { clearTimeout(timer); show(abbr); });
-      abbr.addEventListener("mouseleave", later);
-      abbr.addEventListener("click", function (e) { e.stopPropagation(); if (at === abbr) hide(); else show(abbr); });
-    });
-    document.addEventListener("click", function (e) { if (tip && !tip.contains(e.target)) hide(); });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
-  }
-})();
-"""
+SCRIPT = (STATIC / "notes.js").read_text(encoding="utf-8")
 
 
 def contents() -> str:
