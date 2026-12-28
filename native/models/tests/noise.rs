@@ -3,35 +3,11 @@
 //! driven by streams through a filter or straight in. The knots' draws are the app's own generator's, so they're
 //! checked by what they must do: linear between samples `per` steps apart, each stream drawn alike, unit variance.
 
-use crate::helpers::golden;
-use serde_json::Value;
+use crate::helpers::{close, flat, golden, number};
 use vib_kernels::linalg::Mat;
 use vib_models::chain::ChainSystem;
 use vib_models::noise::{BASE, Knots, butterworth, driven_chain, knot_psd};
 use vib_models::practice::Rng;
-
-fn number(v: &Value) -> f64 {
-    v.as_f64().unwrap_or_else(|| panic!("not a number: {v}"))
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
-}
-
-/// Each of `got` within `rtol` of the largest of `want`.
-fn close(what: &str, got: &[f64], want: &[f64], rtol: f64) {
-    assert_eq!(got.len(), want.len(), "{what}: length");
-    let scale = want.iter().fold(0.0f64, |m, v| m.max(v.abs()));
-    for (i, (g, w)) in got.iter().zip(want).enumerate() {
-        assert!(
-            (g - w).abs() <= rtol * scale.max(1e-300),
-            "{what}[{i}]: {g}, the Python's {w}"
-        );
-    }
-}
 
 /// Each of `got` within `rtol` of its own `want`: a companion matrix's entries span dozens of decades.
 fn each_close(what: &str, got: &[f64], want: &[f64], rtol: f64) {

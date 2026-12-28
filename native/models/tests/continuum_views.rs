@@ -2,7 +2,7 @@
 //! what it holds): each state coerced, its texts, the error and density views, and the run it makes, its bodies and
 //! the dispersion view with and without the theory.
 
-use crate::helpers::golden;
+use crate::helpers::{flat_nan, golden, number};
 use serde_json::Value;
 use vib_models::continuum::End;
 use vib_models::continuum_views::{
@@ -12,24 +12,8 @@ use vib_models::live_continuum::pace;
 
 const RTOL: f64 = 1e-6;
 
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        Value::Null => f64::NAN,
-        Value::Bool(b) => f64::from(*b),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
-}
-
 fn close(found: &[f64], want: &Value, floor: f64, what: &str) {
-    let want = flat(want);
+    let want = flat_nan(want);
     assert_eq!(found.len(), want.len(), "{what}: lengths");
     let scale = want
         .iter()

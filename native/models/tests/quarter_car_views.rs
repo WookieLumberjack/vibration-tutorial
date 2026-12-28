@@ -2,7 +2,7 @@
 //! `quarter_car_views` says what it holds): the car drawn, the free body, the trace, the readout, the PSDs, Trade-off
 //! and Half car tabs, at rest, driving, changed as it drives and as the half car.
 
-use crate::helpers::golden;
+use crate::helpers::{flat, golden, number};
 use serde_json::Value;
 use vib_models::free_body::Arrow;
 use vib_models::live_car::{LiveCar, MAX_STEPS};
@@ -14,21 +14,6 @@ use vib_models::quarter_car_views::{
 
 const FIGURES: f64 = 1e-9; // the fixture's 10 significant figures
 const RTOL: f64 = 1e-8;
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        Value::Null => vec![],
-        _ => vec![number(v)],
-    }
-}
 
 /// Each value within `rtol` of the largest of `want` (NaN where the Python's is NaN).
 fn close(what: &str, got: &[f64], want: &Value, rtol: f64) {

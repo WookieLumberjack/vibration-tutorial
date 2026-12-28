@@ -3,7 +3,7 @@
 //! sag, the shaft's shape, the whirl modes, the Campbell diagram and the onset; and the Jeffcott rotor page's
 //! (`tests/golden/jeffcott_model.json`): a shaft with mass, the 1X load, the steady response, probes and balancing.
 
-use crate::helpers::golden;
+use crate::helpers::{flat, golden, number};
 use faer::{Mat, c64};
 use serde_json::Value;
 use vib_models::fluid_bearing::JournalBearing;
@@ -19,21 +19,6 @@ const RTOL: f64 = 1e-6;
 
 fn fixture(name: &str) -> Value {
     golden(&format!("{name}.json"))
-}
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-/// Every number in a nested list, flattened.
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
 }
 
 fn mat(m: &Mat<f64>) -> Vec<f64> {

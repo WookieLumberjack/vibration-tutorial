@@ -3,7 +3,7 @@
 //! Miles' estimates, Rice's rates and moments, the statistical bandwidth and scatter, the peak factors and the
 //! settling time; and Davenport, Vanmarcke, the Gaussian exceedances and Rice's peak distribution.
 
-use crate::helpers::golden;
+use crate::helpers::{close, flat, golden, number};
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
 use vib_models::modal::modal_analysis;
@@ -14,32 +14,6 @@ use vib_models::random_vibration::{
 };
 
 const RTOL: f64 = 1e-9;
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
-}
-
-/// Each of `got` within `rtol` of the largest of `want`.
-fn close(what: &str, got: &[f64], want: &[f64], rtol: f64) {
-    assert_eq!(got.len(), want.len(), "{what}: length");
-    let scale = want.iter().fold(0.0f64, |m, v| m.max(v.abs()));
-    for (i, (g, w)) in got.iter().zip(want).enumerate() {
-        assert!(
-            (g - w).abs() <= rtol * scale.max(1e-300),
-            "{what}[{i}]: {g}, the Python's {w}"
-        );
-    }
-}
 
 fn one(what: &str, got: f64, want: &Value) {
     close(what, &[got], &[number(want)], RTOL);

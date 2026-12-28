@@ -2,7 +2,7 @@
 //! `tests/golden.py` says what it holds): each pendulum's properties, periods, moments, orbits and tilted rest; RK4
 //! runs; and live runs scripted through plucks, live changes, a grab mid-swing and a reset.
 
-use crate::helpers::golden;
+use crate::helpers::{close, flat_nan, golden, number};
 use serde_json::Value;
 use vib_models::live_pendulum::{LivePendulum, energy_view, ghost_angle};
 use vib_models::pendulum::{
@@ -11,41 +11,8 @@ use vib_models::pendulum::{
 
 const RTOL: f64 = 1e-6;
 
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        Value::Null => f64::NAN,
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
-}
-
-/// Each number to RTOL of the largest finite one in its array; NaN against NaN, ∞ against ∞.
-fn close(found: &[f64], want: &[f64], what: &str) {
-    assert_eq!(found.len(), want.len(), "{what}: lengths");
-    let scale = want
-        .iter()
-        .filter(|w| w.is_finite())
-        .fold(0.0f64, |m, w| m.max(w.abs()))
-        .max(1e-300);
-    for (i, (f, w)) in found.iter().zip(want).enumerate() {
-        let same = if w.is_finite() {
-            (f - w).abs() <= RTOL * scale
-        } else {
-            w.is_nan() && f.is_nan() || f == w
-        };
-        assert!(same, "{what}[{i}]: {f} against {w} (of {scale})");
-    }
-}
-
 fn one(found: f64, want: &Value, what: &str) {
-    close(&[found], &[number(want)], what);
+    close(what, &[found], &[number(want)], RTOL);
 }
 
 pub fn pendulum(v: &Value) -> Pendulum {
@@ -77,8 +44,8 @@ fn each_pendulum_is_the_pythons() {
         }
         seen += 1;
         let p = pendulum(&case["inputs"]["pendulum"]);
-        let grid = flat(&case["inputs"]["grid"]);
-        let energies = flat(&case["inputs"]["energies"]);
+        let grid = flat_nan(&case["inputs"]["grid"]);
+        let energies = flat_nan(&case["inputs"]["energies"]);
         let out = &case["outputs"];
         let w = |k: &str| format!("{name}: {k}");
         for (k, v) in [
@@ -104,25 +71,26 @@ fn each_pendulum_is_the_pythons() {
             .iter()
             .map(|a| if p.stable() { period(&p, *a) } else { f64::NAN })
             .collect();
-        close(&periods, &flat(&out["period"]), &w("period"));
+        close(&w("period"), &periods, &flat_nan(&out["period"]), RTOL);
         let duffing: Vec<f64> = amplitudes
             .iter()
             .map(|a| if p.stable() { duffing_period(&p, *a) } else { f64::NAN })
             .collect();
-        close(&duffing, &flat(&out["duffing_period"]), &w("duffing_period"));
+        close(&w("duffing_period"), &duffing, &flat_nan(&out["duffing_period"]), RTOL);
         let moment: Vec<f64> = grid.iter().map(|t| p.moment(*t)).collect();
-        close(&moment, &flat(&out["moment"]), &w("moment"));
+        close(&w("moment"), &moment, &flat_nan(&out["moment"]), RTOL);
         let potential: Vec<f64> = grid.iter().map(|t| p.potential(*t)).collect();
-        close(&potential, &flat(&out["potential"]), &w("potential"));
+        close(&w("potential"), &potential, &flat_nan(&out["potential"]), RTOL);
         for (i, e) in energies.iter().enumerate() {
             close(
-                &phase_curve(&p, *e, &grid),
-                &flat(&out["phase_curve"][i]),
                 &w("phase_curve"),
+                &phase_curve(&p, *e, &grid),
+                &flat_nan(&out["phase_curve"][i]),
+                RTOL,
             );
             let (x, y) = orbit(&p, *e, &grid);
-            close(&x, &flat(&out["orbit"][i]["theta"]), &w("orbit θ"));
-            close(&y, &flat(&out["orbit"][i]["omega"]), &w("orbit θ'"));
+            close(&w("orbit θ"), &x, &flat_nan(&out["orbit"][i]["theta"]), RTOL);
+            close(&w("orbit θ'"), &y, &flat_nan(&out["orbit"][i]["omega"]), RTOL);
         }
         if p.kind == Kind::Rod {
             one(
@@ -146,7 +114,7 @@ fn rk4_runs_are_the_pythons() {
         seen += 1;
         let i = &case["inputs"];
         let p = pendulum(&i["pendulum"]);
-        let s = flat(&i["state"]);
+        let s = flat_nan(&i["state"]);
         let rows = rk4(
             &p,
             [s[0], s[1], s[2], s[3]],
@@ -154,12 +122,12 @@ fn rk4_runs_are_the_pythons() {
             i["n"].as_u64().unwrap() as usize,
         );
         let kept: Vec<f64> = rows.iter().step_by(10).flatten().copied().collect();
-        let want = flat(&case["outputs"]["rows"]);
+        let want = flat_nan(&case["outputs"]["rows"]);
         // compared column by column, each on its own scale
         for c in 0..5 {
             let f: Vec<f64> = kept.iter().skip(c).step_by(5).copied().collect();
             let w: Vec<f64> = want.iter().skip(c).step_by(5).copied().collect();
-            close(&f, &w, &format!("{name}: column {c}"));
+            close(&format!("{name}: column {c}"), &f, &w, RTOL);
         }
     }
     assert_eq!(seen, 4);
@@ -195,12 +163,12 @@ fn live_runs_are_the_pythons() {
         let rec = &out["record"];
         let every = rec["every"].as_u64().unwrap() as usize;
         let t: Vec<f64> = live.record.t.iter().step_by(every).copied().collect();
-        close(&t, &flat(&rec["t"]), &format!("{name}: t"));
-        let want: Vec<Vec<f64>> = rec["columns"].as_array().unwrap().iter().map(flat).collect();
+        close(&format!("{name}: t"), &t, &flat_nan(&rec["t"]), RTOL);
+        let want: Vec<Vec<f64>> = rec["columns"].as_array().unwrap().iter().map(flat_nan).collect();
         for c in 0..vib_models::live_pendulum::N_COLUMNS {
             let found: Vec<f64> = live.record.rows.iter().step_by(every).map(|r| r[c]).collect();
             let w: Vec<f64> = want.iter().map(|r| r[c]).collect();
-            close(&found, &w, &format!("{name}: column {c}"));
+            close(&format!("{name}: column {c}"), &found, &w, RTOL);
         }
         let b = &out["books"];
         let w = |k: &str| format!("{name}: {k}");
@@ -220,7 +188,7 @@ fn live_runs_are_the_pythons() {
             one(v, &b[k], &w(k));
         }
         assert_eq!(live.held.is_none(), b["held"].is_null(), "{name}: held");
-        close(&live.edits, &flat(&b["edits"]), &w("edits"));
+        close(&w("edits"), &live.edits, &flat_nan(&b["edits"]), RTOL);
         match (ghost_angle(live.ghost), &out["ghost_angle"]) {
             (None, Value::Null) => {}
             (Some(g), v) => one(g, v, &w("ghost_angle")),

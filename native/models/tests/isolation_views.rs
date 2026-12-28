@@ -3,7 +3,7 @@
 //! from made-up points and turns; and live runs as the page makes them, the dwells landed on the Transmissibility
 //! tab and the turns built on the Floor force tab.
 
-use crate::helpers::golden;
+use crate::helpers::{close, flat_nan, golden, number};
 use faer::c64;
 use serde_json::Value;
 use vib_models::isolation::{Isolator, Mount};
@@ -16,39 +16,6 @@ use vib_models::plot::Curve;
 use vib_models::recorder::{Point, Recorder};
 
 const RTOL: f64 = 1e-6;
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        Value::Null => f64::NAN,
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
-}
-
-/// Each number to RTOL of the largest finite one in its array; NaN against NaN.
-fn close(found: &[f64], want: &[f64], what: &str) {
-    assert_eq!(found.len(), want.len(), "{what}: lengths");
-    let scale = want
-        .iter()
-        .filter(|w| w.is_finite())
-        .fold(0.0f64, |m, w| m.max(w.abs()))
-        .max(1e-300);
-    for (i, (f, w)) in found.iter().zip(want).enumerate() {
-        let same = if w.is_finite() {
-            (f - w).abs() <= RTOL * scale
-        } else {
-            w.is_nan() && f.is_nan() || f == w
-        };
-        assert!(same, "{what}[{i}]: {f} against {w} (of {scale})");
-    }
-}
 
 fn text(found: &str, want: &Value, what: &str) {
     assert_eq!(found, want.as_str().unwrap(), "{what}");
@@ -103,8 +70,8 @@ fn state(v: &Value) -> IsolationTrial {
 }
 
 fn curve(found: &Curve, want: &Value, what: &str) {
-    close(&found.x, &flat(&want["x"]), &format!("{what} x"));
-    close(&found.y, &flat(&want["y"]), &format!("{what} y"));
+    close(&format!("{what} x"), &found.x, &flat_nan(&want["x"]), RTOL);
+    close(&format!("{what} y"), &found.y, &flat_nan(&want["y"]), RTOL);
 }
 
 fn same_t(found: &TView, want: &Value, what: &str) {
@@ -117,7 +84,12 @@ fn same_t(found: &TView, want: &Value, what: &str) {
     for (c, w) in found.family.iter().zip(family) {
         curve(c, w, &format!("{what}: family"));
     }
-    close(&[found.speed], &[number(&want["speed"])], &format!("{what}: speed"));
+    close(
+        &format!("{what}: speed"),
+        &[found.speed],
+        &[number(&want["speed"])],
+        RTOL,
+    );
     text(&found.note, &want["note"], &format!("{what}: note"));
 }
 
@@ -126,9 +98,10 @@ fn same_force(found: &ForceView, want: &Value, what: &str) {
     curve(&found.rigid, &want["rigid"], &format!("{what}: rigid"));
     curve(&found.theory, &want["theory"], &format!("{what}: theory"));
     close(
-        &[found.rpm_range.0, found.rpm_range.1],
-        &flat(&want["rpm_range"]),
         &format!("{what}: range"),
+        &[found.rpm_range.0, found.rpm_range.1],
+        &flat_nan(&want["rpm_range"]),
+        RTOL,
     );
     text(&found.title, &want["title"], &format!("{what}: title"));
     text(&found.unit, &want["unit"], &format!("{what}: unit"));
@@ -145,9 +118,10 @@ fn same_chart(found: &Chart, want: &Value, what: &str) {
     }
     curve(&found.now, &want["now"], &format!("{what}: now"));
     close(
-        &[found.rpm_range.0, found.rpm_range.1],
-        &flat(&want["rpm_range"]),
         &format!("{what}: range"),
+        &[found.rpm_range.0, found.rpm_range.1],
+        &flat_nan(&want["rpm_range"]),
+        RTOL,
     );
     text(&found.note, &want["note"], &format!("{what}: note"));
 }
@@ -188,7 +162,7 @@ fn each_states_views_are_the_pythons() {
                 key: (isolator(&p[3]), shaking(&p[4])),
             })
             .collect();
-        let (rpm, peaks) = (flat(&i["rpm"]), flat(&i["peaks"]));
+        let (rpm, peaks) = (flat_nan(&i["rpm"]), flat_nan(&i["peaks"]));
         let out = &case["outputs"];
         text(&mount_info(&iso), &out["mount_info"], &format!("{name}: mount_info"));
         let mut k = 0;
@@ -211,9 +185,10 @@ fn each_states_views_are_the_pythons() {
         }
         same_chart(&chart(&iso), &out["chart"], &format!("{name}: chart"));
         close(
-            &sweep_speeds(&s),
-            &flat(&out["sweep_speeds"]),
             &format!("{name}: sweep"),
+            &sweep_speeds(&s),
+            &flat_nan(&out["sweep_speeds"]),
+            RTOL,
         );
         for (k, (ps, theory)) in [(&points[..], false), (&points[..], true), (&[][..], false)]
             .into_iter()
@@ -266,7 +241,7 @@ fn the_live_views_are_the_pythons() {
                 }
                 let want = checkpoints.next().unwrap();
                 let what = format!("{name} at {}", live.t);
-                close(&[live.t], &[number(&want["t"])], &format!("{what}: t"));
+                close(&format!("{what}: t"), &[live.t], &[number(&want["t"])], RTOL);
                 assert_eq!(
                     recorder.points.len() as u64,
                     want["landed"].as_u64().unwrap(),

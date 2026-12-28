@@ -3,7 +3,7 @@
 //! body, a tank's modes, a tuned liquid damper and Den Hartog's tuning; and the live cylinder and tank scripted
 //! through what the reader does, with what its tabs measure.
 
-use crate::helpers::golden;
+use crate::helpers::{flat, golden, number};
 use serde_json::Value;
 use vib_models::added_mass::{AIR, Body, Shape, WATER, flow, wet_frequency};
 use vib_models::live_fluid::{
@@ -17,22 +17,6 @@ use vib_models::sloshing::{
 
 const FIGURES: f64 = 1e-9; // the fixture's 10 significant figures
 const RUN: f64 = 1e-7; // thousands of exact steps, against NumPy's matrix exponential
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        Value::Bool(b) => f64::from(u8::from(*b)),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        Value::Null => vec![],
-        _ => vec![number(v)],
-    }
-}
 
 /// Each value within `rtol` of the largest finite one of `want`, NaN where it's NaN, infinities alike.
 fn close(what: &str, got: &[f64], want: &Value, rtol: f64) {

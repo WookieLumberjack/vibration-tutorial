@@ -3,48 +3,15 @@
 //! across kinds and masses; `deflection_for`; and live runs scripted through dwells, ramps, live changes, a pluck,
 //! a switch of what shakes and a reset.
 
-use crate::helpers::golden;
+use crate::helpers::{close, flat_nan, golden, number};
 use serde_json::Value;
 use vib_models::isolation::{Isolator, Mount, carry, deflection_for, held, live_system};
 use vib_models::live_isolation::{CAPACITY, LiveIsolation, N_COLUMNS, Shaking, by_speed, col, dwell, free_body};
 
 const RTOL: f64 = 1e-6;
 
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        Value::Null => f64::NAN,
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
-}
-
-/// Each number to RTOL of the largest finite one in its array; NaN against NaN, ∞ against ∞.
-fn close(found: &[f64], want: &[f64], what: &str) {
-    assert_eq!(found.len(), want.len(), "{what}: lengths");
-    let scale = want
-        .iter()
-        .filter(|w| w.is_finite())
-        .fold(0.0f64, |m, w| m.max(w.abs()))
-        .max(1e-300);
-    for (i, (f, w)) in found.iter().zip(want).enumerate() {
-        let same = if w.is_finite() {
-            (f - w).abs() <= RTOL * scale
-        } else {
-            w.is_nan() && f.is_nan() || f == w
-        };
-        assert!(same, "{what}[{i}]: {f} against {w} (of {scale})");
-    }
-}
-
 fn one(found: f64, want: &Value, what: &str) {
-    close(&[found], &[number(want)], what);
+    close(what, &[found], &[number(want)], RTOL);
 }
 
 pub fn isolator(v: &Value) -> Isolator {
@@ -80,7 +47,7 @@ fn each_isolator_is_the_pythons() {
         seen += 1;
         let iso = isolator(&case["inputs"]["isolator"]);
         assert!(iso.valid(), "{name}: valid");
-        let freqs = flat(&case["inputs"]["freqs"]);
+        let freqs = flat_nan(&case["inputs"]["freqs"]);
         let out = &case["outputs"];
         let w = |k: &str| format!("{name}: {k}");
         for (k, v) in [
@@ -105,23 +72,23 @@ fn each_isolator_is_the_pythons() {
                 .iter()
                 .map(|r| if pick == 0 { r.0.im } else { r.1.im })
                 .collect();
-            close(&re, &flat(&out[k]["re"]), &w(&format!("{k} re")));
-            close(&im, &flat(&out[k]["im"]), &w(&format!("{k} im")));
+            close(&w(&format!("{k} re")), &re, &flat_nan(&out[k]["re"]), RTOL);
+            close(&w(&format!("{k} im")), &im, &flat_nan(&out[k]["im"]), RTOL);
         }
         let (x, fl, t) = iso.at_speed();
-        close(&[x, fl, t], &flat(&out["at_speed"]), &w("at_speed"));
+        close(&w("at_speed"), &[x, fl, t], &flat_nan(&out["at_speed"]), RTOL);
         let live = live_system(&iso);
         let ls = &out["live_system"];
-        close(&live.a.data, &flat(&ls["A"]), &w("A"));
-        close(&live.b.data, &flat(&ls["B"]), &w("B"));
-        close(&live.d, &flat(&ls["D"]), &w("D"));
-        close(&live.e, &flat(&ls["E"]), &w("E"));
+        close(&w("A"), &live.a.data, &flat_nan(&ls["A"]), RTOL);
+        close(&w("B"), &live.b.data, &flat_nan(&ls["B"]), RTOL);
+        close(&w("D"), &live.d, &flat_nan(&ls["D"]), RTOL);
+        close(&w("E"), &live.e, &flat_nan(&ls["E"]), RTOL);
         assert_eq!(
             live.velocity as u64,
             ls["velocity"].as_u64().unwrap(),
             "{name}: velocity"
         );
-        close(&held(&iso, 0.002, -0.0005), &flat(&out["held"]), &w("held"));
+        close(&w("held"), &held(&iso, 0.002, -0.0005), &flat_nan(&out["held"]), RTOL);
     }
     assert_eq!(seen, 8);
 }
@@ -139,10 +106,10 @@ fn carry_is_the_pythons() {
         let z = carry(
             &isolator(&i["old"]),
             &isolator(&i["new"]),
-            &flat(&i["z"]),
+            &flat_nan(&i["z"]),
             number(&i["g"]),
         );
-        close(&z, &flat(&case["outputs"]["z"]), name);
+        close(name, &z, &flat_nan(&case["outputs"]["z"]), RTOL);
     }
     assert_eq!(seen, 7);
 }
@@ -157,7 +124,12 @@ fn deflection_for_is_the_pythons() {
         .iter()
         .map(|p| deflection_for(number(&p[0]), number(&p[1])).unwrap())
         .collect();
-    close(&found, &flat(&case["outputs"]["deflection"]), "deflection_for");
+    close(
+        "deflection_for",
+        &found,
+        &flat_nan(&case["outputs"]["deflection"]),
+        RTOL,
+    );
     assert_eq!(deflection_for(25.0, 1.0), None);
 }
 
@@ -201,16 +173,17 @@ fn the_live_runs_are_the_pythons() {
         let rec = &out["record"];
         let every = rec["every"].as_u64().unwrap() as usize;
         let t: Vec<f64> = live.record.t.iter().copied().step_by(every).collect();
-        close(&t, &flat(&rec["t"]), &w("record t"));
+        close(&w("record t"), &t, &flat_nan(&rec["t"]), RTOL);
         let rows = rec["columns"].as_array().unwrap();
         assert_eq!(rows.len(), t.len(), "{name}: rows");
         for c in 0..N_COLUMNS {
             let found: Vec<f64> = live.record.rows.iter().step_by(every).map(|r| r[c]).collect();
             let want: Vec<f64> = rows.iter().map(|r| number(&r[c])).collect();
             close(
+                &w(&format!("record {}", vib_models::live_isolation::COLUMNS[c])),
                 &found,
                 &want,
-                &w(&format!("record {}", vib_models::live_isolation::COLUMNS[c])),
+                RTOL,
             );
         }
 
@@ -227,8 +200,8 @@ fn the_live_runs_are_the_pythons() {
         ] {
             one(v, &b[k], &w(k));
         }
-        close(&live.z, &flat(&b["z"]), &w("z"));
-        close(&live.edits, &flat(&b["edits"]), &w("edits"));
+        close(&w("z"), &live.z, &flat_nan(&b["z"]), RTOL);
+        close(&w("edits"), &live.edits, &flat_nan(&b["edits"]), RTOL);
         assert_eq!(live.ramping(), b["ramping"].as_bool().unwrap(), "{name}: ramping");
         match (&b["held_at"], live.held_at) {
             (Value::Null, None) => {}
@@ -241,9 +214,10 @@ fn the_live_runs_are_the_pythons() {
             (d, Some(m)) => {
                 one(m.freq_hz, &d["freq_hz"], &w("dwell f"));
                 close(
+                    &w("dwell"),
                     &[m.response.re, m.response.im],
                     &[number(&d["re"]), number(&d["im"])],
-                    &w("dwell"),
+                    RTOL,
                 );
                 assert_eq!(m.steady, d["steady"].as_bool().unwrap(), "{name}: steady");
             }
@@ -254,8 +228,8 @@ fn the_live_runs_are_the_pythons() {
         let phase: Vec<f64> = live.record.rows.iter().map(|r| r[col("phase")]).collect();
         let floor: Vec<f64> = live.record.rows.iter().map(|r| r[col("floor")]).collect();
         let (rpm, peak) = by_speed(&speed, &phase, &floor);
-        close(&rpm, &flat(&out["by_speed"]["rpm"]), &w("by_speed rpm"));
-        close(&peak, &flat(&out["by_speed"]["peak"]), &w("by_speed peak"));
+        close(&w("by_speed rpm"), &rpm, &flat_nan(&out["by_speed"]["rpm"]), RTOL);
+        close(&w("by_speed peak"), &peak, &flat_nan(&out["by_speed"]["peak"]), RTOL);
 
         let fb = free_body(&live, None, None);
         let fo = &out["free_body"];

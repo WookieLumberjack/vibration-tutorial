@@ -2,7 +2,7 @@
 //! it holds): each trial's state, each pendulum's readout, pull, free-body diagram, moment, phase plane and Period
 //! tab's theory, and live runs as the page makes them, swings landed on the Period tab through changes and a reset.
 
-use crate::helpers::golden;
+use crate::helpers::{flat_nan, golden, number};
 use serde_json::Value;
 use vib_models::free_body::{Arrow, ArrowScale, FreeBody, Outline};
 use vib_models::live_pendulum::LivePendulum;
@@ -16,21 +16,6 @@ use vib_models::plot::Curve;
 
 const RTOL: f64 = 1e-6;
 const EVERY: usize = 10;
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        Value::Null => f64::NAN,
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
-}
 
 /// Each to RTOL of the largest finite one; NaN against NaN.
 fn close(found: &[f64], want: &[f64], what: &str) {
@@ -71,8 +56,8 @@ fn pendulum(v: &Value) -> Pendulum {
 }
 
 fn curve(c: &Curve, want: &Value, what: &str) {
-    close(&c.x, &flat(&want["x"]), &format!("{what}.x"));
-    close(&c.y, &flat(&want["y"]), &format!("{what}.y"));
+    close(&c.x, &flat_nan(&want["x"]), &format!("{what}.x"));
+    close(&c.y, &flat_nan(&want["y"]), &format!("{what}.y"));
 }
 
 /// A curve kept every `EVERY`th point (`thin`).
@@ -80,12 +65,12 @@ fn thin(c: &Curve, want: &Value, what: &str) {
     assert_eq!(c.x.len() as u64, want["n"].as_u64().unwrap(), "{what}: points");
     let x: Vec<f64> = c.x.iter().step_by(EVERY).copied().collect();
     let y: Vec<f64> = c.y.iter().step_by(EVERY).copied().collect();
-    close(&x, &flat(&want["x"]), &format!("{what}.x"));
-    close(&y, &flat(&want["y"]), &format!("{what}.y"));
+    close(&x, &flat_nan(&want["x"]), &format!("{what}.x"));
+    close(&y, &flat_nan(&want["y"]), &format!("{what}.y"));
 }
 
 fn pair(found: (f64, f64), want: &Value, what: &str) {
-    close(&[found.0, found.1], &flat(want), what);
+    close(&[found.0, found.1], &flat_nan(want), what);
 }
 
 fn arrow(a: &Arrow, want: &Value, what: &str) {
@@ -113,15 +98,15 @@ fn arrow(a: &Arrow, want: &Value, what: &str) {
 }
 
 fn outline(o: &Outline, want: &Value, what: &str) {
-    close(&o.lines.concat(), &flat(&want["lines"]), &format!("{what}: lines"));
-    close(&o.bars.concat(), &flat(&want["bars"]), &format!("{what}: bars"));
+    close(&o.lines.concat(), &flat_nan(&want["lines"]), &format!("{what}: lines"));
+    close(&o.bars.concat(), &flat_nan(&want["bars"]), &format!("{what}: bars"));
     close(
         &o.circles.concat(),
-        &flat(&want["circles"]),
+        &flat_nan(&want["circles"]),
         &format!("{what}: circles"),
     );
     let pins: Vec<f64> = o.pins.iter().flat_map(|p| [p.0, p.1]).collect();
-    close(&pins, &flat(&want["pins"]), &format!("{what}: pins"));
+    close(&pins, &flat_nan(&want["pins"]), &format!("{what}: pins"));
     assert_eq!(o.role, want["role"].as_str().unwrap());
     close(&[o.room], &[number(&want["room"])], &format!("{what}: room"));
 }
@@ -216,7 +201,7 @@ fn each_pendulums_views_are_the_pythons() {
         pair(m.x_span, &out["moment"]["x_span"], &format!("{name}: moment span"));
         close(
             &[phase_reach(&p, 0.1), phase_reach(&p, 1.0)],
-            &flat(&out["phase_reach"]),
+            &flat_nan(&out["phase_reach"]),
             name,
         );
         let v = phase_view(&p, &[0.1, 0.2], &[0.5, -0.3], phase_reach(&p, 1.0));
@@ -238,7 +223,7 @@ fn each_pendulums_views_are_the_pythons() {
     assert_eq!(seen, 17);
     let c = &f["cases"]["pivot_dragged"];
     for (i, args) in c["inputs"]["cases"].as_array().unwrap().iter().enumerate() {
-        let a = flat(args);
+        let a = flat_nan(args);
         close(
             &[pivot_dragged(a[0], a[1], a[2])],
             &[number(&c["outputs"][i])],
@@ -247,7 +232,7 @@ fn each_pendulums_views_are_the_pythons() {
     }
     let c = &f["cases"]["longer"];
     for (i, args) in c["inputs"]["cases"].as_array().unwrap().iter().enumerate() {
-        let a = flat(args);
+        let a = flat_nan(args);
         assert_eq!(longer(a[0], a[1]), c["outputs"][i].as_str().unwrap(), "longer {a:?}");
     }
 }

@@ -3,7 +3,7 @@
 //! Rayleigh's quotient along five rails, the state matrix and the exact steps; and the live two masses scripted
 //! through plucks, rails put on, turned and taken off, live changes, holds and resets.
 
-use crate::helpers::golden;
+use crate::helpers::{close, flat_nan, golden, number};
 use serde_json::Value;
 use vib_kernels::linalg::Mat;
 use vib_models::bases::{self as b, Steps, TwoMass};
@@ -12,42 +12,8 @@ use vib_models::live_run::EnergyView;
 
 const RTOL: f64 = 1e-6;
 
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        Value::Null => f64::NAN,
-        Value::Bool(b) => f64::from(u8::from(*b)),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
-}
-
-/// Each number to RTOL of the largest finite one in its array.
-fn close(found: &[f64], want: &[f64], what: &str) {
-    assert_eq!(found.len(), want.len(), "{what}: lengths");
-    let scale = want
-        .iter()
-        .filter(|w| w.is_finite())
-        .fold(0.0f64, |m, w| m.max(w.abs()))
-        .max(1e-300);
-    for (i, (f, w)) in found.iter().zip(want).enumerate() {
-        let same = if w.is_finite() {
-            (f - w).abs() <= RTOL * scale
-        } else {
-            w.is_nan() && f.is_nan() || f == w
-        };
-        assert!(same, "{what}[{i}]: {f} against {w} (of {scale})");
-    }
-}
-
 fn one(found: f64, want: &Value, what: &str) {
-    close(&[found], &[number(want)], what);
+    close(what, &[found], &[number(want)], RTOL);
 }
 
 fn two_mass(v: &Value) -> TwoMass {
@@ -67,7 +33,7 @@ fn m2(m: [[f64; 2]; 2]) -> Vec<f64> {
 }
 
 fn columns(v: &Value) -> Vec<[f64; 2]> {
-    let a = flat(v);
+    let a = flat_nan(v);
     vec![[a[0], a[2]], [a[1], a[3]]]
 }
 
@@ -92,13 +58,13 @@ fn energy(view: Option<EnergyView>, want: &Value, name: &str) {
 fn record<const N: usize>(t: &[f64], rows: &[[f64; N]], want: &Value, columns: &[&str], name: &str) {
     let every = want["every"].as_u64().unwrap() as usize;
     let ts: Vec<f64> = t.iter().copied().step_by(every).collect();
-    close(&ts, &flat(&want["t"]), &format!("{name}: record t"));
+    close(&format!("{name}: record t"), &ts, &flat_nan(&want["t"]), RTOL);
     let wanted = want["columns"].as_array().unwrap();
     assert_eq!(wanted.len(), ts.len(), "{name}: rows");
     for (c, column) in columns.iter().enumerate() {
         let found: Vec<f64> = rows.iter().step_by(every).map(|r| r[c]).collect();
         let w: Vec<f64> = wanted.iter().map(|r| number(&r[c])).collect();
-        close(&found, &w, &format!("{name}: record {column}"));
+        close(&format!("{name}: record {column}"), &found, &w, RTOL);
     }
 }
 
@@ -115,12 +81,12 @@ fn the_two_masses_match_the_python() {
         let p = two_mass(&inp["system"]);
         let w = |k: &str| format!("{name}: {k}");
         let (m, c, k) = p.matrices();
-        close(&m2(m), &flat(&out["M"]), &w("M"));
-        close(&m2(c), &flat(&out["C"]), &w("C"));
-        close(&m2(k), &flat(&out["K"]), &w("K"));
+        close(&w("M"), &m2(m), &flat_nan(&out["M"]), RTOL);
+        close(&w("C"), &m2(c), &flat_nan(&out["C"]), RTOL);
+        close(&w("K"), &m2(k), &flat_nan(&out["K"]), RTOL);
         let (hz, shapes) = p.modes();
-        close(&hz, &flat(&out["hz"]), &w("hz"));
-        close(&m2(shapes), &flat(&out["shapes"]), &w("shapes"));
+        close(&w("hz"), &hz, &flat_nan(&out["hz"]), RTOL);
+        close(&w("shapes"), &m2(shapes), &flat_nan(&out["shapes"]), RTOL);
         let arrows = [
             ("the masses", vec![[1.0, 0.0], [0.0, 1.0]]),
             ("skewed", vec![b::direction(20.0), b::direction(115.0)]),
@@ -129,32 +95,34 @@ fn the_two_masses_match_the_python() {
         for (basis, v) in arrows {
             let want = &out["in bases"][basis];
             let (bm, bc, bk) = (b::transformed(&v, &m), b::transformed(&v, &c), b::transformed(&v, &k));
-            close(&bm.data, &flat(&want["M"]), &w(&format!("{basis} M")));
-            close(&bc.data, &flat(&want["C"]), &w(&format!("{basis} C")));
-            close(&bk.data, &flat(&want["K"]), &w(&format!("{basis} K")));
+            close(&w(&format!("{basis} M")), &bm.data, &flat_nan(&want["M"]), RTOL);
+            close(&w(&format!("{basis} C")), &bc.data, &flat_nan(&want["C"]), RTOL);
+            close(&w(&format!("{basis} K")), &bk.data, &flat_nan(&want["K"]), RTOL);
             close(
-                &b::frequencies(&bm, &bk),
-                &flat(&want["hz"]),
                 &w(&format!("{basis} hz")),
+                &b::frequencies(&bm, &bk),
+                &flat_nan(&want["hz"]),
+                RTOL,
             );
         }
         for rail in out["rails"].as_array().unwrap() {
             let d = number(&rail["degrees"]);
             let u = b::direction(d);
             let what = |k: &str| w(&format!("rail {d}° {k}"));
-            close(&u, &flat(&rail["u"]), &what("u"));
+            close(&what("u"), &u, &flat_nan(&rail["u"]), RTOL);
             one(b::rayleigh(&u, &m, &k), &rail["rayleigh"], &what("rayleigh"));
             one(b::rayleigh_hz(&u, &m, &k), &rail["hz"], &what("hz"));
             one(b::angle(&[-u[0], -u[1]]), &rail["angle"], &what("angle"));
             close(
-                &b::unit([-3.0 * u[0], -3.0 * u[1]]),
-                &flat(&rail["unit"]),
                 &what("unit"),
+                &b::unit([-3.0 * u[0], -3.0 * u[1]]),
+                &flat_nan(&rail["unit"]),
+                RTOL,
             );
         }
         let mat = |a: [[f64; 2]; 2]| Mat::from_rows(2, 2, m2(a));
         let a = b::state_matrix(&mat(m), &mat(c), &mat(k));
-        close(&a.data, &flat(&out["state matrix"]), &w("state matrix"));
+        close(&w("state matrix"), &a.data, &flat_nan(&out["state matrix"]), RTOL);
         let st = &out["steps"];
         let mut steps = Steps::new(mat(m), mat(c), mat(k), Some(vec![0.02, -0.01, 0.0, 0.3]), 0.0);
         one(steps.step_size(), &st["h"], &w("h"));
@@ -166,13 +134,18 @@ fn the_two_masses_match_the_python() {
             let run = steps.advance(*d);
             assert_eq!(run.t.len() as u64, want["n"].as_u64().unwrap(), "{name}: run {i} steps");
             let thin = |v: &[f64]| v.iter().copied().step_by(5).collect::<Vec<f64>>();
-            close(&thin(&run.t), &flat(&want["t"]), &w(&format!("run {i} t")));
+            close(&w(&format!("run {i} t")), &thin(&run.t), &flat_nan(&want["t"]), RTOL);
             let zs: Vec<f64> = run.z.iter().step_by(5).flatten().copied().collect();
-            close(&zs, &flat(&want["z"]), &w(&format!("run {i} z")));
-            close(&thin(&run.lost), &flat(&want["lost"]), &w(&format!("run {i} lost")));
+            close(&w(&format!("run {i} z")), &zs, &flat_nan(&want["z"]), RTOL);
+            close(
+                &w(&format!("run {i} lost")),
+                &thin(&run.lost),
+                &flat_nan(&want["lost"]),
+                RTOL,
+            );
         }
         one(steps.t, &st["t"], &w("t"));
-        close(&steps.z, &flat(&st["z"]), &w("z"));
+        close(&w("z"), &steps.z, &flat_nan(&st["z"]), RTOL);
         one(steps.dissipated, &st["dissipated"], &w("dissipated"));
     }
     assert_eq!(seen, 4);
@@ -219,15 +192,15 @@ fn the_live_two_masses_match_the_python() {
         let bk = &out["books"];
         let w = |k: &str| format!("{name}: {k}");
         one(live.t(), &bk["t"], &w("t"));
-        close(&live.x(), &flat(&bk["x"]), &w("x"));
-        close(&live.v(), &flat(&bk["v"]), &w("v"));
+        close(&w("x"), &live.x(), &flat_nan(&bk["x"]), RTOL);
+        close(&w("v"), &live.v(), &flat_nan(&bk["v"]), RTOL);
         match live.rail {
             None => assert!(bk["rail"].is_null(), "{name}: rail"),
-            Some(u) => close(&u, &flat(&bk["rail"]), &w("rail")),
+            Some(u) => close(&w("rail"), &u, &flat_nan(&bk["rail"]), RTOL),
         }
         assert_eq!(live.held.is_none(), bk["held"].is_null(), "{name}: held");
         one(live.changed_at, &bk["changed_at"], &w("changed_at"));
-        close(&live.edits, &flat(&bk["edits"]), &w("edits"));
+        close(&w("edits"), &live.edits, &flat_nan(&bk["edits"]), RTOL);
         let books = &bk["books"];
         for (k, v) in [
             ("released", live.books.released),

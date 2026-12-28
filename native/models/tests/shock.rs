@@ -3,7 +3,7 @@
 //! and synthesized records, the chain on a shaken base; the buildings, the design spectrum, the modes and their
 //! combinations, and the ground motions matched to the spectrum.
 
-use crate::helpers::golden;
+use crate::helpers::{flat, golden, number};
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
 use vib_models::live_shock::{LiveShock, MAX_STEPS, Peaks, Shot};
@@ -18,21 +18,6 @@ use vib_models::shock::{
 
 const RTOL: f64 = 1e-8;
 const FIGURES: f64 = 1e-9; // the fixture's 10 significant figures
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        Value::Null => vec![],
-        _ => vec![number(v)],
-    }
-}
 
 /// Each value within `rtol` of the largest of `want` (NaN where the Python's is NaN).
 fn close(what: &str, got: &[f64], want: &[f64], rtol: f64) {

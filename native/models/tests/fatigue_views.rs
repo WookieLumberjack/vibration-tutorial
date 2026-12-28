@@ -2,7 +2,7 @@
 //! `fatigue_views` says what it holds): the bracket drawn now and back, the free body, the trace, the readout, the
 //! Rainflow, Ranges and Damage tabs, at rest, running, and changed as it runs; the lives as printed and Dirlik's.
 
-use crate::helpers::golden;
+use crate::helpers::{flat, golden, number};
 use serde_json::Value;
 use vib_models::fatigue_trials::{FatigueState, configure, dirlik_hours, live};
 use vib_models::fatigue_views::{
@@ -15,21 +15,6 @@ use vib_models::random_views::ChainDrawing;
 
 const FIGURES: f64 = 1e-9; // the fixture's 10 significant figures
 const RUN: f64 = 1e-7; // a run of thousands of exact steps, against NumPy's matrix exponential
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        Value::Null => vec![],
-        _ => vec![number(v)],
-    }
-}
 
 /// Each value within `rtol` of the largest of `want`.
 fn close(what: &str, got: &[f64], want: &Value, rtol: f64) {

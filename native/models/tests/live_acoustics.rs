@@ -2,27 +2,13 @@
 //! says what it holds): four panels' mode counts; the opening panel shaken until a point lands, its slice and steady
 //! phasors; the loss factor and then the thickness changed as it runs; sound until a point lands; a reset.
 
-use crate::helpers::golden;
+use crate::helpers::{flat, golden, number};
 use faer::c64;
 use serde_json::Value;
 use vib_models::live_acoustics::{Drive, Kind, LiveAcoustics, Panel, Point, first_mode, mode_count, pace};
 
 const FIGURES: f64 = 1e-9; // the fixture's 10 significant figures
 const RUN: f64 = 1e-7; // a run of exact steps and least-squares fits, against NumPy's
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
-}
 
 /// Each value within `rtol` of the largest of `want`.
 fn close(what: &str, got: &[f64], want: &[f64], rtol: f64) {

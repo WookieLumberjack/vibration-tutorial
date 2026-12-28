@@ -4,7 +4,7 @@
 //! matrices, free-body rows, damping and modes in both angles, accelerations, RK4 steps, momenta and speeds; and
 //! both live models scripted through plucks, live changes, holds and resets.
 
-use crate::helpers::golden;
+use crate::helpers::{close, flat_nan, golden, number};
 use serde_json::Value;
 use vib_models::disc_block::{self as db, COORDINATES, DiscBlock, Shape, Steps};
 use vib_models::double_pendulum::{self as dp, ANGLES, DoublePendulum};
@@ -14,42 +14,8 @@ use vib_models::live_run::EnergyView;
 
 const RTOL: f64 = 1e-6;
 
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        Value::Null => f64::NAN,
-        Value::Bool(b) => f64::from(u8::from(*b)),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
-}
-
-/// Each number to RTOL of the largest finite one in its array.
-fn close(found: &[f64], want: &[f64], what: &str) {
-    assert_eq!(found.len(), want.len(), "{what}: lengths");
-    let scale = want
-        .iter()
-        .filter(|w| w.is_finite())
-        .fold(0.0f64, |m, w| m.max(w.abs()))
-        .max(1e-300);
-    for (i, (f, w)) in found.iter().zip(want).enumerate() {
-        let same = if w.is_finite() {
-            (f - w).abs() <= RTOL * scale
-        } else {
-            w.is_nan() && f.is_nan() || f == w
-        };
-        assert!(same, "{what}[{i}]: {f} against {w} (of {scale})");
-    }
-}
-
 fn one(found: f64, want: &Value, what: &str) {
-    close(&[found], &[number(want)], what);
+    close(what, &[found], &[number(want)], RTOL);
 }
 
 fn m2(m: [[f64; 2]; 2]) -> Vec<f64> {
@@ -106,13 +72,13 @@ fn energy(view: Option<EnergyView>, want: &Value, name: &str) {
 fn record<const N: usize>(t: &[f64], rows: &[[f64; N]], want: &Value, columns: &[&str], name: &str) {
     let every = want["every"].as_u64().unwrap() as usize;
     let ts: Vec<f64> = t.iter().copied().step_by(every).collect();
-    close(&ts, &flat(&want["t"]), &format!("{name}: record t"));
+    close(&format!("{name}: record t"), &ts, &flat_nan(&want["t"]), RTOL);
     let wanted = want["columns"].as_array().unwrap();
     assert_eq!(wanted.len(), ts.len(), "{name}: rows");
     for (c, column) in columns.iter().enumerate() {
         let found: Vec<f64> = rows.iter().step_by(every).map(|r| r[c]).collect();
         let w: Vec<f64> = wanted.iter().map(|r| number(&r[c])).collect();
-        close(&found, &w, &format!("{name}: record {column}"));
+        close(&format!("{name}: record {column}"), &found, &w, RTOL);
     }
 }
 
@@ -127,7 +93,7 @@ fn the_disc_on_the_block_matches_the_python() {
         seen += 1;
         let (inp, out) = (&case["inputs"], &case["outputs"]);
         let p = disc_block(&inp["system"]);
-        let z = flat(&inp["z"]);
+        let z = flat_nan(&inp["z"]);
         let w = |k: &str| format!("{name}: {k}");
         for (k, v) in [
             ("spin", p.spin()),
@@ -140,25 +106,36 @@ fn the_disc_on_the_block_matches_the_python() {
         for c in COORDINATES {
             let (m, cc, k) = p.matrices(c);
             let want = &out[format!("matrices {}", c.name()).as_str()];
-            close(&m2(m), &flat(&want["M"]), &w("M"));
-            close(&m2(cc), &flat(&want["C"]), &w("C"));
-            close(&m2(k), &flat(&want["K"]), &w("K"));
+            close(&w("M"), &m2(m), &flat_nan(&want["M"]), RTOL);
+            close(&w("C"), &m2(cc), &flat_nan(&want["C"]), RTOL);
+            close(&w("K"), &m2(k), &flat_nan(&want["K"]), RTOL);
         }
         close(
-            &p.energies(z[0], z[1], z[2], z[3]),
-            &flat(&out["energies"]),
             &w("energies"),
+            &p.energies(z[0], z[1], z[2], z[3]),
+            &flat_nan(&out["energies"]),
+            RTOL,
         );
-        close(&p.frequencies(), &flat(&out["frequencies"]), &w("frequencies"));
+        close(
+            &w("frequencies"),
+            &p.frequencies(),
+            &flat_nan(&out["frequencies"]),
+            RTOL,
+        );
         let (f, shapes) = p.modes();
-        close(&f, &flat(&out["modes"]["frequencies"]), &w("mode frequencies"));
-        close(&m2(shapes), &flat(&out["modes"]["shapes"]), &w("mode shapes"));
+        close(
+            &w("mode frequencies"),
+            &f,
+            &flat_nan(&out["modes"]["frequencies"]),
+            RTOL,
+        );
+        close(&w("mode shapes"), &m2(shapes), &flat_nan(&out["modes"]["shapes"]), RTOL);
         let (a, b) = p.separate_frequencies();
-        close(&[a, b], &flat(&out["separate_frequencies"]), &w("separate"));
+        close(&w("separate"), &[a, b], &flat_nan(&out["separate_frequencies"]), RTOL);
         let (a, b) = db::accelerations(&p, &z, -p.sliding(), false);
-        close(&[a, b], &flat(&out["accelerations sliding"]), &w("sliding"));
+        close(&w("sliding"), &[a, b], &flat_nan(&out["accelerations sliding"]), RTOL);
         let (a, b) = db::accelerations(&p, &z, 0.0, true);
-        close(&[a, b], &flat(&out["accelerations stuck"]), &w("stuck"));
+        close(&w("stuck"), &[a, b], &flat_nan(&out["accelerations stuck"]), RTOL);
         one(db::contact(&p, 1.5), &out["contact"], &w("contact"));
         one(db::pull(&p, &z), &out["pull"], &w("pull"));
 
@@ -173,13 +150,28 @@ fn the_disc_on_the_block_matches_the_python() {
             let s = steps.advance(duration);
             let every = |v: &[f64]| v.iter().copied().step_by(10).collect::<Vec<f64>>();
             let zs: Vec<f64> = s.z.iter().step_by(10).flat_map(|z| *z).collect();
-            close(&every(&s.t), &flat(&run["t"]), &w(&format!("run {i} t")));
-            close(&zs, &flat(&run["z"]), &w(&format!("run {i} z")));
-            close(&every(&s.force), &flat(&run["force"]), &w(&format!("run {i} force")));
-            close(&every(&s.lost), &flat(&run["lost"]), &w(&format!("run {i} lost")));
-            close(&every(&s.heat), &flat(&run["heat"]), &w(&format!("run {i} heat")));
+            close(&w(&format!("run {i} t")), &every(&s.t), &flat_nan(&run["t"]), RTOL);
+            close(&w(&format!("run {i} z")), &zs, &flat_nan(&run["z"]), RTOL);
+            close(
+                &w(&format!("run {i} force")),
+                &every(&s.force),
+                &flat_nan(&run["force"]),
+                RTOL,
+            );
+            close(
+                &w(&format!("run {i} lost")),
+                &every(&s.lost),
+                &flat_nan(&run["lost"]),
+                RTOL,
+            );
+            close(
+                &w(&format!("run {i} heat")),
+                &every(&s.heat),
+                &flat_nan(&run["heat"]),
+                RTOL,
+            );
         }
-        close(&steps.z, &flat(&want["z"]), &w("z"));
+        close(&w("z"), &steps.z, &flat_nan(&want["z"]), RTOL);
         one(steps.t, &want["t"], &w("t"));
         assert_eq!(steps.stuck, want["stuck"].as_bool().unwrap(), "{name}: stuck");
         one(steps.way, &want["way"], &w("way"));
@@ -200,34 +192,50 @@ fn the_double_pendulum_matches_the_python() {
         seen += 1;
         let (inp, out) = (&case["inputs"], &case["outputs"]);
         let p = double_pendulum(&inp["pendulum"]);
-        let s = flat(&inp["state"]);
+        let s = flat_nan(&inp["state"]);
         let w = |k: &str| format!("{name}: {k}");
-        close(&p.positions(s[0], s[1]), &flat(&out["positions"]), &w("positions"));
+        close(
+            &w("positions"),
+            &p.positions(s[0], s[1]),
+            &flat_nan(&out["positions"]),
+            RTOL,
+        );
         let (k, v) = p.energies(s[0], s[1], s[2], s[3]);
-        close(&[k, v], &flat(&out["energies"]), &w("energies"));
+        close(&w("energies"), &[k, v], &flat_nan(&out["energies"]), RTOL);
         let (a, b) = p.separate_frequencies();
-        close(&[a, b], &flat(&out["separate_frequencies"]), &w("separate"));
+        close(&w("separate"), &[a, b], &flat_nan(&out["separate_frequencies"]), RTOL);
         for a in ANGLES {
             let (m, n) = (dp::matrices(&p, a), dp::newton(&p, a));
             let key = |k: &str| format!("{k} {}", a.name());
-            close(&m2(m.m), &flat(&out[key("matrices").as_str()]["M"]), &w("M"));
-            close(&m2(m.k), &flat(&out[key("matrices").as_str()]["K"]), &w("K"));
-            close(&m2(n.m), &flat(&out[key("newton").as_str()]["M"]), &w("newton M"));
-            close(&m2(n.k), &flat(&out[key("newton").as_str()]["K"]), &w("newton K"));
+            close(&w("M"), &m2(m.m), &flat_nan(&out[key("matrices").as_str()]["M"]), RTOL);
+            close(&w("K"), &m2(m.k), &flat_nan(&out[key("matrices").as_str()]["K"]), RTOL);
             close(
-                &m2(dp::damping(&p, a)),
-                &flat(&out[key("damping").as_str()]),
+                &w("newton M"),
+                &m2(n.m),
+                &flat_nan(&out[key("newton").as_str()]["M"]),
+                RTOL,
+            );
+            close(
+                &w("newton K"),
+                &m2(n.k),
+                &flat_nan(&out[key("newton").as_str()]["K"]),
+                RTOL,
+            );
+            close(
                 &w("damping"),
+                &m2(dp::damping(&p, a)),
+                &flat_nan(&out[key("damping").as_str()]),
+                RTOL,
             );
             let modes = out[key("modes").as_str()].as_array().unwrap();
             for (md, want) in dp::modes(&p, a).iter().zip(modes) {
                 one(md.frequency, &want["frequency"], &w("mode frequency"));
-                close(&md.shape, &flat(&want["shape"]), &w("mode shape"));
+                close(&w("mode shape"), &md.shape, &flat_nan(&want["shape"]), RTOL);
                 one(md.ratio, &want["ratio"], &w("mode ratio"));
             }
         }
         let (a, b) = dp::accelerations(&p, s[0], s[1], s[2], s[3]);
-        close(&[a, b], &flat(&out["accelerations"]), &w("accelerations"));
+        close(&w("accelerations"), &[a, b], &flat_nan(&out["accelerations"]), RTOL);
         let h = dp::step_size(&p);
         one(h, &out["step_size"], &w("step_size"));
         let rows: Vec<f64> = dp::rk4(&p, [s[0], s[1], s[2], s[3]], h, 300)
@@ -235,16 +243,17 @@ fn the_double_pendulum_matches_the_python() {
             .step_by(10)
             .flat_map(|r| *r)
             .collect();
-        close(&rows, &flat(&out["rk4"]), &w("rk4"));
+        close(&w("rk4"), &rows, &flat_nan(&out["rk4"]), RTOL);
         close(
-            &dp::linear_system(&p).data,
-            &flat(&out["linear_system"]),
             &w("linear_system"),
+            &dp::linear_system(&p).data,
+            &flat_nan(&out["linear_system"]),
+            RTOL,
         );
         let m = dp::momenta(&p, s[0], s[1], s[2], s[3]);
-        close(&m, &flat(&out["momenta"]), &w("momenta"));
+        close(&w("momenta"), &m, &flat_nan(&out["momenta"]), RTOL);
         let (a, b) = dp::speeds(&p, s[0], s[1], [1.5 * m[0], 1.5 * m[1]]);
-        close(&[a, b], &flat(&out["speeds"]), &w("speeds"));
+        close(&w("speeds"), &[a, b], &flat_nan(&out["speeds"]), RTOL);
     }
     assert_eq!(seen, 4);
 }
@@ -283,10 +292,10 @@ fn the_live_disc_on_the_block_matches_the_python() {
         let b = &out["books"];
         let w = |k: &str| format!("{name}: {k}");
         one(live.t(), &b["t"], &w("t"));
-        close(&live.z(), &flat(&b["z"]), &w("z"));
+        close(&w("z"), &live.z(), &flat_nan(&b["z"]), RTOL);
         assert_eq!(live.held.is_none(), b["held"].is_null(), "{name}: held");
         one(live.changed_at, &b["changed_at"], &w("changed_at"));
-        close(&live.edits, &flat(&b["edits"]), &w("edits"));
+        close(&w("edits"), &live.edits, &flat_nan(&b["edits"]), RTOL);
         let books = &b["books"];
         for (k, v) in [
             ("released", live.books.released),
@@ -300,7 +309,7 @@ fn the_live_disc_on_the_block_matches_the_python() {
         one(live.floor_force(), &b["floor_force"], &w("floor_force"));
         one(live.angle(), &b["angle"], &w("angle"));
         let (a, c) = live.accelerations();
-        close(&[a, c], &flat(&b["accelerations"]), &w("accelerations"));
+        close(&w("accelerations"), &[a, c], &flat_nan(&b["accelerations"]), RTOL);
         one(live.contact(), &b["contact"], &w("contact"));
         one(live.stored(), &b["stored"], &w("stored"));
         energy(ldb::energy_view(&t, &rows), &out["energy"], name);
@@ -353,10 +362,10 @@ fn the_live_double_pendulum_matches_the_python() {
             one(v, &b[k], &w(k));
         }
         for (k, v) in [("z", live.z), ("ghost", live.ghost), ("twin", live.twin)] {
-            close(&v, &flat(&b[k]), &w(k));
+            close(&w(k), &v, &flat_nan(&b[k]), RTOL);
         }
         assert_eq!(live.held.is_none(), b["held"].is_null(), "{name}: held");
-        close(&live.edits, &flat(&b["edits"]), &w("edits"));
+        close(&w("edits"), &live.edits, &flat_nan(&b["edits"]), RTOL);
         energy(ldp::energy_view(&t, &rows), &out["energy"], name);
     }
     assert_eq!(seen, 4);

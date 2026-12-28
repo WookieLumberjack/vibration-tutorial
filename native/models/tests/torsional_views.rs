@@ -3,7 +3,7 @@
 //! the boxes, the layout, the drawing, the free-body diagrams, the interference diagram, the response, the mode
 //! shapes, Holzer's walks, the strip and the readout; the hand; the editing helpers.
 
-use crate::helpers::golden;
+use crate::helpers::{close, flat, golden, number};
 use serde_json::Value;
 use vib_models::free_body::{Arrow, FreeBody};
 use vib_models::live_train::LiveTrain;
@@ -17,42 +17,6 @@ const RTOL: f64 = 1e-9;
 /// What the live run feeds: a twist or a link's torque cancels the whole turn's angles (`tests/torsional.rs`), so
 /// these are held to the run's agreement, not the fixture's digits.
 const LIVE: f64 = 1e-6;
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {v}")),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        _ => vec![number(v)],
-    }
-}
-
-/// Each of `got` within `rtol` of the largest of `want`.
-fn close(what: &str, got: &[f64], want: &[f64], rtol: f64) {
-    assert_eq!(got.len(), want.len(), "{what}: length");
-    let scale = want
-        .iter()
-        .filter(|v| v.is_finite())
-        .fold(0.0f64, |m, v| m.max(v.abs()));
-    for (i, (g, w)) in got.iter().zip(want).enumerate() {
-        if !w.is_finite() {
-            assert!(
-                g.is_nan() == w.is_nan() && (w.is_nan() || g == w),
-                "{what}[{i}]: {g}, the Python's {w}"
-            );
-            continue;
-        }
-        assert!(
-            (g - w).abs() <= rtol * scale.max(1e-300),
-            "{what}[{i}]: {g}, the Python's {w}"
-        );
-    }
-}
 
 /// Each of `got` within `tol` of `want`.
 fn close_on(what: &str, got: &[f64], want: &[f64], tol: f64) {

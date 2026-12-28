@@ -3,7 +3,7 @@
 //! app's draws (its blocks, H1, the modes found), the exact modes plus noise, the correlation of a wrong model with
 //! each test, the sensitivities, the residuals and the updating's steps.
 
-use crate::helpers::golden;
+use crate::helpers::{flat, golden, number};
 use faer::c64;
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
@@ -26,21 +26,6 @@ const SIGNAL: f64 = 1e-7;
 const FIT: f64 = 1e-6;
 const TIGHT: f64 = 1e-8; // the fixture keeps ten figures
 const DRAWS: f64 = 1e-9;
-
-fn number(v: &Value) -> f64 {
-    match v {
-        Value::String(s) => s.parse().unwrap_or_else(|_| panic!("not a number: {s}")),
-        _ => v.as_f64().unwrap_or_else(|| panic!("not a number: {v}")),
-    }
-}
-
-fn flat(v: &Value) -> Vec<f64> {
-    match v {
-        Value::Array(a) => a.iter().flat_map(flat).collect(),
-        Value::Null => vec![],
-        _ => vec![number(v)],
-    }
-}
 
 /// Each of `got` within `rtol` of the largest of `want` (NaN where the Python's is).
 fn close(what: &str, got: &[f64], want: &[f64], rtol: f64) {
