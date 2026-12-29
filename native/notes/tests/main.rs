@@ -1,6 +1,6 @@
 //! vib-notes' tests: the whole course exported once, and what its pages hold.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use vib_notes::{Course, Sources, export, sections};
@@ -590,39 +590,67 @@ fn the_notes_run_in_a_browser() {
         eprintln!("the_notes_run_in_a_browser: no Chrome or Chromium found, skipped");
         return;
     };
-    let smoke = include_str!("smoke.js");
-    std::fs::write(OUT.join("smoke.js"), smoke).unwrap();
-    let html = page("isolation_page.html").replace("</body>", "<script src=\"smoke.js\"></script>\n</body>");
-    std::fs::write(OUT.join("smoke_page.html"), html).unwrap();
-    let url = url_of(&OUT.join("smoke_page.html")) + "?theme=dark";
-    let run = std::process::Command::new(&browser)
-        .args([
-            "--headless",
-            "--disable-gpu",
-            "--no-sandbox",
-            "--no-first-run",
-            "--allow-file-access-from-files",
-            "--virtual-time-budget=10000",
-            "--dump-dom",
-            &url,
-        ])
+    let found = in_browser(&browser, "isolation_page", "smoke.js", include_str!("smoke.js"), None);
+    let failed: Vec<&str> = found.lines().filter(|l| !l.starts_with("ok ")).collect();
+    assert!(failed.is_empty(), "in the browser:\n{found}");
+    assert!(found.lines().count() >= 14, "every check ran:\n{found}");
+}
+
+#[test]
+fn the_notation_tables_fit_a_narrow_window() {
+    // #950 N3-1: one inline maths a row (`m, k, c`), which KaTeX never breaks, pushed these tables past a 640 px
+    // window (tests/fit.js says what it checks). Skipped where `the_notes_run_in_a_browser` is.
+    let Some(browser) = browser() else {
+        assert!(
+            std::env::var_os("CI").is_none(),
+            "no headless Chromium on CI: set VIB_BROWSER"
+        );
+        return;
+    };
+    for name in ["bearings_page", "rotor_builder_page", "torsional_page", "glossary"] {
+        let found = in_browser(&browser, name, "fit.js", include_str!("fit.js"), Some((640, 900)));
+        assert!(
+            found.lines().count() >= 2 && found.lines().all(|l| l.starts_with("ok ")),
+            "{name} at 640 px:\n{found}"
+        );
+    }
+}
+
+/// Page `name` of the export run in the headless `browser` with `script` (written beside it as `file`), the window
+/// `size` if given, at the dark theme: what the script wrote into `<pre id="smoke">`.
+fn in_browser(browser: &Path, name: &str, file: &str, script: &str, size: Option<(u32, u32)>) -> String {
+    std::fs::write(OUT.join(file), script).unwrap();
+    let html = page(&format!("{name}.html")).replace("</body>", &format!("<script src=\"{file}\"></script>\n</body>"));
+    let copy = format!("{}_{name}.html", file.trim_end_matches(".js"));
+    std::fs::write(OUT.join(&copy), html).unwrap();
+    let url = url_of(&OUT.join(&copy)) + "?theme=dark";
+    let mut args = vec![
+        "--headless".to_string(),
+        "--disable-gpu".into(),
+        "--no-sandbox".into(),
+        "--no-first-run".into(),
+        "--allow-file-access-from-files".into(),
+        "--virtual-time-budget=10000".into(),
+    ];
+    if let Some((w, h)) = size {
+        args.push(format!("--window-size={w},{h}"));
+    }
+    args.extend(["--dump-dom".to_string(), url]);
+    let run = std::process::Command::new(browser)
+        .args(&args)
         .output()
         .unwrap_or_else(|e| panic!("{}: {e}", browser.display()));
     let dom = String::from_utf8_lossy(&run.stdout);
-    let found = dom
-        .split_once("<pre id=\"smoke\">")
+    dom.split_once("<pre id=\"smoke\">")
         .and_then(|(_, rest)| rest.split_once("</pre>"))
         .map(|(lines, _)| lines.to_string())
         .unwrap_or_else(|| {
             panic!(
-                "no result from {}: {}",
+                "no result from {} on {name}: {}",
                 browser.display(),
                 String::from_utf8_lossy(&run.stderr)
             )
-        });
-    let failed: Vec<&str> = found.lines().filter(|l| !l.starts_with("ok ")).collect();
-    assert!(failed.is_empty(), "in the browser:\n{found}");
-    assert!(found.lines().count() >= 14, "every check ran:\n{found}");
+        })
 }
 
 /// A file's `file://` URL.

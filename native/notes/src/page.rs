@@ -54,6 +54,10 @@ static FIG_WRAPPED: LazyLock<Regex> = LazyLock::new(|| {
 });
 static CAPTION_ITALIC: LazyLock<Regex> = LazyLock::new(|| re(r"(?s)^\s*<i>(.*)</i>\s*$"));
 static NOTATION: LazyLock<Regex> = LazyLock::new(|| re(r#"(<table[^>]*>)(<tr><th align="left">Symbol</th>.*?</tr>)"#));
+static NOTATION_TABLE: LazyLock<Regex> =
+    LazyLock::new(|| re(r"(?s)<table[^>]*><caption>Each symbol on this page.*?</table>"));
+static SYMBOL_CELL: LazyLock<Regex> =
+    LazyLock::new(|| re(r#"<tr><td>((?:<a name="[^"]*"></a>)?)<span class="m"([^>]*)>(.*?)</span></td>"#));
 static STEM: LazyLock<Regex> = LazyLock::new(|| re(r"[^a-z0-9]+"));
 static SPAN_EDGE: LazyLock<Regex> = LazyLock::new(|| re(r"</?span\b"));
 
@@ -83,6 +87,7 @@ pub fn standalone(course: &Course, name: &str, html: &str) -> String {
             &c[1]
         )
     });
+    let body = symbol_lists(&body);
     let body = DERIVATION.replace_all(&body, "<details class=\"derivation\"><summary>$1</summary>$2</details>");
     let body = NEXT_LINE.replace_all(&body, ""); // the pager says it
     let body = PAGE_LINK.replace_all(&body, |c: &Captures| {
@@ -306,6 +311,50 @@ fn pager(course: &Course, name: &str) -> String {
     format!("<nav class=\"pager\" aria-label=\"Previous and next\">{parts}</nav>")
 }
 
+/// Each notation table's symbol cells (the glossary's too) with each symbol of a list (`m, k, c`) its own inline
+/// maths, so the list wraps between them: KaTeX sets each `.m` as a box that never breaks, and one box a row
+/// pushed the tables past a narrow window (#950 N3-1).
+fn symbol_lists(body: &str) -> String {
+    NOTATION_TABLE
+        .replace_all(body, |table: &Captures| {
+            SYMBOL_CELL
+                .replace_all(&table[0], |c: &Captures| {
+                    let spans: Vec<String> = top_level_parts(&c[3])
+                        .iter()
+                        .map(|part| format!("<span class=\"m\"{}>{part}</span>", &c[2]))
+                        .collect();
+                    format!("<tr><td>{}{}</td>", &c[1], spans.join(", "))
+                })
+                .into_owned()
+        })
+        .into_owned()
+}
+
+/// `maths` split at its commas outside any tag or bracket (`G<sub>ref,j</sub>` stays one), each part trimmed.
+fn top_level_parts(maths: &str) -> Vec<&str> {
+    let (mut parts, mut depth, mut start, mut in_tag) = (Vec::new(), 0i32, 0, false);
+    let bytes = maths.as_bytes();
+    for (i, &b) in bytes.iter().enumerate() {
+        match b {
+            b'<' => {
+                in_tag = true;
+                depth += if bytes.get(i + 1) == Some(&b'/') { -1 } else { 1 };
+            }
+            b'>' if in_tag => in_tag = false,
+            b'(' | b'[' | b'{' if !in_tag => depth += 1,
+            b')' | b']' | b'}' if !in_tag => depth -= 1,
+            b',' if !in_tag && depth == 0 => {
+                parts.push(maths[start..i].trim());
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    parts.push(maths[start..].trim());
+    parts.retain(|p| !p.is_empty());
+    parts
+}
+
 /// The symbols page `page`'s notation table lists, in its order.
 fn page_symbols(course: &Course, page: &str) -> Vec<Symbol> {
     static NOTATION_TAG: LazyLock<Regex> = LazyLock::new(|| re(r"(?s)<notation>(.*?)</notation>"));
@@ -454,4 +503,36 @@ pub fn document(title: &str, body: &str, katex: bool, sidebar: &str) -> String {
         escape(title),
         if katex { katex_head() } else { String::new() }
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_symbol_list_splits_at_its_own_commas_only() {
+        assert_eq!(
+            top_level_parts("<i>m</i>, <i>k</i>, <i>c</i>"),
+            ["<i>m</i>", "<i>k</i>", "<i>c</i>"]
+        );
+        assert_eq!(
+            top_level_parts("ODS, <i>G</i><sub>ref,j</sub>, <i>f</i>(<i>t</i>, <i>x</i>)"),
+            ["ODS", "<i>G</i><sub>ref,j</sub>", "<i>f</i>(<i>t</i>, <i>x</i>)"]
+        );
+        assert_eq!(top_level_parts("<i>ω</i>"), ["<i>ω</i>"]);
+    }
+
+    #[test]
+    fn a_notation_rows_symbols_are_each_their_own_maths() {
+        let table = "<table><caption>Each symbol on this page, what it means and its units</caption>\
+                     <tr><th>Symbol</th></tr><tr><td><a name=\"sym-m\"></a><span class=\"m\" style=\"s\">\
+                     <i>m</i>, <i>k</i></span></td><td>mass, stiffness</td></tr></table>";
+        let other = "<table><tr><td><span class=\"m\"><i>a</i>, <i>b</i></span></td></tr></table>";
+        let out = symbol_lists(&format!("{table}{other}"));
+        assert!(out.contains(
+            "<td><a name=\"sym-m\"></a><span class=\"m\" style=\"s\"><i>m</i></span>, \
+             <span class=\"m\" style=\"s\"><i>k</i></span></td><td>mass, stiffness</td>"
+        ));
+        assert!(out.ends_with(other), "only the notation tables");
+    }
 }
