@@ -1315,8 +1315,11 @@ impl Shell {
 
 impl Shell {
     /// The window's place as the platform tells it, noted each frame (written out as it closes, `on_exit`):
-    /// not while it's maximized or full screen, whose size isn't the reader's to come back to.
+    /// not while it's maximized or full screen, whose size isn't the reader's to come back to. The platform's
+    /// rectangles are in points, which Size scales; the place is kept at 100 % (points × the zoom), as `main.rs`
+    /// opens the window before Size is applied (#950 U3-1: at 150 % it shrank by a third each run).
     fn track_place(&mut self, ctx: &egui::Context) {
+        let zoom = ctx.zoom_factor();
         let place = ctx.input(|i| {
             let v = i.viewport();
             if v.maximized == Some(true) || v.fullscreen == Some(true) || v.minimized == Some(true) {
@@ -1325,10 +1328,10 @@ impl Shell {
             let inner = v.inner_rect?;
             let outer = v.outer_rect;
             Some(Place {
-                x: outer.map(|r| r.min.x.round()),
-                y: outer.map(|r| r.min.y.round()),
-                width: inner.width().round(),
-                height: inner.height().round(),
+                x: outer.map(|r| (r.min.x * zoom).round()),
+                y: outer.map(|r| (r.min.y * zoom).round()),
+                width: (inner.width() * zoom).round(),
+                height: (inner.height() * zoom).round(),
             })
         });
         if place.is_some() {

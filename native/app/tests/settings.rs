@@ -397,6 +397,32 @@ fn the_windows_place_is_kept_as_it_closes() {
 }
 
 #[test]
+fn the_windows_place_is_kept_at_100_percent_whatever_the_size() {
+    // #950 U3-1: the platform's rectangles are in points, which Size scales, and main.rs opens the window at 100 %
+    // before Size is applied: kept in points, a 1500 px window at 150 % came back 1000 px, then 667 px.
+    let path = folder("place-zoom").join(FILE);
+    let mut h = harness(Settings::at(path.clone()));
+    h.ctx.set_zoom_factor(1.5);
+    h.run();
+    let info = h.input_mut().viewports.entry(egui::ViewportId::ROOT).or_default();
+    info.inner_rect = Some(egui::Rect::from_min_size(
+        egui::pos2(72.0, 60.0),
+        egui::vec2(1000.0, 600.0),
+    ));
+    info.outer_rect = Some(egui::Rect::from_min_size(
+        egui::pos2(66.0, 40.0),
+        egui::vec2(1012.0, 626.0),
+    ));
+    h.run_steps(2);
+    let place = h.state().place().expect("the window's place noted");
+    assert_eq!(
+        (place.x, place.y, place.width, place.height),
+        (Some(99.0), Some(60.0), 1500.0, 900.0),
+        "1000 × 600 points at 150 % is a 1500 × 900 window"
+    );
+}
+
+#[test]
 fn the_strip_names_f1_where_the_page_has_notes() {
     // #950 B7 (U-7): a folder holding the first page's notes, so F1 has something to open
     let notes = folder("strip-notes");
