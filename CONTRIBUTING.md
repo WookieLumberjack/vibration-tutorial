@@ -52,7 +52,16 @@ CLAUDE.md lists the full quality bar a page's notes are held to.
 
 ## Adding a page
 
-A new page touches several places. Each is checked by a test, but here is the list:
+A new page touches several places. Each is checked by a test, but here is the list. Its content (trials, tips,
+problems, notes, figures) is written in Python and exported to `native/data/`; its model, readouts and problems
+are checked in Rust.
+
+Where the model is written is changing (#950 decision 10). When a page's model changes on purpose, Rust takes the
+page over: its model, readouts and problems are written in Rust, its tests and the notes' `quoted()` ties move to
+Rust, and the Python copy is deleted (steps 1, 5 and 7 below). Python then keeps only what the export ships: the
+trials' text, the tips, and the problems' keys, titles and hints. The Simulation rebuild is the first page done this
+way, and sets the recipe for new pages. Until it lands, a new page follows the list as it stands, with the Python as
+the reference.
 
 1. `src/vib_tutorial/core/<topic>.py`: the reference model, in NumPy/SciPy, and `tests/test_<topic>.py`.
 2. `src/vib_tutorial/course/<page>_trials.py`: its state, `TRIALS` and `PROBLEMS`, with no Qt; its notes'
