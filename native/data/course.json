@@ -1167,5 +1167,141 @@
         }
       ]
     }
+  ],
+  "paths": [
+    {
+      "name": "Essentials",
+      "about": "one mass, isolation, a chain's modes and frequency responses, random vibration, and measuring an FRF",
+      "pages": [
+        "sdof_page",
+        "pendulum_page",
+        "isolation_page",
+        "forcing_page",
+        "deriving_page",
+        "sim_page",
+        "frf_page",
+        "signals_page",
+        "random_page",
+        "test_page"
+      ]
+    },
+    {
+      "name": "Testing",
+      "about": "measuring a structure's modes, with and without the force, and correcting a model with them",
+      "pages": [
+        "sdof_page",
+        "pendulum_page",
+        "forcing_page",
+        "deriving_page",
+        "sim_page",
+        "frf_page",
+        "signals_page",
+        "random_page",
+        "test_page",
+        "oma_page",
+        "updating_page",
+        "planning_page",
+        "variability_page"
+      ]
+    },
+    {
+      "name": "Rotating machinery",
+      "about": "drive trains, rotors on their bearings, building and measuring a rotor, and diagnosing a running machine",
+      "pages": [
+        "sdof_page",
+        "pendulum_page",
+        "forcing_page",
+        "deriving_page",
+        "bases_page",
+        "state_page",
+        "rigid_body_page",
+        "sim_page",
+        "frf_page",
+        "integration_page",
+        "continuum_page",
+        "frame_page",
+        "signals_page",
+        "random_page",
+        "gyroscope_page",
+        "torsional_page",
+        "rotor_page",
+        "stability_page",
+        "bearings_page",
+        "rotor_builder_page",
+        "diagnostics_page",
+        "test_page",
+        "oma_page",
+        "rotor_measurements_page"
+      ]
+    },
+    {
+      "name": "Vibration environments",
+      "about": "random vibration, fatigue, shock and earthquakes, a car on a road, a machine on its mounts and a panel's sound",
+      "pages": [
+        "sdof_page",
+        "pendulum_page",
+        "isolation_page",
+        "forcing_page",
+        "deriving_page",
+        "rigid_body_page",
+        "sim_page",
+        "frf_page",
+        "mounts_page",
+        "continuum_page",
+        "signals_page",
+        "random_page",
+        "shock_page",
+        "quarter_car_page",
+        "fatigue_page",
+        "acoustics_page"
+      ]
+    },
+    {
+      "name": "Structural models",
+      "about": "a machine on its mounts, substructures coupled and reduced, continuous bodies and frames",
+      "pages": [
+        "sdof_page",
+        "pendulum_page",
+        "isolation_page",
+        "deriving_page",
+        "bases_page",
+        "state_page",
+        "rigid_body_page",
+        "sim_page",
+        "mounts_page",
+        "coupling_page",
+        "cms_page",
+        "continuum_page",
+        "frame_page"
+      ]
+    },
+    {
+      "name": "Nonlinear, flow and control",
+      "about": "a nonlinear spring, a body in a fluid, vibration that feeds itself, and feedback control",
+      "pages": [
+        "sdof_page",
+        "pendulum_page",
+        "isolation_page",
+        "forcing_page",
+        "deriving_page",
+        "bases_page",
+        "state_page",
+        "rigid_body_page",
+        "sim_page",
+        "frf_page",
+        "integration_page",
+        "continuum_page",
+        "signals_page",
+        "random_page",
+        "gyroscope_page",
+        "rotor_page",
+        "stability_page",
+        "acoustics_page",
+        "duffing_page",
+        "fluid_page",
+        "self_excited_page",
+        "active_control_page"
+      ]
+    }
   ]
 }

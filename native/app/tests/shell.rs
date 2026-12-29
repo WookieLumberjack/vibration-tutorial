@@ -785,3 +785,33 @@ fn a_goals_try_it_asks_its_prediction_as_picking_the_trial_does() {
     assert_eq!(picked, Some(vib_app::trials::Run::Trial(i)));
     assert!(b.tried.contains(&i) && b.early.contains(&i) && b.asking.is_none());
 }
+
+#[test]
+fn the_paths_go_through_the_courses_pages_in_its_order() {
+    // #950 C3-7: links.PATHS exported, for B8's path picker
+    let order: Vec<String> = data::course()
+        .into_iter()
+        .flat_map(|g| g.pages)
+        .map(|p| p.attr)
+        .collect();
+    let paths = data::paths();
+    assert!(paths.len() >= 4 && paths[0].name == "Essentials");
+    for path in &paths {
+        let at: Vec<usize> = path
+            .pages
+            .iter()
+            .map(|p| {
+                order
+                    .iter()
+                    .position(|o| o == p)
+                    .unwrap_or_else(|| panic!("{}: no page {p}", path.name))
+            })
+            .collect();
+        assert!(
+            at.windows(2).all(|w| w[0] < w[1]),
+            "{}: in the course's order",
+            path.name
+        );
+        assert!(!path.about.is_empty());
+    }
+}
