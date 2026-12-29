@@ -95,7 +95,10 @@ fn every_control_is_named_and_it_opens_at_rest_with_the_model_stiff() {
     assert!(page.live.z.iter().all(|z| *z == 0.0), "at rest");
     assert_eq!(page.trials.len(), 8, "all of the Python's trials");
     assert_eq!(page.live.errors.stiffness, vec![1.0, 1.0, 1.3, 1.0]);
-    assert!(!shown(&h, "k3 × 1.3"), "what's wrong with the model, hidden until it's updated");
+    assert!(
+        !shown(&h, "k3 × 1.3"),
+        "what's wrong with the model, hidden until it's updated"
+    );
     let s = page.practice_state().unwrap().downcast_ref::<UpdatingState>().unwrap();
     assert_eq!(
         (
