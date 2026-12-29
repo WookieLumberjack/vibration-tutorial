@@ -400,7 +400,7 @@ impl QuarterCarPage {
         let mut changed: Option<&str> = None;
         let mut bump = false;
 
-        ui.strong("The road");
+        crate::controls::heading(ui, "The road");
         egui::Grid::new("car road").num_columns(2).show(ui, |ui| {
             let items: Vec<String> = CLASS_NAMES.iter().map(|g| format!("Class {g}")).collect();
             let mut at = CLASS_NAMES.iter().position(|g| *g == s.grade).unwrap_or(2);
@@ -423,7 +423,7 @@ impl QuarterCarPage {
         rich::tip(r, &tips["bump"]);
         ui.separator();
 
-        ui.strong("The car");
+        crate::controls::heading(ui, "The car");
         egui::Grid::new("car car").num_columns(2).show(ui, |ui| {
             let fields: [CarField; 5] = [
                 ("Body:", "Body", "sprung", (50.0, 2000.0), 0, " kg"),
@@ -620,7 +620,7 @@ impl QuarterCarPage {
     fn psd_tab(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
         let (t_channel, t_theory) = (self.tip("channel"), self.tip("theory"));
         let mut s = self.state.clone();
-        ui.strong("The PSD");
+        crate::controls::heading(ui, "The PSD");
         egui::Grid::new("car psd").num_columns(2).show(ui, |ui| {
             let items: Vec<String> = CHANNELS.iter().map(|c| c.to_string()).collect();
             Self::combo(ui, "Output:", "Output", &mut s.channel, &items, &t_channel);
@@ -751,7 +751,7 @@ impl QuarterCarPage {
         let (t_index, t_rear) = (self.tip("index"), self.tip("rear"));
         let mut s = self.state.clone();
         let mut changed = None;
-        ui.strong("The half car");
+        crate::controls::heading(ui, "The half car");
         egui::Grid::new("car half").num_columns(2).show(ui, |ui| {
             if controls::Number::new("Dynamic index:", &mut s.index, (0.5, 2.0))
                 .name("Dynamic index")

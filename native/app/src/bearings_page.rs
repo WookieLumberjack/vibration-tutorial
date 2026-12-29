@@ -368,7 +368,7 @@ impl BearingsPage {
     // ------------------------------------------------------------- the left: the controls
 
     fn controls(&mut self, ui: &mut egui::Ui) {
-        ui.strong("Rotor");
+        crate::controls::heading(ui, "Rotor");
         let mut preset_changed = false;
         let mut speed_changed = false;
         let mut edit: Option<(usize, f64)> = None;

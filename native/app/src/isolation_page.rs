@@ -488,7 +488,7 @@ impl IsolationPage {
         .map(|k| (k, tip(k)))
         .collect();
         let mut what = None;
-        ui.strong("Machine");
+        crate::controls::heading(ui, "Machine");
         egui::Grid::new("machine").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
             if controls::number(ui, "Mass M:", &mut s.mass, (0.1, 1e6), 1, " kg", &tips["mass"]) {
@@ -547,7 +547,7 @@ impl IsolationPage {
             ui.end_row();
         });
         ui.separator();
-        ui.strong("Mounts");
+        crate::controls::heading(ui, "Mounts");
         let mount = self.state.mount;
         egui::Grid::new("mounts").num_columns(2).show(ui, |ui| {
             let l = ui.label("Kind:");
@@ -1128,7 +1128,7 @@ impl IsolationPage {
 
     fn chart_tab(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
         let iso = self.state.isolator();
-        ui.strong("Design");
+        crate::controls::heading(ui, "Design");
         let target_tip = self.tip("target");
         egui::Grid::new("design").num_columns(2).show(ui, |ui| {
             controls::number(

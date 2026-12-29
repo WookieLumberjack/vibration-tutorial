@@ -384,7 +384,7 @@ impl ShockPage {
         let mut next_chain = None;
         let shapes = classical();
 
-        ui.strong("The shot");
+        crate::controls::heading(ui, "The shot");
         egui::Grid::new("shock shot").num_columns(2).show(ui, |ui| {
             let items: Vec<String> = shapes
                 .iter()
@@ -431,7 +431,7 @@ impl ShockPage {
         rich::tip(r, &t_fire);
         ui.separator();
 
-        ui.strong("The row");
+        crate::controls::heading(ui, "The row");
         egui::Grid::new("shock row").num_columns(2).show(ui, |ui| {
             if controls::Number::new("Q:", &mut s.q, (1.0, 200.0))
                 .name("Q")
@@ -452,7 +452,7 @@ impl ShockPage {
         });
         ui.separator();
 
-        ui.strong("The building");
+        crate::controls::heading(ui, "The building");
         egui::Grid::new("shock building").num_columns(2).show(ui, |ui| {
             let mut count = self.chain.n();
             let resized = controls::Count::new("Floors:", &mut count, (1, MAX_DOF))
@@ -799,7 +799,7 @@ impl ShockPage {
     }
 
     fn building_tab(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
-        ui.strong("The modes combined");
+        crate::controls::heading(ui, "The modes combined");
         egui::Grid::new("shock rules").num_columns(2).show(ui, |ui| {
             let items: Vec<String> = RULES.iter().map(|r| r.name().to_string()).collect();
             let mut at = RULES.iter().position(|r| *r == self.state.rule).unwrap_or(1);
@@ -860,7 +860,7 @@ impl ShockPage {
         );
         let mut s = self.state.clone();
         let mut changed = false;
-        ui.strong("The design spectrum");
+        crate::controls::heading(ui, "The design spectrum");
         egui::Grid::new("shock design").num_columns(2).show(ui, |ui| {
             changed |= controls::Number::new("a<sub>g</sub>:", &mut s.pga, (0.05, 1.0))
                 .name("ag")

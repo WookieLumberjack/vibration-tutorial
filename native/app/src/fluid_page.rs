@@ -407,7 +407,7 @@ impl FluidPage {
         .map(|k| (k, self.tip(k)))
         .collect();
         let mut what = None;
-        ui.strong("What runs");
+        crate::controls::heading(ui, "What runs");
         egui::Grid::new("what runs").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
             let mut body = BODIES.iter().position(|b| *b == s.body).unwrap_or(0);
@@ -420,7 +420,7 @@ impl FluidPage {
         ui.separator();
         let body = self.state.body;
         if body == Kind::Cylinder {
-            ui.strong("The cylinder");
+            crate::controls::heading(ui, "The cylinder");
             egui::Grid::new("the cylinder").num_columns(2).show(ui, |ui| {
                 let s = &mut self.state;
                 let mut p = controls::Number::new("Density ρ<sub>s</sub>:", &mut s.density, (100.0, 20000.0))
@@ -458,7 +458,7 @@ impl FluidPage {
                 }
             });
         } else {
-            ui.strong("The tank");
+            crate::controls::heading(ui, "The tank");
             egui::Grid::new("the tank").num_columns(2).show(ui, |ui| {
                 let s = &mut self.state;
                 let mut p = controls::Number::new("Length L:", &mut s.length, (0.5, 5.0))
@@ -483,7 +483,7 @@ impl FluidPage {
         }
         if body == Kind::TankOn {
             ui.separator();
-            ui.strong("The structure");
+            crate::controls::heading(ui, "The structure");
             egui::Grid::new("the structure").num_columns(2).show(ui, |ui| {
                 let s = &mut self.state;
                 let mut p = controls::Number::new("Mass M:", &mut s.structure_mass, (1.0, 100.0))

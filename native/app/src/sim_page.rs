@@ -697,7 +697,7 @@ impl SimPage {
     }
 
     fn parameters(&mut self, ui: &mut egui::Ui) {
-        ui.strong("System parameters");
+        crate::controls::heading(ui, "System parameters");
         let mut picked = None;
         ui.horizontal(|ui| {
             let l = ui.label("Preset:");
@@ -873,7 +873,7 @@ impl SimPage {
     }
 
     fn excitation(&mut self, ui: &mut egui::Ui) {
-        ui.strong("Excitation");
+        crate::controls::heading(ui, "Excitation");
         let mut s = self.sim.force.settings.clone();
         let n = self.system().n();
         let (base_tip, chirp_tip, tune_tip) = (self.tip("base"), self.tip("chirp"), self.tip("tune"));
@@ -1022,7 +1022,7 @@ impl SimPage {
     }
 
     fn simulation(&mut self, ui: &mut egui::Ui) {
-        ui.strong("Simulation");
+        crate::controls::heading(ui, "Simulation");
         let (fit_tip, auto_tip) = (self.tip("fit"), self.tip("auto_scale"));
         let listed: Vec<ModeEntry> = self.entries.iter().filter(|e| e.listed()).cloned().collect();
         let mut fit = None;

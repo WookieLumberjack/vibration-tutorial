@@ -359,7 +359,7 @@ impl StatePage {
             .chain(["basis", "start"])
             .map(|k| (k, self.tip(k)))
             .collect();
-        ui.strong("Two masses");
+        crate::controls::heading(ui, "Two masses");
         let mut changed = false;
         egui::Grid::new("masses").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
@@ -375,7 +375,7 @@ impl StatePage {
             self.push_system();
         }
         ui.separator();
-        ui.strong("The planes' coordinates");
+        crate::controls::heading(ui, "The planes' coordinates");
         let before = self.state.basis;
         let combo = egui::ComboBox::from_id_salt("basis")
             .selected_text(BASIS_NAMES[self.state.basis])
@@ -393,7 +393,7 @@ impl StatePage {
             self.lit = None;
         }
         ui.separator();
-        ui.strong("Start from");
+        crate::controls::heading(ui, "Start from");
         let s = self.live.system;
         ui.horizontal_wrapped(|ui| {
             for (i, name) in STARTS[..BUTTONS].iter().enumerate() {
@@ -882,7 +882,7 @@ impl StatePage {
         let which = self.state.basis;
         let mine = which == OWN;
         let shapes = pair_shapes(&s, which, self.state.own(), self.state.written);
-        ui.strong(SHAPE_TITLES[which]);
+        crate::controls::heading(ui, SHAPE_TITLES[which]);
         rich::label(ui, SHAPE_KEYS[which], true);
         let mut dragged = None;
         ui.columns(2, |cols| {
@@ -907,7 +907,7 @@ impl StatePage {
         }
         ui.separator();
         ui.horizontal_wrapped(|ui| {
-            ui.strong("The basis written");
+            crate::controls::heading(ui, "The basis written");
             let combo = egui::ComboBox::from_id_salt("written")
                 .selected_text(WRITTEN[self.state.written])
                 .show_ui(ui, |ui| {

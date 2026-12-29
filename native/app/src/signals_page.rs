@@ -320,7 +320,7 @@ impl SignalsPage {
         .collect();
         let mut what = None;
         let mut hit = false;
-        ui.strong("The body");
+        crate::controls::heading(ui, "The body");
         egui::Grid::new("body").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
             let mut body = controls::number(ui, "Mass m:", &mut s.mass, (0.01, 1e4), 3, " kg", &tips["mass"]);
@@ -349,7 +349,7 @@ impl SignalsPage {
         rich::label(ui, &view::info(&self.state), true);
         ui.separator();
 
-        ui.strong("The force");
+        crate::controls::heading(ui, "The force");
         egui::Grid::new("force").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
             let mut force = Self::combo(
@@ -397,7 +397,7 @@ impl SignalsPage {
         });
         ui.separator();
 
-        ui.strong("The analyzer");
+        crate::controls::heading(ui, "The analyzer");
         let mut analyzer = false;
         egui::Grid::new("analyzer").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
@@ -745,7 +745,7 @@ impl SignalsPage {
             .iter()
             .map(|k| self.tip(k))
             .collect();
-        ui.strong("The accelerometer");
+        crate::controls::heading(ui, "The accelerometer");
         let mut changed = false;
         egui::Grid::new("sensor").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;

@@ -394,7 +394,7 @@ impl FatiguePage {
 
     fn controls(&mut self, ui: &mut egui::Ui) {
         let mut s = self.state.clone();
-        ui.strong("The shaking");
+        crate::controls::heading(ui, "The shaking");
         let mut changed = self.boxes(
             ui,
             "fatigue shaking",
@@ -403,7 +403,7 @@ impl FatiguePage {
         );
         rich::label(ui, "Flat from 10 to 250 Hz, at the bracket's base.", true);
         ui.separator();
-        ui.strong("The bracket");
+        crate::controls::heading(ui, "The bracket");
         changed = changed.or(self.boxes(ui, "fatigue bracket", &mut s, &BRACKET));
         if let Some(name) = changed {
             self.field(name, s);
@@ -672,7 +672,7 @@ impl FatiguePage {
 
     fn damage_tab(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
         let mut s = self.state.clone();
-        ui.strong("The detail's S–N curve");
+        crate::controls::heading(ui, "The detail's S–N curve");
         let detail: [Field; 2] = [
             ("Slope b:", "Slope b", "b", (2.0, 12.0), 1, ""),
             (

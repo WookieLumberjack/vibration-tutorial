@@ -421,7 +421,7 @@ impl DiagnosticsPage {
     }
 
     fn controls(&mut self, ui: &mut egui::Ui) {
-        ui.strong("Machine");
+        crate::controls::heading(ui, "Machine");
         let tip = |k: &str| self.tip(k);
         let tips: HashMap<&str, String> = [
             "rpm", "teeth", "gear", "bearing", "shaft", "noise", "run_to", "run_s", "run_up",
@@ -495,7 +495,7 @@ impl DiagnosticsPage {
             self.set_casing();
         }
         ui.separator();
-        ui.strong("Run-up");
+        crate::controls::heading(ui, "Run-up");
         let mut run_up = false;
         egui::Grid::new("run-up").num_columns(2).show(ui, |ui| {
             let mut to = self.state.run_to;

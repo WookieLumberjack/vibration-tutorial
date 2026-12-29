@@ -247,3 +247,16 @@ fn trial_index(name: &str) -> usize {
         .position(|t| t.name.starts_with(name))
         .unwrap()
 }
+
+#[test]
+fn the_selected_plot_keeps_the_lines_it_was_handed() {
+    // #950 U3-10: the page builds its lines before the plot shows them; they're kept all the same, so the legend
+    // finds a clear corner and the menu copies them
+    let mut h = harness();
+    h.state_mut().set_tab(TAB_SELECTED);
+    h.run_steps(4);
+    let csv = crate::helpers::copied_csv(&mut h, "|H|  [m/N]");
+    let header = csv.lines().next().expect("a header");
+    assert!(header.contains("Full solution"), "{header}");
+    assert!(csv.lines().count() > 10, "a row a frequency");
+}

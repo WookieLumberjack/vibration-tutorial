@@ -445,7 +445,7 @@ impl FrfPage {
     // ------------------------------------------------------------- the left: the controls
 
     fn controls(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
-        ui.strong("FRF matrix H(Ω) = (K − Ω²M + iΩC)⁻¹");
+        crate::controls::heading(ui, "FRF matrix H(Ω) = (K − Ω²M + iΩC)⁻¹");
         let mut next = None;
         egui::Grid::new("frf form")
             .num_columns(2)
@@ -487,7 +487,7 @@ impl FrfPage {
     }
 
     fn mode_box(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
-        ui.strong("Modes included in the sum");
+        crate::controls::heading(ui, "Modes included in the sum");
         let sel = self.selected();
         let mut toggled = None;
         for (i, (text, role)) in mode_items(&self.data).into_iter().enumerate() {
@@ -537,7 +537,7 @@ impl FrfPage {
     }
 
     fn io_box(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
-        ui.strong("Response and forces");
+        crate::controls::heading(ui, "Response and forces");
         let n = self.system.n();
         ui.horizontal(|ui| {
             let l = ui.label("Response of:");
@@ -637,7 +637,7 @@ impl FrfPage {
     }
 
     fn forces_tab(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
-        ui.strong("The force and its measurement");
+        crate::controls::heading(ui, "The force and its measurement");
         let (mut corner, mut noise_lam) = (false, false);
         egui::Grid::new("force form")
             .num_columns(2)

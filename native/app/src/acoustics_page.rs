@@ -476,7 +476,7 @@ impl AcousticsPage {
         let mut s = self.state.clone();
         let mut changed: Option<&'static str> = None;
         let shaker = s.kind == Kind::Shaker;
-        ui.strong("The drive");
+        crate::controls::heading(ui, "The drive");
         egui::Grid::new("acoustics drive").num_columns(2).show(ui, |ui| {
             let kinds: Vec<&str> = KINDS.iter().map(|k| k.text()).collect();
             let at = KINDS.iter().position(|k| *k == s.kind).unwrap_or(0);
@@ -511,7 +511,7 @@ impl AcousticsPage {
             rich::tip(r, CLEAR_TIP);
         });
         ui.separator();
-        ui.strong("The panel, 600 × 400 mm");
+        crate::controls::heading(ui, "The panel, 600 × 400 mm");
         egui::Grid::new("acoustics panel").num_columns(2).show(ui, |ui| {
             changed = changed.or(self.row(ui, &mut s, &THICKNESS, &self.tip("thickness"), true));
             let names = material_names();

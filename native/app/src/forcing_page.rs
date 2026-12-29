@@ -438,7 +438,7 @@ impl ForcingPage {
         .map(|k| (k, self.tip(k)))
         .collect();
         let mut what = None;
-        ui.strong("Oscillator");
+        crate::controls::heading(ui, "Oscillator");
         egui::Grid::new("oscillator").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
             let mut system = controls::Number::new("Mass m:", &mut s.mass, (0.01, 1e4))
@@ -463,7 +463,7 @@ impl ForcingPage {
         rich::label(ui, &info(&self.state.oscillator()), true);
         ui.separator();
 
-        ui.strong("A force");
+        crate::controls::heading(ui, "A force");
         let (mut apply, mut let_go) = (false, false);
         egui::Grid::new("a force").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
@@ -502,7 +502,7 @@ impl ForcingPage {
         });
         ui.separator();
 
-        ui.strong("A periodic force");
+        crate::controls::heading(ui, "A periodic force");
         egui::Grid::new("a periodic force").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
             let mut wave = Self::combo(ui, "Wave:", &mut s.wave, &WAVES, Wave::label, &tips["wave"]);

@@ -1017,7 +1017,7 @@ impl BuilderPage {
     }
 
     fn properties(&mut self, ui: &mut egui::Ui) {
-        ui.strong("Selected");
+        crate::controls::heading(ui, "Selected");
         let Some((kind, i)) = self.selection.filter(|s| self.state.rotor.holds(*s)) else {
             rich::label(ui, EMPTY_NOTE, true);
             return;
@@ -1036,7 +1036,7 @@ impl BuilderPage {
     }
 
     fn section_form(&mut self, ui: &mut egui::Ui, k: usize) {
-        ui.strong(format!("Section {}", k + 1));
+        crate::controls::heading(ui, format!("Section {}", k + 1));
         let s = self.state.rotor.sections[k];
         let mut new = s;
         let materials: Vec<String> = MATERIALS.iter().map(|m| m.name.to_string()).collect();
@@ -1100,7 +1100,7 @@ impl BuilderPage {
     }
 
     fn disc_form(&mut self, ui: &mut egui::Ui, i: usize) {
-        ui.strong(format!("Disk {}", i + 1));
+        crate::controls::heading(ui, format!("Disk {}", i + 1));
         let d = self.state.rotor.discs[i].clone();
         let mut new = d.clone();
         let top = self.state.rotor.length();
@@ -1171,11 +1171,10 @@ impl BuilderPage {
     fn bearing_form(&mut self, ui: &mut egui::Ui, i: usize) {
         let b = self.state.rotor.bearings[i];
         let on = b.pedestal.is_some();
-        ui.strong(format!(
-            "Bearing {}{}",
-            i + 1,
-            if on { " and its pedestal" } else { "" }
-        ));
+        crate::controls::heading(
+            ui,
+            format!("Bearing {}{}", i + 1, if on { " and its pedestal" } else { "" }),
+        );
         let mut new = b;
         let mut magnet = b.magnet;
         let top = self.state.rotor.length();
@@ -1374,7 +1373,7 @@ impl BuilderPage {
     }
 
     fn seal_form(&mut self, ui: &mut egui::Ui, i: usize) {
-        ui.strong(format!("Seal {}", i + 1));
+        crate::controls::heading(ui, format!("Seal {}", i + 1));
         let s = self.state.rotor.seals[i];
         let mut new = s;
         let top = self.state.rotor.length();
@@ -1411,7 +1410,7 @@ impl BuilderPage {
     }
 
     fn model_form(&mut self, ui: &mut egui::Ui) {
-        ui.strong("Model");
+        crate::controls::heading(ui, "Model");
         let r = self.state.rotor.clone();
         let theories: Vec<String> = THEORIES.iter().map(|t| t.name().to_string()).collect();
         let grids: Vec<String> = GRIDS.iter().map(|g| mm(*g)).collect();
@@ -1461,7 +1460,7 @@ impl BuilderPage {
     }
 
     fn run_form(&mut self, ui: &mut egui::Ui) {
-        ui.strong("Run");
+        crate::controls::heading(ui, "Run");
         let matrices: Vec<String> = MATRICES.iter().map(|m| m.value().to_string()).collect();
         let tips = self.tips.clone();
         let tip = |k: &str| tips.get(k).cloned().unwrap_or_default();
@@ -1766,7 +1765,7 @@ impl BuilderPage {
             .show(ui, |ui| {
                 egui::Grid::new("modes").striped(true).num_columns(5).show(ui, |ui| {
                     for head in ["Mode", "f (Hz)", "ζ", "Log dec δ", "Whirl"] {
-                        rich::tip(ui.strong(head), &tip);
+                        rich::tip(crate::controls::heading(ui, head), &tip);
                     }
                     ui.end_row();
                     for (r, row) in self.rows.iter().enumerate() {

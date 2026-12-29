@@ -660,7 +660,7 @@ impl ControlPage {
         let mut s = self.state.clone();
         let mut changed = false;
 
-        ui.strong("The loop");
+        crate::controls::heading(ui, "The loop");
         egui::Grid::new("control loop").num_columns(2).show(ui, |ui| {
             let mut count = self.followed.n();
             let resized = controls::Count::new("Masses:", &mut count, (1, MAX_DOF))
@@ -696,7 +696,7 @@ impl ControlPage {
         });
         ui.separator();
 
-        ui.strong("The disturbance");
+        crate::controls::heading(ui, "The disturbance");
         egui::Grid::new("control disturbance").num_columns(2).show(ui, |ui| {
             changed |= Self::combo(ui, "Disturbed by:", &mut s.kind, &Kind::ALL, kind_name, &tips["kind"]);
             changed |= Self::mass_box(ui, "On mass:", &mut s.mass, n, s.kind != Kind::Floor, &tips["mass"]);
@@ -714,7 +714,7 @@ impl ControlPage {
         });
         ui.separator();
 
-        ui.strong("The picked element");
+        crate::controls::heading(ui, "The picked element");
         egui::Grid::new("control element").num_columns(2).show(ui, |ui| {
             let names: Vec<usize> = (0..n).collect();
             Self::combo(
@@ -1141,7 +1141,7 @@ impl ControlPage {
         let mut s = self.state.clone();
         let mut changed = false;
         let (out_tip, absorber_tip, ratio_tip) = (self.tip("out"), self.tip("absorber"), self.tip("ratio"));
-        ui.strong("The response");
+        crate::controls::heading(ui, "The response");
         egui::Grid::new("control response").num_columns(2).show(ui, |ui| {
             changed |= Self::mass_box(ui, "Response of mass:", &mut s.out, n, true, &out_tip);
             let r = ui.checkbox(&mut s.absorber, "Hang a tuned mass damper");

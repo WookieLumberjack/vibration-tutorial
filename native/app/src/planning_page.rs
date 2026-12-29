@@ -434,7 +434,7 @@ impl PlanningPage {
         let mut element_change: Option<(&str, f64)> = None;
         let mut s = self.state.clone();
 
-        ui.strong("The sensors");
+        crate::controls::heading(ui, "The sensors");
         egui::Grid::new("planning sensors").num_columns(2).show(ui, |ui| {
             let mut count = self.followed.n();
             let resized = controls::Count::new("Masses:", &mut count, (1, MAX_DOF))
@@ -476,7 +476,7 @@ impl PlanningPage {
         rich::label(ui, &view::info(&self.plan), true);
         ui.separator();
 
-        ui.strong("The operating point");
+        crate::controls::heading(ui, "The operating point");
         egui::Grid::new("planning operating").num_columns(2).show(ui, |ui| {
             let mut force = s.force_mass() + 1;
             let mut changed = Self::count(
@@ -533,7 +533,7 @@ impl PlanningPage {
         });
         ui.separator();
 
-        ui.strong("The picked element");
+        crate::controls::heading(ui, "The picked element");
         egui::Grid::new("planning element").num_columns(2).show(ui, |ui| {
             ui.label("Element:");
             let before = self.element;

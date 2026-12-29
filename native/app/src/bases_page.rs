@@ -370,7 +370,7 @@ impl BasesPage {
             .into_iter()
             .map(|k| (k, self.tip(k)))
             .collect();
-        ui.strong("Two masses");
+        crate::controls::heading(ui, "Two masses");
         let mut changed = false;
         egui::Grid::new("masses").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
@@ -382,7 +382,7 @@ impl BasesPage {
             changed |= controls::number(ui, "Each damper c:", &mut s.c, (0.0, 100.0), 3, " N·s/m", &tips["c"]);
         });
         ui.separator();
-        ui.strong("Basis");
+        crate::controls::heading(ui, "Basis");
         let s = &mut self.state;
         let rail = Self::check(ui, &mut s.rail, "One arrow: v₁ alone, a reduced basis", &tips["rail"]);
         Self::check(ui, &mut s.modes, "Draw the modes", &tips["modes"]);

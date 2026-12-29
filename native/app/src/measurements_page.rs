@@ -706,7 +706,7 @@ impl MeasurementsPage {
         let mut load = false;
         let mut top = self.top;
         let mut pair: Option<(f64, f64)> = None;
-        ui.strong("System");
+        crate::controls::heading(ui, "System");
         egui::Grid::new("measure system").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
             ui.label("Measure:");
@@ -753,7 +753,7 @@ impl MeasurementsPage {
         }
         ui.separator();
 
-        ui.strong("Measurement");
+        crate::controls::heading(ui, "Measurement");
         let custom = !single && self.state.layout == Layout::Custom;
         let shown_pair = self.live.as_ref().and_then(|run| {
             let b = view::shown_bearing(run, &self.state);
@@ -824,7 +824,7 @@ impl MeasurementsPage {
         });
         if !single {
             ui.separator();
-            ui.strong("The shaft");
+            crate::controls::heading(ui, "The shaft");
             egui::Grid::new("measure shaft").num_columns(2).show(ui, |ui| {
                 let s = &mut self.state;
                 controls::Number::new("Bow:", &mut s.bow, (0.0, 200.0))

@@ -540,7 +540,7 @@ impl ModalTestPage {
         let mut what = None;
         let mut next_chain = None;
         let mut element_change: Option<(&str, f64)> = None;
-        ui.strong("The chain");
+        crate::controls::heading(ui, "The chain");
         egui::Grid::new("modal chain").num_columns(2).show(ui, |ui| {
             let mut count = self.followed.n();
             let resized = controls::Count::new("Masses:", &mut count, (1, MAX_DOF))
@@ -589,7 +589,7 @@ impl ModalTestPage {
         });
         ui.separator();
 
-        ui.strong("The test");
+        crate::controls::heading(ui, "The test");
         egui::Grid::new("modal test").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
             if Self::combo(
