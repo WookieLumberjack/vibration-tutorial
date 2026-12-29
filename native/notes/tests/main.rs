@@ -597,6 +597,27 @@ fn the_notes_run_in_a_browser() {
 }
 
 #[test]
+fn every_page_runs_in_a_browser() {
+    // #950 N3-6: every page the index links to, loaded in turn in one browser (tests/every.js says what it checks),
+    // where `the_notes_run_in_a_browser` drives one page through its quiz and search. Skipped where that one is.
+    let Some(browser) = browser() else {
+        assert!(
+            std::env::var_os("CI").is_none(),
+            "no headless Chromium on CI: set VIB_BROWSER"
+        );
+        return;
+    };
+    let found = in_browser(&browser, "index", "every.js", include_str!("every.js"), None);
+    let failed: Vec<&str> = found.lines().filter(|l| l.starts_with("FAIL")).collect();
+    assert!(failed.is_empty(), "in the browser:\n{}", failed.join("\n"));
+    let pages = Course::load(Sources::repo()).order().len() + 1; // and the glossary
+    assert!(
+        found.lines().any(|l| l == format!("pages {pages}")),
+        "every page ran:\n{found}"
+    );
+}
+
+#[test]
 fn the_notation_tables_fit_a_narrow_window() {
     // #950 N3-1: one inline maths a row (`m, k, c`), which KaTeX never breaks, pushed these tables past a 640 px
     // window (tests/fit.js says what it checks). Skipped where `the_notes_run_in_a_browser` is.
