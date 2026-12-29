@@ -16,13 +16,14 @@
 //!
 //! What the page shows is `vib_models::variability_views`' (golden-checked against the Python); this binds the
 //! controls to the state (`VariabilityState`) and draws. The scattered chains are worked out when the Scatter tab
-//! shows and the chain, a scatter or the count has changed; the amplification curve once for each ring and order.
+//! shows and the chain, a scatter or the count has changed. The amplification curve, slow, is worked out for each ring
+//! and order on a `jobs::Worker` (#950 P3-3), the last curve shown meanwhile and the last few kept (`CURVES_KEPT`).
 //!
 //! Working on it: `tests/variability_page.rs` (every control named, the amplitudes settling, the handles and a click
 //! on a blade, Roll, the sweep, the tabs, the trials and predictions after play, Reset and Defaults, a practice setup,
-//! following the chain).
+//! following the chain, the Forced tab's curve off the frame).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::time::Instant;
 
 use eframe::egui::{self, Color32, Stroke};
@@ -44,6 +45,7 @@ use vib_models::variability_views::{self as view, COLORS, MAX_SWING, TRACE_S};
 use crate::controls;
 use crate::data::ThemeData;
 use crate::drawn::free_body_named;
+use crate::jobs::Worker;
 use crate::look::color;
 use crate::page::Page;
 use crate::plots::{self, SteadyRange, dashed, dots, line, named, scrub_diamond, still};
@@ -96,6 +98,10 @@ fn chains_key(system: &ChainSystem, s: &VariabilityState) -> Vec<u64> {
 }
 
 type Amplification = (Vec<f64>, Vec<f64>);
+/// What an amplification curve is worked out from: the blades, the coupling's bits, the engine order.
+type CurveKey = (usize, u64, i64);
+/// How many amplification curves are kept, the oldest dropped (a dragged coupling asks for one at each value).
+const CURVES_KEPT: usize = 8;
 
 pub struct VariabilityPage {
     pub live: LiveRing,
@@ -118,7 +124,12 @@ pub struct VariabilityPage {
     gain: f64,
     /// The scattered chains: what they were worked out from, the frequencies, the draws.
     pub chains: Option<(Vec<u64>, Vec<f64>, MonteCarlo)>,
-    curves: HashMap<(usize, u64, i64), Amplification>,
+    /// The amplification curves worked out lately, newest last, and the one shown (it may be for an older ring while
+    /// the newest is worked out).
+    curves: VecDeque<(CurveKey, Amplification)>,
+    curve_shown: Option<(CurveKey, Amplification)>,
+    curve_job: Worker<(CurveKey, Amplification)>,
+    curve_asked: Option<CurveKey>,
 }
 
 impl VariabilityPage {
@@ -160,7 +171,10 @@ impl VariabilityPage {
             budget: Budget::default(),
             gain: 0.0,
             chains: None,
-            curves: HashMap::new(),
+            curves: VecDeque::new(),
+            curve_shown: None,
+            curve_job: Worker::new(),
+            curve_asked: None,
         };
         page.setup(&VariabilityState::default(), false);
         page
@@ -318,14 +332,47 @@ impl VariabilityPage {
         self.chains.as_ref()
     }
 
-    /// The amplification against mistuning for the ring and order there are, worked out once for each.
+    /// The amplification against mistuning for the ring and order there are: one kept, or the one shown while the
+    /// worker works it out (none shown yet: worked out now, the tab's first showing).
     fn amplification(&mut self) -> Amplification {
         let r = &self.live.ring;
         let key = (r.blades, r.coupling.to_bits(), self.live.drive.engine_order);
-        self.curves
-            .entry(key)
-            .or_insert_with(|| view::curve(key.0, f64::from_bits(key.1), key.2))
-            .clone()
+        for (k, amp) in self.curve_job.heard() {
+            self.keep_curve(k, amp);
+        }
+        if let Some(i) = self.curves.iter().position(|(k, _)| *k == key) {
+            let kept = self.curves.remove(i).expect("found");
+            self.curves.push_back(kept.clone());
+            self.curve_shown = Some(kept);
+        } else if self.curve_shown.is_none() {
+            let amp = view::curve(key.0, f64::from_bits(key.1), key.2);
+            self.keep_curve(key, amp);
+            self.curve_shown = self.curves.back().cloned();
+        } else if self.curve_asked != Some(key) {
+            self.curve_asked = Some(key);
+            self.curve_job.ask(move |tell| {
+                tell.say((key, view::curve(key.0, f64::from_bits(key.1), key.2)));
+            });
+        }
+        self.curve_shown.as_ref().expect("a curve is shown").1.clone()
+    }
+
+    fn keep_curve(&mut self, key: CurveKey, amp: Amplification) {
+        self.curves.retain(|(k, _)| *k != key);
+        self.curves.push_back((key, amp));
+        while self.curves.len() > CURVES_KEPT {
+            self.curves.pop_front();
+        }
+    }
+
+    /// Whether the Forced tab is waiting on its curve (the frame repaints till it's in).
+    pub fn curve_pending(&self) -> bool {
+        self.curve_job.busy()
+    }
+
+    /// How many amplification curves are kept (a test of the bound).
+    pub fn curves_kept(&self) -> usize {
+        self.curves.len()
     }
 
     /// Display units a meter, so the largest swing lately is MAX_SWING: it shrinks at once, grows slowly (`_gain`).
@@ -924,6 +971,9 @@ impl VariabilityPage {
 
     fn forced_tab(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
         let amp = self.amplification();
+        if self.curve_job.busy() {
+            ui.ctx().request_repaint(); // the worker's curve comes in on a later frame
+        }
         let fv = view::forced_view(&self.live.ring, &self.live.deltas, self.live.drive.engine_order, &amp);
         let tip = self.tip("forced_plot");
         let lin = (false, false);

@@ -371,3 +371,42 @@ fn a_practice_design_meets_its_goal_on_the_page() {
     h.run_steps(2);
     assert!(goal(&state(&h)).iter().all(|r| r.met), "its design does");
 }
+
+#[test]
+fn the_forced_tabs_curve_is_worked_out_off_the_frame_and_few_are_kept() {
+    let mut h = harness();
+    h.state_mut().set_tab(TAB_FORCED);
+    h.run();
+    assert!(
+        !h.state().curve_pending(),
+        "the first curve worked out as the tab shows"
+    );
+    assert_eq!(h.state().curves_kept(), 1);
+    for i in 1..=12 {
+        let next = VariabilityState {
+            coupling: 2.0 + 0.25 * i as f64,
+            ..h.state().state.clone()
+        };
+        h.state_mut().field("coupling", next);
+        let began = std::time::Instant::now();
+        h.step();
+        assert!(
+            began.elapsed().as_secs_f64() < 0.05,
+            "a coupling change doesn't wait on its curve"
+        );
+        for _ in 0..400 {
+            if !h.state().curve_pending() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            h.step(); // the frame hears the worker
+        }
+        assert!(!h.state().curve_pending(), "the curve came in");
+        h.run();
+    }
+    assert_eq!(h.state().curves_kept(), 8, "the oldest curves dropped");
+    let r = &h.state().live.ring;
+    let want = view::curve(r.blades, r.coupling, h.state().live.drive.engine_order);
+    let fv = view::forced_view(r, &h.state().live.deltas, h.state().live.drive.engine_order, &want);
+    assert!(shown(&h, &fv.note), "the newest ring's curve shown once in");
+}
