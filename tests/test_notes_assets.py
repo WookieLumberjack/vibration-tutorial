@@ -147,6 +147,17 @@ def test_the_notes_are_searched_by_their_plain_text():
     index[1][2].append(["natural", "ζ and ωn", "The ratio ζ sets the Craig–Bampton reduction’s decay."])
     assert search("zeta")[0]["id"] == "natural" and search("omega_n")[0]["id"] == "natural"
     assert search("craig-bampton")[0]["id"] == "natural"
+    # a word found whole first, then starting a longer word, then inside one (#950 N3-3): "mode" isn't "model"
+    index.append(
+        [
+            "updating_page.html",
+            "Updating",
+            [["model", "Model updating", "The model is updated."], ["shapes", "Mode shapes", "A mode is a shape."]],
+        ]
+    )
+    assert [f["id"] for f in search("mode")] == ["shapes", "model"]
+    index.append(["x.html", "X", [["inside", "Furniture", "two commodes"], ["whole", "Notes", "one mode"]]])
+    assert [f["id"] for f in search("mode")][-1] == "inside", "inside a word, last"
 
 
 def test_the_python_and_the_rust_read_an_equation_alike():

@@ -4,7 +4,8 @@
 // The sections of `index` (search-index.js) holding every word of `query`, best first: each a page's file, its
 // title, the section's id and heading, and a snippet of its text, the words in <mark>, as HTML.
 // A word typed as a Greek letter's name finds the letter (zeta: ζ; omega_n: ωn), and any dash any other
-// (Craig-Bampton: Craig–Bampton) (N-10).
+// (Craig-Bampton: Craig–Bampton) (N-10). A word found whole counts more than one found starting a longer word (mode
+// in model), and that much more than one inside a word (ass in mass) (#950 N3-3): each still finds its section.
 var GREEK = {alpha: "α", beta: "β", gamma: "γ", delta: "δ", epsilon: "ε", zeta: "ζ", eta: "η", theta: "θ",
              kappa: "κ", lambda: "λ", mu: "μ", nu: "ν", xi: "ξ", pi: "π", rho: "ρ", sigma: "σ", tau: "τ",
              phi: "φ", chi: "χ", psi: "ψ", omega: "ω"};
@@ -18,6 +19,16 @@ function notesSearch(index, query, limit) {
     var m = /^([a-z]+)(?:_(.*))?$/.exec(word);
     return m && GREEK.hasOwnProperty(m[1]) ? GREEK[m[1]] + (m[2] || "") : word;
   }
+  function letter(c) { return c !== undefined && /[a-z0-9\u0370-\u03ff]/.test(c); }
+  // how `w` sits at `at` in `hay`: 1 a whole word, 0.5 a longer word's start, 0.1 inside a word
+  function kind(hay, at, w) {
+    return letter(hay[at - 1]) ? 0.1 : letter(hay[at + w.length]) ? 0.5 : 1;
+  }
+  function best(hay, w) {
+    var b = 0;
+    for (var at = hay.indexOf(w); at >= 0 && b < 1; at = hay.indexOf(w, at + 1)) b = Math.max(b, kind(hay, at, w));
+    return b;
+  }
   var words = fold(query).split(/\s+/).filter(function (w) { return w.length > 0; }).map(greek);
   if (!words.length) return [];
   var found = [], phrase = words.join(" ");
@@ -26,10 +37,10 @@ function notesSearch(index, query, limit) {
     page[2].forEach(function (section) {
       var heading = fold(section[1]), text = fold(section[2]), score = 0;
       for (var i = 0; i < words.length; i++) {
-        var w = words[i], inHeading = heading.indexOf(w) >= 0, inTitle = title.indexOf(w) >= 0, n = 0, at = -1;
-        while (n < 5 && (at = text.indexOf(w, at + 1)) >= 0) n++;
+        var w = words[i], inHeading = best(heading, w), inTitle = best(title, w), n = 0, seen = 0, at = -1;
+        while (seen < 5 && (at = text.indexOf(w, at + 1)) >= 0) { n += kind(text, at, w); seen++; }
         if (!inHeading && !inTitle && !n) return;
-        score += (inHeading ? 10 : 0) + (inTitle ? 3 : 0) + n;
+        score += 10 * inHeading + 3 * inTitle + n;
       }
       if (words.length > 1) score += (heading.indexOf(phrase) >= 0 ? 20 : 0) + (text.indexOf(phrase) >= 0 ? 8 : 0);
       var raw = section[2], first = text.indexOf(words[0]), from = Math.max(0, first - 60);

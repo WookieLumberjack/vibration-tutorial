@@ -1,0 +1,1 @@
+- The notes' search puts a word found whole first, then one starting a longer word ("mode" in "model"), and one inside a word last (#950).
