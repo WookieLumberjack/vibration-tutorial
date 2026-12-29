@@ -697,7 +697,11 @@ impl Shell {
                 let n = info.builds_on.len();
                 for (k, attr) in info.builds_on.iter().enumerate() {
                     let title = self.index(attr).map_or(attr.as_str(), |i| self.order[i].title.as_str());
-                    if ui.link(title).on_hover_text("Go to that page").clicked() {
+                    // no gap between a title and its full stop or comma ("Builds on Single oscillator ." it was)
+                    let gap = std::mem::replace(&mut ui.spacing_mut().item_spacing.x, 0.0);
+                    let clicked = ui.link(title).on_hover_text("Go to that page").clicked();
+                    ui.spacing_mut().item_spacing.x = gap;
+                    if clicked {
                         act = Some(Do::Show(attr.clone()));
                     }
                     let joint = match n - 1 - k {

@@ -25,6 +25,17 @@ pub fn rows(body: &FreeBody) -> Vec<&Arrow> {
     body.arrows.iter().chain([&body.net]).chain(body.aside.iter()).collect()
 }
 
+/// Forces' sizes as printed, all in `unit`: 0 where one is only rounding left over beside the largest
+/// (a free-body diagram's row read "5.85×10⁻²⁴ nN" for a force that's zero; #950 A11).
+pub fn rounded(values: impl Iterator<Item = f64>, unit: &str) -> Vec<String> {
+    let values: Vec<f64> = values.map(f64::abs).collect();
+    let largest = values.iter().copied().fold(0.0, f64::max);
+    values
+        .iter()
+        .map(|&v| vib_models::text::fmt(if v <= ROUNDING * largest { 0.0 } else { v }, unit))
+        .collect()
+}
+
 /// Each row's size as printed: 0 where it's only rounding left over beside the largest in its unit (`_size`).
 pub fn sizes(body: &FreeBody) -> Vec<String> {
     let all = rows(body);

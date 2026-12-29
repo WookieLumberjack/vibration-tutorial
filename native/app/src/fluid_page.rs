@@ -34,7 +34,7 @@ use vib_models::free_body::ArrowScale;
 use vib_models::live_fluid::{self as lf, CAPACITY, Hold, Kind, LiveFluid, Mode};
 use vib_models::plot::Curve;
 use vib_models::stepping::Budget;
-use vib_models::text::{fmt, number};
+use vib_models::text::number;
 
 use crate::controls;
 use crate::data::ThemeData;
@@ -586,12 +586,7 @@ impl FluidPage {
             || self.labels.len() != fb.arrows.len() + 1
             || t < self.labels_at
         {
-            self.labels = fb
-                .arrows
-                .iter()
-                .chain([&fb.net])
-                .map(|a| fmt(a.value.abs(), "N"))
-                .collect();
+            self.labels = crate::plane_body::rounded(fb.arrows.iter().chain([&fb.net]).map(|a| a.value), "N");
             self.labels_at = t;
         }
         let height = (ui.available_height() * 0.45).clamp(200.0, 360.0); // the forces' five rows

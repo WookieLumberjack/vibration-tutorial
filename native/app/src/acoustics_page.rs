@@ -572,7 +572,7 @@ impl AcousticsPage {
                 .response;
             speed.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, "Playback speed"));
             rich::tip(speed, SPEED_TIP);
-            ui.label(format!("t = {} s", number(self.live.t, 4)));
+            ui.label(format!("t = {}", crate::controls::clock(self.live.t)));
         });
         self.trace(ui, present::rest(ui, present::READOUT_PX, 110.0), paint); // the height left (#950, after B7)
         rich::label(ui, &view::readout(&self.live), false);

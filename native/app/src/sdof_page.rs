@@ -29,7 +29,7 @@ use vib_models::plot::Curve;
 use vib_models::sdof::{self, SdofTrial, TAB_ENERGY, TAB_FRF, TAB_LOOP, TAB_POLES, pole_drag, pole_pair, poles_view};
 use vib_models::sdof_session::{PEAK_SECONDS, SdofSession};
 use vib_models::stepping::Stepper;
-use vib_models::text::{box_number, box_text, fmt, fmt_with, number};
+use vib_models::text::{box_number, box_text, fmt_with, number};
 
 use crate::controls;
 use crate::controls::action_toggle;
@@ -554,12 +554,7 @@ impl SdofPage {
             || self.labels.len() != fb.arrows.len() + 1
             || t < self.labels_at
         {
-            self.labels = fb
-                .arrows
-                .iter()
-                .chain([&fb.net])
-                .map(|a| fmt(a.value.abs(), "N"))
-                .collect();
+            self.labels = crate::plane_body::rounded(fb.arrows.iter().chain([&fb.net]).map(|a| a.value), "N");
             self.labels_at = t;
         }
         let height = (ui.available_height() * 0.34).clamp(150.0, 260.0);

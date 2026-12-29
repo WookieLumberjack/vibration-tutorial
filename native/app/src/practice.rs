@@ -180,6 +180,7 @@ pub enum Action {
 pub struct PracticeWindow {
     pub open: bool,
     pub follow: bool,
+    listed: Option<(usize, usize)>, // the problem the list last scrolled to: a new one asked is scrolled into view
     filter: String,
     pages: Vec<PageProblems>,
     at: Option<(usize, usize)>, // (page, problem) asked
@@ -224,6 +225,7 @@ impl PracticeWindow {
         Self {
             open: false,
             follow: false,
+            listed: None,
             filter: String::new(),
             pages,
             at: None,
@@ -573,6 +575,8 @@ impl PracticeWindow {
         let matches = |name: &str| words.iter().all(|w| name.to_lowercase().contains(w));
         let mut chosen = None;
         let mut review = None;
+        let scroll_to = self.at.filter(|_| self.listed != self.at);
+        self.listed = self.at;
         egui::ScrollArea::vertical()
             .id_salt("practice list")
             .max_height(420.0)
@@ -615,7 +619,12 @@ impl PracticeWindow {
                             let info = &page.infos[k];
                             let solved = self.is_solved(&page.attr, &info.key);
                             let text = format!("{}{}", if solved { "✓ " } else { "" }, info.title);
-                            if ui.selectable_label(self.at == Some((p, k)), text).clicked() {
+                            let r = ui.selectable_label(self.at == Some((p, k)), text);
+                            if scroll_to == Some((p, k)) {
+                                // asked from elsewhere (a page's own problems, Follow, a review): in view (#950 A11)
+                                r.scroll_to_me(Some(egui::Align::Center));
+                            }
+                            if r.clicked() {
                                 chosen = Some((page.attr.clone(), info.key.clone()));
                             }
                         }
