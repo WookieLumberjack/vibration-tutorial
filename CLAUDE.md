@@ -40,7 +40,9 @@ not need it. New pages and features are written in the egui app.
 - New code gets Rust unit tests.
 - When a model changes on purpose, that page's Python unit tests move to Rust in the same PR, and its fixture is
   rewritten from Rust and the diff reviewed: `VIB_BLESS=1 cargo test -p vib-models <page>` writes the Rust's values
-  where they moved (its tests compare through `helpers::fixture` and `near`), marks the fixture the Rust's (which
+  where they moved (where its tests compare through `helpers::fixture` and `near`: so far 13 of the 100 test files,
+  `sim_views.rs` among them, the rest comparing by `close`, which fail under it; convert a page's tests in or just
+  before the PR that first changes its model, #950 decision 11), marks the fixture the Rust's (which
   `test_golden.py` then skips), and `scripts/golden_diff.py` lists what changed. A fixture records the machine that
   wrote it (`"written"`). Moving the rest in batches is an option for later.
 - A fixture the Python still owns is rewritten from the Python with `VIB_WRITE_GOLDEN=1 uv run pytest
