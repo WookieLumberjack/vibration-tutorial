@@ -349,3 +349,28 @@ fn a_rotor_at_rest_has_no_forces_on_its_disk() {
         assert_eq!(a.value, 0.0, "{} at rest", a.name);
     }
 }
+
+#[test]
+fn ctrl_z_undoes_and_ctrl_shift_z_redoes() {
+    // #950 U3-2: Ctrl+Z's shortcut matched Ctrl+Shift+Z too, so redo undid again.
+    let mut h = harness();
+    let i = trial(h.state(), "A stepped compressor rotor"); // its middle is clear for a disk
+    h.state_mut().load_trial(i);
+    h.run();
+    let page = h.state_mut();
+    let discs = page.rotor().discs.len();
+    page.set_tool(Tool::Disc);
+    let z = 0.5 * page.rotor().length();
+    page.press([z, 0.0]);
+    page.release();
+    h.run();
+    h.key_press_modifiers(eframe::egui::Modifiers::COMMAND, eframe::egui::Key::Z);
+    h.run();
+    assert_eq!(h.state().rotor().discs.len(), discs, "undone");
+    h.key_press_modifiers(
+        eframe::egui::Modifiers::COMMAND | eframe::egui::Modifiers::SHIFT,
+        eframe::egui::Key::Z,
+    );
+    h.run();
+    assert_eq!(h.state().rotor().discs.len(), discs + 1, "redone");
+}
