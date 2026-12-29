@@ -9,6 +9,8 @@
 //!
 //! Working on it: keep it free of PyO3 and numpy (the binding converts), and keep each kernel the same
 //! arithmetic as its Python reference, step for step (`tests/test_native.py`).
+//! Each module's own unit tests check what has an answer by hand (an exponential, the Coulomb decay, a disc
+//! clear of its ring), so a kernel is checked without the Python too.
 
 pub mod film;
 pub mod friction;

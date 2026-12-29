@@ -583,3 +583,57 @@ impl RowsMut<'_> {
         (self.rows, self.cols)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn near(a: &Mat, b: &Mat, tol: f64) -> bool {
+        a.rows == b.rows && a.cols == b.cols && a.data.iter().zip(&b.data).all(|(x, y)| (x - y).abs() <= tol)
+    }
+
+    #[test]
+    fn the_exponential_of_what_has_one_by_hand() {
+        // e^0 = I; a diagonal's is each entry's; a rotation's generator gives the rotation
+        assert!(near(&expm(&Mat::zeros(3, 3)), &Mat::eye(3), 0.0));
+        let d = Mat::from_rows(2, 2, vec![-1.5, 0.0, 0.0, 0.25]);
+        let want = Mat::from_rows(2, 2, vec![(-1.5f64).exp(), 0.0, 0.0, 0.25f64.exp()]);
+        assert!(near(&expm(&d), &want, 1e-14));
+        let t = 0.7f64;
+        let spin = Mat::from_rows(2, 2, vec![0.0, -t, t, 0.0]);
+        let turned = Mat::from_rows(2, 2, vec![t.cos(), -t.sin(), t.sin(), t.cos()]);
+        assert!(near(&expm(&spin), &turned, 1e-14));
+        // balanced first, as for a chain's badly scaled A h: the same exponential
+        let scaled = Mat::from_rows(2, 2, vec![0.0, -t * 1e4, t * 1e-4, 0.0]);
+        let by_hand = Mat::from_rows(2, 2, vec![t.cos(), -1e4 * t.sin(), 1e-4 * t.sin(), t.cos()]);
+        let e = expm_balanced(&scaled);
+        assert!(
+            e.data
+                .iter()
+                .zip(&by_hand.data)
+                .all(|(x, y)| (x - y).abs() <= 1e-12 * y.abs().max(1.0)),
+            "{:?}",
+            e.data
+        );
+    }
+
+    #[test]
+    fn a_solve_gives_back_what_made_its_right_hand_side() {
+        let a = Mat::from_rows(3, 3, vec![4.0, 1.0, 0.5, 1.0, 3.0, -1.0, 0.0, 2.0, 5.0]);
+        let x = Mat::from_rows(3, 2, vec![1.0, -2.0, 0.5, 3.0, -1.0, 0.25]);
+        let b = a.matmul(&x);
+        assert!(near(&solve(a, b), &x, 1e-13));
+    }
+
+    #[test]
+    fn the_first_order_hold_matches_a_scalars_closed_form() {
+        // e^{[[a h, b h, 0], [0, 0, 1], [0, 0, 0]]}'s top row: Φ = e^{ah}, Γ1 = b h φ1(ah), Γ2 = b h φ2(ah), with
+        // φ1(z) = (e^z − 1)/z and φ2(z) = (e^z − 1 − z)/z²
+        let (a, b, h) = (-2.0f64, 3.0, 0.1);
+        let (phi, g1, g2) = expm_foh(&Mat::from_rows(1, 1, vec![a]), &Mat::from_rows(1, 1, vec![b]), h);
+        let z = a * h;
+        assert!((phi.data[0] - z.exp()).abs() < 1e-15);
+        assert!((g1.data[0] - b * h * (z.exp() - 1.0) / z).abs() < 1e-15);
+        assert!((g2.data[0] - b * h * (z.exp() - 1.0 - z) / (z * z)).abs() < 1e-15);
+    }
+}

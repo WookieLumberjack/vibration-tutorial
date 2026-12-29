@@ -488,3 +488,108 @@ impl FrictionSteps {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// One mass on a spring to the wall, no damper, Coulomb friction `kinetic` (static `held_by`), under no force:
+    /// `input_system(A, b)` and its pull row, as the Python builds them.
+    fn one_mass(m: f64, k: f64, kinetic: f64, held_by: f64) -> FrictionSteps {
+        let aw = Mat::from_rows(
+            4,
+            4,
+            vec![
+                0.0,
+                1.0,
+                0.0,
+                0.0, // x' = v
+                -k / m,
+                0.0,
+                1.0 / m,
+                0.0, // v' = (−k x + u)/m
+                0.0,
+                0.0,
+                0.0,
+                1.0, // u' = du
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+            ],
+        );
+        let p = Mat::from_rows(1, 4, vec![-k, 0.0, 1.0, 0.0]);
+        FrictionSteps::new(
+            aw,
+            p,
+            vec![m],
+            vec![k],
+            vec![0.0],
+            vec![kinetic],
+            vec![held_by],
+            false,
+            0,
+            8,
+        )
+        .unwrap()
+    }
+
+    /// `data` as rows `cols` wide.
+    fn rows(data: &mut [f64], cols: usize) -> RowsMut<'_> {
+        RowsMut {
+            rows: data.len() / cols,
+            cols,
+            data,
+        }
+    }
+
+    #[test]
+    fn a_plucked_mass_loses_two_f_over_k_a_half_swing_and_friction_takes_the_energy() {
+        // the textbook Coulomb decay: each half swing ends 2F/k nearer the wall, and with no damper and no force
+        // the friction's loss is all the energy the mass loses
+        let (m, k, f) = (1.0, 100.0, 1.0);
+        let mut steps = one_mass(m, k, f, 1.2 * f);
+        let (h, n) = (1e-4, 3300); // past the half swing, π/ω = 0.314 s
+        let mut out = vec![0.0; 2 * n];
+        let mut losses = vec![0.0; 3 * n];
+        let z0 = [0.1, 0.0];
+        steps
+            .advance(&z0, 0.0, &vec![0.0; n], h, rows(&mut out, 2), rows(&mut losses, 3))
+            .unwrap();
+        let lowest = out.chunks(2).map(|s| s[0]).fold(f64::INFINITY, f64::min);
+        assert!((lowest + (0.1 - 2.0 * f / k)).abs() < 1e-6, "turned at {lowest}");
+        let energy = |s: &[f64]| 0.5 * k * s[0] * s[0] + 0.5 * m * s[1] * s[1];
+        let end = &out[2 * (n - 1)..];
+        let (dissipated, work, friction): (f64, f64, f64) = losses
+            .chunks(3)
+            .fold((0.0, 0.0, 0.0), |a, l| (a.0 + l[0], a.1 + l[1], a.2 + l[2]));
+        assert_eq!((dissipated, work), (0.0, 0.0), "no damper, no force");
+        let lost = energy(&z0) - energy(end);
+        assert!(
+            (friction - lost).abs() < 1e-9 * lost,
+            "friction {friction} against {lost} lost"
+        );
+    }
+
+    #[test]
+    fn a_mass_its_spring_cant_pull_free_stays_put() {
+        // k x = 0.5 N under the static friction's 1.2 N: held, exactly where it was
+        let mut steps = one_mass(1.0, 100.0, 1.0, 1.2);
+        let mut out = vec![0.0; 2 * 50];
+        let rows = RowsMut {
+            data: &mut out,
+            rows: 50,
+            cols: 2,
+        };
+        steps.drive(&[0.005, 0.0], 0.0, &[0.0; 50], 1e-3, rows).unwrap();
+        assert!(out.chunks(2).all(|s| s == [0.005, 0.0]), "{:?}", &out[..4]);
+    }
+
+    #[test]
+    fn the_first_root_of_a_cubic_is_found_inside_the_step() {
+        // it's asked only where g changes sign over the step: g(t) = 1 − t over a step of 2 is zero at 1, and the
+        // cubic from 1 to −1, flat at both ends, crosses at the middle by symmetry
+        assert!((first_root(1.0, -1.0, -1.0, -1.0, 2.0) - 1.0).abs() < 1e-12);
+        assert!((first_root(1.0, 0.0, -1.0, 0.0, 0.5) - 0.25).abs() < 1e-12);
+    }
+}

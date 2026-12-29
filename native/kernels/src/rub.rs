@@ -201,3 +201,69 @@ impl RubSteps {
         Ok(z)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::linalg::expm_foh;
+
+    /// The disc alone, a mass `m` on springs `k` both ways: its FOH update at steps of `h` (Φ, and Γ0 = Γ1 − Γ2 on
+    /// the step's first force, Γ2 on its last), and its rub steps on `ring`.
+    fn disc(m: f64, k: f64, h: f64, ring: Ring) -> RubSteps {
+        let w2 = k / m;
+        let a = Mat::from_rows(
+            4,
+            4,
+            vec![
+                0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, -w2, 0.0, 0.0, 0.0, 0.0, -w2, 0.0, 0.0,
+            ],
+        );
+        let b = Mat::from_rows(4, 2, vec![0.0, 0.0, 0.0, 0.0, 1.0 / m, 0.0, 0.0, 1.0 / m]);
+        let (phi, g1, g2) = expm_foh(&a, &b, h);
+        let g0 = g1.combine(1.0, &g2, -1.0);
+        RubSteps::new(phi, g0, g2, 2, 0, 1, ring, 0.01, 0.05, 1e-12, 50).unwrap()
+    }
+
+    /// `data` as `n` rows of 4.
+    fn rows(data: &mut [f64], n: usize) -> RowsMut<'_> {
+        RowsMut { rows: n, cols: 4, data }
+    }
+
+    /// `n` steps from `z` at speed ω: the states and the ring's (f_x, f_y, N, heat) each step.
+    fn run(steps: &RubSteps, z: &[f64; 4], n: usize, omega: f64) -> (Vec<f64>, Vec<f64>) {
+        let (mut out, mut rubs) = (vec![0.0; 4 * n], vec![0.0; 4 * n]);
+        let drive = Mat::zeros(4, n);
+        let last = steps
+            .steps(z, &drive, &vec![omega; n], omega, rows(&mut out, n), rows(&mut rubs, n))
+            .unwrap();
+        assert_eq!(&last[..], &out[4 * (n - 1)..]);
+        (out, rubs)
+    }
+
+    #[test]
+    fn inside_its_clearance_the_disc_never_touches_the_ring() {
+        // whirling at 0.5 mm in a 1 mm clearance: no force, no heat, and the disc's own free orbit
+        let ring: Ring = (1e-3, 1e7, 100.0, 0.2, 0.0, 0.0);
+        let steps = disc(10.0, 1e5, 1e-4, ring);
+        let w = 100.0f64; // √(k/m)
+        let (out, rubs) = run(&steps, &[5e-4, 0.0, 0.0, 5e-4 * w], 400, 300.0);
+        assert!(rubs.iter().all(|&r| r == 0.0));
+        for (j, s) in out.chunks(4).enumerate() {
+            let t = (j + 1) as f64 * 1e-4;
+            let (x, y) = (5e-4 * (w * t).cos(), 5e-4 * (w * t).sin());
+            assert!((s[0] - x).abs() < 1e-12 && (s[1] - y).abs() < 1e-12, "step {j}: {s:?}");
+        }
+    }
+
+    #[test]
+    fn pushed_into_the_ring_the_disc_is_pushed_back_and_rubs_it_hot() {
+        // let go 0.1 mm into the ring, spinning: the ring pushes back in toward its centre and the drag heats it
+        let ring: Ring = (1e-3, 1e7, 100.0, 0.2, 0.0, 0.0);
+        let steps = disc(10.0, 1e5, 1e-5, ring);
+        let (_, rubs) = run(&steps, &[1.1e-3, 0.0, 0.0, 0.0], 20, 300.0);
+        let first = &rubs[..4];
+        assert!(first[2] > 0.0, "in contact: N = {}", first[2]);
+        assert!(first[0] < 0.0, "pushed back in: f_x = {}", first[0]);
+        assert!(first[3] > 0.0, "the drag's heat: {}", first[3]);
+    }
+}
