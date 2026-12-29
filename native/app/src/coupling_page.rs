@@ -111,14 +111,10 @@ impl CouplingPage {
         let data: Value = serde_json::from_str(DATA).expect("native/data/coupling_page.json is the export's");
         let list = data["trials"].as_array().expect("trials");
         let trials: Vec<CouplingTrial> = list.iter().map(trial).collect();
-        let asks = list
-            .iter()
-            .map(|t| crate::trials::Ask::from_json(&t["predict"]))
-            .collect();
-        let trial_box = TrialBox::new(
+        let trial_box = TrialBox::exported(
+            list,
             trials.iter().map(|t| t.name.clone()).collect(),
             trials.iter().map(|t| t.note.clone()).collect(),
-            asks,
         );
         let texts = |k: &str| -> HashMap<String, String> {
             data[k]

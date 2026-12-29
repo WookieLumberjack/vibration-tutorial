@@ -127,17 +127,11 @@ impl SdofPage {
         let data: Value = serde_json::from_str(DATA).expect("native/data/sdof_page.json is the export's");
         let list = data["trials"].as_array().expect("trials");
         let trials: Vec<SdofTrial> = list.iter().map(trial).collect();
-        let asks = list.iter().map(|t| Ask::from_json(&t["predict"])).collect();
-        let tips = data["tips"]
-            .as_object()
-            .expect("tips")
-            .iter()
-            .map(|(k, v)| (k.clone(), v.as_str().unwrap_or_default().to_string()))
-            .collect();
-        let trial_box = TrialBox::new(
+        let tips = crate::trials::tips(&data);
+        let trial_box = TrialBox::exported(
+            list,
             trials.iter().map(|t| t.name.clone()).collect(),
             trials.iter().map(|t| t.note.clone()).collect(),
-            asks,
         );
         let mut page = Self {
             session: SdofSession::new().expect("the default oscillator"),

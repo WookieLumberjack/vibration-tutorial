@@ -471,7 +471,7 @@ fn review_asks_a_round_of_the_groups_problems_mixed_and_counts_it() {
 #[test]
 fn every_exported_problem_key_is_asked_on_every_page() {
     let mut asked = 0;
-    for attr in vib_app::page::PORTED {
+    for attr in vib_app::page::PAGES.iter().map(|p| p.attr) {
         let (infos, ask) = vib_app::practice::problems(attr).unwrap_or_else(|| panic!("{attr}: no problems"));
         assert!(
             infos.len() >= 6,
@@ -485,4 +485,22 @@ fn every_exported_problem_key_is_asked_on_every_page() {
         }
     }
     assert!(asked > 400, "{asked} problems");
+}
+
+/// `page::PAGES` holds every page of the course, once, and nothing else (#950 A3-4): a page missing from it would open
+/// as the placeholder, and one listed twice would hide the second.
+#[test]
+fn every_course_page_is_built_once() {
+    let course: Vec<String> = vib_app::data::course()
+        .into_iter()
+        .flat_map(|g| g.pages.into_iter().map(|p| p.attr))
+        .collect();
+    let mut built: Vec<&str> = vib_app::page::PAGES.iter().map(|p| p.attr).collect();
+    assert_eq!(built.len(), course.len(), "{built:?}");
+    built.sort();
+    built.dedup();
+    assert_eq!(built.len(), course.len(), "a page listed twice");
+    for attr in &course {
+        assert!(built.contains(&attr.as_str()), "{attr} isn't built");
+    }
 }

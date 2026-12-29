@@ -398,7 +398,7 @@ lives. The app's paths are under `native/app/src/`, the models' under `native/mo
   module; `KEYS`; the paths and the notes' links), exported to `native/data/` and read by `data.rs`. `shell.rs` is
   the window: the course list, the run bar, what spans the pages (the chain and the rotor they follow, Defaults,
   Practice, the theme, Size, presenting, the keys, the notes). `page.rs` is the trait a page implements;
-  `page::make` returns each.
+  `page::PAGES` lists each once: what makes it, its export and what asks its problems.
 - **A live page:** a model stepped by the kernels' exact updates (`vib-models`' `stepping`, `live_run`), drawn with
   its grips and its forces by `drawn.rs` (the body and its free-body diagram) and `plane_body.rs` (a body cut free
   in the plane). The model is the Single oscillator: `sdof_page.rs` on `vib-models`' `live_mass`, `grips`,
@@ -508,7 +508,7 @@ and holds the models' build to a size budget), for a browser front end.
 - **The egui app.** `native/app/` (`vib-app`, #689 item 14) is the app. `shell.rs` is the window: the course's pages
   down the left in their groups, the run bar (Pages; Previous, n / N, Next; Start/Pause and Reset; Defaults; the
   theme; the keys; the notes, opened in the browser; Practice, `practice.rs`), and the page. A page is a `page::Page`,
-  `page::make` builds each (`page::PORTED` lists them), and *Page machinery* above says what each is built from. Each
+  `page::make` builds each from its line in `page::PAGES`, and *Page machinery* above says what each is built from. Each
   page's own modules (`<page>_page.rs`, and `<page>_drawn.rs` where its body is drawn on its own) are in *The pages,
   module by module*. Its tests run each page headless through AccessKit (egui_kittest), every control found by its
   name as a screen reader finds it (`tests/<page>_page.rs`, `tests/shell.rs`, `tests/look.rs` for the fonts,

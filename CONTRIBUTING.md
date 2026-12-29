@@ -74,8 +74,9 @@ the reference.
 5. `native/models/src/`: the model in Rust (`<topic>.rs`), and the page's trials, problems and views
    (`<page>_trials.rs`, `_problems.rs`, `_views.rs`), checked against goldens from the Python
    (`tests/golden.py`).
-6. `native/app/src/<page>.rs`: the page, implementing `page::Page`, returned from `page::make`; its
-   tests in `native/app/tests/<page>.rs`, with a `mod` line in `tests/main.rs`.
+6. `native/app/src/<page>.rs`: the page, implementing `page::Page`, with its `mod` in `lib.rs` and its line in
+   `page::PAGES` (what makes it and asks its problems); its tests in `native/app/tests/<page>.rs`, with a `mod` line
+   in `tests/main.rs`.
 7. The notes' numbers in `tests/numbers/test_numbers_<notes file>.py`.
 8. A `##` section in its group's `docs/<group>.md`, and a line in the README's Contents.
 

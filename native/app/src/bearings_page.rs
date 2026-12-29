@@ -41,7 +41,7 @@ use crate::plane_body::{self, plane_free_body};
 use crate::plots::{self, dashed, dots, line, still};
 use crate::present;
 use crate::rich;
-use crate::trials::{Ask, Run, TrialBox};
+use crate::trials::{Run, TrialBox};
 
 pub(crate) const DATA: &str = include_str!("../../data/bearings_page.json");
 /// The rotors the page offers, in its order (`bearings_trials.PRESETS`).
@@ -122,18 +122,12 @@ impl BearingsPage {
         let data: Value = serde_json::from_str(DATA).expect("native/data/bearings_page.json is the export's");
         let list = data["trials"].as_array().expect("trials");
         let trials: Vec<BearingsTrial> = list.iter().map(trial).collect();
-        let asks = list.iter().map(|t| Ask::from_json(&t["predict"])).collect();
-        let trial_box = TrialBox::new(
+        let trial_box = TrialBox::exported(
+            list,
             trials.iter().map(|t| t.name.clone()).collect(),
             trials.iter().map(|t| t.note.clone()).collect(),
-            asks,
         );
-        let tips = data["tips"]
-            .as_object()
-            .expect("tips")
-            .iter()
-            .map(|(k, v)| (k.clone(), v.as_str().unwrap_or_default().to_string()))
-            .collect();
+        let tips = crate::trials::tips(&data);
         let first = trials[0].clone();
         let system = first.system();
         let mut live = LiveBearing::new(system.clone(), 0.0).expect("the first trial's rotor");

@@ -40,7 +40,7 @@ use crate::plots::{self, line, still};
 use crate::present;
 use crate::rich;
 use crate::rotor_drawn::{BEARING_A, BEARING_B, DISK, RotorDid, RotorPaint, RotorView, SHAFT};
-use crate::trials::{Ask, Run, TrialBox};
+use crate::trials::{Run, TrialBox};
 
 pub(crate) const DATA: &str = include_str!("../../data/stability_page.json");
 pub const PRESETS: [&str; 6] = [CLASSIC, SWIRL, OIL_WHIRL, ASYMMETRIC, PARTIAL_RUB, FULL_RUB];
@@ -112,11 +112,10 @@ impl StabilityPage {
         let data: Value = serde_json::from_str(DATA).expect("native/data/stability_page.json is the export's");
         let list = data["trials"].as_array().expect("trials");
         let trials: Vec<StabilityTrial> = list.iter().map(trial).collect();
-        let asks = list.iter().map(|t| Ask::from_json(&t["predict"])).collect();
-        let trial_box = TrialBox::new(
+        let trial_box = TrialBox::exported(
+            list,
             trials.iter().map(|t| t.name.clone()).collect(),
             trials.iter().map(|t| t.note.clone()).collect(),
-            asks,
         );
         let session = StabilitySession::new(trials[0].clone()).expect("the first trial's rotor");
         let mut page = Self {
