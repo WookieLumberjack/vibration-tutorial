@@ -1,5 +1,5 @@
 {
-  "about": "Rigid body on mounts' Things to try, tips and practice problems' names (course/mounts_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "about": "Rigid body on mounts' Things to try, tips and practice problems' names (course/mounts_trials.py), for the app. Written by scripts/export_native_data.py.",
   "trials": [
     {
       "name": "Level with the center of mass: six pure modes",

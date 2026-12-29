@@ -1,7 +1,7 @@
 """The Single oscillator's view model (#478 Phase 3's pilot): its state, and what each panel shows, without Qt.
 
 The page's state is an `SdofTrial` (its trials, `practice_state()` and `load_setup` all use one, bound to the
-controls by `gui/bindings.py`). The page runs a `live_mass.LiveMass` built from it (`params`, `drive`). Its damper
+controls by `native/app/src/sdof_page.rs`). The page runs a `live_mass.LiveMass` built from it (`params`, `drive`). Its damper
 follows a law (`model`): viscous, c itself; or hysteretic, Coulomb friction or the Zener element, each matched to
 c at f<sub>n</sub> as `core/damping_models.Matched` matches them (the same energy a cycle there as the viscous
 damper c = 2ζ√(km); friction's at the amplitude X; the Zener element's storage stiffness k there too):

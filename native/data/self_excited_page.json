@@ -1,5 +1,5 @@
 {
-  "about": "Self-excited vibration's Things to try, tips and practice problems' names (course/self_excited_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "about": "Self-excited vibration's Things to try, tips and practice problems' names (course/self_excited_trials.py), for the app. Written by scripts/export_native_data.py.",
   "trials": [
     {
       "name": "Negative damping on a belt",

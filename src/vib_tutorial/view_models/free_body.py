@@ -1,6 +1,6 @@
 """A live free-body diagram (#478 item 2): the forces on a body, as arrows to draw, worked out each frame.
 
-`FreeBody` is what a page draws (`gui/free_body_view.py`, beside the moving body): each force an `Arrow` (its
+`FreeBody` is what a page draws (`native/app/src/drawn.rs`, beside the moving body): each force an `Arrow` (its
 name, its label with its size, its symbol alone, its value in newtons, + along the body's positive direction, and
 its color as a theme role's name), and the net force, which is the mass times its acceleration. A force of zero is still listed (its arrow drawn at no length), so the arrows
 keep their places while one comes and goes. A turning body's diagram is the same in moments about its pivot (N·m,

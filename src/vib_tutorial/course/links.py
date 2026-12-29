@@ -86,13 +86,13 @@ PART = re.compile(r"<!--([A-Z_]+)-->")
 EQ = re.compile(r"<eq>(.*?)</eq>", re.S)  # a display equation, in LaTeX (`maths`)
 DERIVATION = re.compile(r'<derivation summary="([^"<>]+)">(.*?)</derivation>', re.S)
 
-# The keys, as the first page's notes and the About box list them (macOS shows ⌘ for Ctrl: `keys_html`); a key
-# only one app has says which (`PYTHON_ONLY`), and the egui app's list leaves the Python app's out (`native_data.keys`).
+# The app's keys, as the first page's notes and the Keys window list them (macOS shows ⌘ for Ctrl: `keys_html`;
+# `native_data` exports them to `keys.json`).
 KEYS = (
     ("Space", "start, pause or resume the page's motion (on the Simulation page, its force)"),
     ("F1", "the page's notes"),
     ("Ctrl+R", "the page's controls back as it opened (Defaults)"),
-    ("P", "hold to pull the page's body out and hold it there, let go to pluck it (the egui app)"),
+    ("P", "hold to pull the page's body out and hold it there, let go to pluck it"),
     ("H / Shift+H", "hold the curves on the plots showing, in gray, to compare a change against / clear them"),
     (
         "F5",
@@ -104,7 +104,6 @@ KEYS = (
         "a pointer that follows the mouse / ink: drag to draw on the page (F7 again to use the page)",
     ),
     ("Esc", "the ink cleared, and the pointer and ink off"),
-    ("Ctrl+F1", "the Theory window: any page's notes beside the page, the search and the glossary (the Python app)"),
     ("Ctrl+F2", "the Practice window: problems with new numbers each time"),
     (
         "Ctrl+1 … Ctrl+9",
@@ -116,23 +115,11 @@ KEYS = (
         "Alt+PgDown / Alt+PgUp",
         "the page's next or previous Thing to try (◂ ▸ beside them)",
     ),
-    (
-        "Ctrl+F",
-        "search every page's notes, in the Theory window (from a page, it opens the window there) (the Python app)",
-    ),
-    ("Alt+← / Alt+→", "back and forward in the Theory window (the Python app)"),
-    (
-        "Ctrl+= or Ctrl++ / Ctrl+- / Ctrl+0 / Ctrl+wheel",
-        "larger, smaller or the usual text in the notes (the Python app)",
-    ),
-    (
-        "Ctrl+= / Ctrl+- / Ctrl+0",
-        "the whole app larger, smaller or at its usual size (Size) (the egui app)",
-    ),
-    ("Ctrl+Z / Ctrl+Shift+Z", "undo and redo, in the Frame and Rotor builders"),
+    ("Ctrl+= / Ctrl+- / Ctrl+0", "the whole app larger, smaller or at its usual size (Size)"),
+    ("Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y", "undo and redo, in the Frame and Rotor builders"),
+    ("Delete", "remove the picked part, in the Frame and Rotor builders"),
 )
-PYTHON_ONLY = " (the Python app)"
-MAC_KEYS = (("Alt+", "⌥"), ("Ctrl+", "⌘"), ("Alt+← / Alt+→", "⌘[ / ⌘]"))  # applied last to first: Alt is ⌥ there
+MAC_KEYS = (("Alt+", "⌥"), ("Ctrl+", "⌘"))  # applied last to first: Alt is ⌥ there
 
 
 def key_text(keys: str, mac: bool | None = None) -> str:
@@ -141,19 +128,14 @@ def key_text(keys: str, mac: bool | None = None) -> str:
     if mac is None:
         mac = sys.platform == "darwin"
     if mac:
-        for pc, apple in reversed(MAC_KEYS):  # the whole Alt pair first: its ⌘ is no Ctrl+
+        for pc, apple in reversed(MAC_KEYS):
             keys = keys.replace(pc, apple)
     return keys
 
 
-def keys_html(mac: bool | None = None, *, python: bool = False) -> str:
-    """`KEYS` as a table, as this platform writes them (`key_text`): the Python app's own keys only with `python`
-    (its About box), not in the notes, which the egui app opens (#950 A10, N-5)."""
-    rows = [
-        f"<tr><td><b>{key_text(keys, mac)}</b></td><td>{what}</td></tr>"
-        for keys, what in KEYS
-        if python or not what.endswith(PYTHON_ONLY)
-    ]
+def keys_html(mac: bool | None = None) -> str:
+    """`KEYS` as a table, as this platform writes them (`key_text`)."""
+    rows = [f"<tr><td><b>{key_text(keys, mac)}</b></td><td>{what}</td></tr>" for keys, what in KEYS]
     return '<table cellspacing="0" cellpadding="3">' + "".join(rows) + "</table>"
 
 
@@ -434,7 +416,7 @@ def course_map(
 ) -> str:
     """The pages in order, as linked lists by group; with `progress` (practice.progress(): solved, of how many,
     for each page with one solved), how far each page's problems are done, and with `tried` (the same for its
-    Things to try: `gui/progress.py`), how many of its trials have been tried."""
+    Things to try: `native/app/src/shell.rs`), how many of its trials have been tried."""
     html, start = [], 1
     first = COURSE[0][1][0][0]  # the page the map is on: its link goes past the map, to its first section
     progress, tried = progress or {}, tried or {}

@@ -1,4 +1,4 @@
-"""Variability's course content (#478 Phase 5): its Things to try, practice problems, tips and notes, without Qt.
+"""Variability's course content (#478 Phase 5): its Things to try, practice problems, tips and notes.
 
 The trials and problems are `view_models/variability.VariabilityState`s. The scatter trials set the uniform
 four-mass chain and the Scatter tab; the ring trials set the ring of twelve blades running under its engine-order

@@ -2,7 +2,7 @@
 
 A run's ω, L or τ, as its three components in the axes picked and its size, or the inertia tensor's six
 entries: the page works out the vector or the tensor in those axes from its own record, and `series` names and
-lays out the curves. The widget is `gui/components_tab.py`.
+lays out the curves. The app's pages draw it (`rigid_body_page.rs`, `gyroscope_page.rs`).
 
 Working on it: the egui app's `tests/gyroscope_page.rs` and `tests/rigid_body_page.rs` draw the Components tab.
 """

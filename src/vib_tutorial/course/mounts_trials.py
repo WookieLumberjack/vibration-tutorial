@@ -1,10 +1,10 @@
-"""Rigid body on mounts' Things to try, practice problems, tips and notes, without Qt (#478 item 7).
+"""Rigid body on mounts' Things to try, practice problems, tips and notes (#478 item 7).
 
-Its state is `view_models/mounts.py`'s `MountsTrial`; `gui/rigid_mounts.py` binds the page's controls to it and runs
-it live. A trial is a setup to go back to: it sets the box, its mounts and its disc, and either lets the box go in
-one of its modes (`release`, the disc still), starts it at its speed from rest or runs it up (`start`), and says
-what to look for. Its prediction is asked only once the reader has handled the box
-(`lesson.TrialBox(ask_after_play=True)`), about a case they haven't tried.
+Its state is `view_models/mounts.py`'s `MountsTrial`; `native/app/src/mounts_page.rs` binds the page's controls to it
+and runs it live. A trial is a setup to go back to: it sets the box, its mounts and its disc, and either lets the box go
+in one of its modes (`release`, the disc still), starts it at its speed from rest or runs it up (`start`), and says what
+to look for. Its prediction is asked only once the reader has handled the box (the app's `TrialBox`,
+`native/app/src/trials.rs`), about a case they haven't tried.
 
 Working on it: `tests/numbers/test_numbers_rigid_mounts.py` checks the trials' numbers, `tests/test_practice.py` the problems.
 """

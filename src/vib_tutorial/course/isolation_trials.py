@@ -1,9 +1,10 @@
-"""Vibration isolation's Things to try, practice problems, tips and notes, without Qt (#478 item 7).
+"""Vibration isolation's Things to try, practice problems, tips and notes (#478 item 7).
 
-Its state is `view_models/isolation.py`'s `IsolationTrial`; `gui/isolation.py` binds the page's controls to it and
-runs it live. A trial is a setup to go back to: it sets the machine and its mounts, starts it running at its speed
-from rest or runs it up from standstill (`start`), and says what to look for. Its prediction is asked only once the
-reader has handled the system (`lesson.TrialBox(ask_after_play=True)`), about a case they haven't tried.
+Its state is `view_models/isolation.py`'s `IsolationTrial`; the app's page (`native/app/src/isolation_page.rs`) binds
+its controls to the Rust mirror of it and runs it live. A trial is a setup to go back to: it sets the machine and its
+mounts, starts it running at its speed from rest or runs it up from standstill (`start`), and says what to look for. Its
+prediction is asked only once the reader has handled the system (the app's `TrialBox`, `native/app/src/trials.rs`),
+about a case they haven't tried.
 
 Working on it: `tests/numbers/test_numbers_isolation.py` checks the trials' numbers, `tests/test_practice.py` the problems.
 """

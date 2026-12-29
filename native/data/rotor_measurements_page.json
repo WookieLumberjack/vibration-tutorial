@@ -1,5 +1,5 @@
 {
-  "about": "Rotor measurements' Things to try, tips and practice problems' names (course/rotor_measurements_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "about": "Rotor measurements' Things to try, tips and practice problems' names (course/rotor_measurements_trials.py), for the app. Written by scripts/export_native_data.py.",
   "trials": [
     {
       "name": "One mode, run up quickly",

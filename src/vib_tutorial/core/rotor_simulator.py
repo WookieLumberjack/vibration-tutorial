@@ -22,7 +22,7 @@ them while ramping and through retakes, and the FOH with `foh_discretize`. The s
 the modes coarsely (`FILM_MODE_STEPS`), and the page caps each frame's computing (`step(…, budget)`).
 Everything else (Campbell, stability, steady states) stays linearized.
 
-A stator ring round the disk (`RotorSystem.stator`, a `Stator`; the *Rub* tab, `gui/rotor_rub.py`) is in the
+A stator ring round the disk (`RotorSystem.stator`, a `Stator`, which the retired rotor page's Rub tab drove) is in the
 time response only: `stator_force` gives the ring's push and smoothed-Coulomb drag with its derivatives, and
 `RotorSimulator._rub_steps` adds it to the exact FOH update as a load on the disk, linear over the step,
 solved by Newton (`_rub_solve`), as the films' remainder is. The Rust kernel (`native.RubSteps`, built per

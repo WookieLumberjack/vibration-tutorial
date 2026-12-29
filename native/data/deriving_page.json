@@ -1,5 +1,5 @@
 {
-  "about": "Deriving the equations' Things to try, tips and practice problems' names (course/deriving_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "about": "Deriving the equations' Things to try, tips and practice problems' names (course/deriving_trials.py), for the app. Written by scripts/export_native_data.py.",
   "trials": [
     {
       "name": "Pull the block and let go",

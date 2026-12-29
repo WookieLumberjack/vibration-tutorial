@@ -1,5 +1,5 @@
 """Fluid–structure's view model (#478): what the page draws and prints, from its state and its live run
-(`gui/fluid_structure.py` binds it; the run is `live_fluid.LiveFluid`).
+(`native/app/src/fluid_page.rs` binds it; the run is `live_fluid.LiveFluid`).
 
 The page's state is a `FluidTrial` (its trials, its problems' setups and Defaults share it): the body (a cylinder on a
 spring, a tank held still, or a tank on a structure), the cylinder's density, spring, damper, fluid and pipe, the

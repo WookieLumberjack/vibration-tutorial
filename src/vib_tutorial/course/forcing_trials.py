@@ -1,11 +1,11 @@
-"""Forcing an oscillator's Things to try, practice problems, tips and notes, without Qt (#478 item 7).
+"""Forcing an oscillator's Things to try, practice problems, tips and notes (#478 item 7).
 
 The page merges Transient response and Periodic forcing (#478 Phase 4, decided 2026-11-28). Its state is
-`view_models/forcing.py`'s `ForcingTrial`; `gui/forcing.py` binds the page's controls to it and runs it live. A
-trial is a setup to go back to: it sets the oscillator and the force, and from rest fires the one-off force
-(`start=APPLY`) or switches the wave on (`start=WAVE`). Its prediction is asked only once the reader has handled
-the system (`lesson.TrialBox(ask_after_play=True)`), about a case they haven't tried. The problems are the two old
-pages' eighteen, their setups in the merged state's fields, each starting what it sets up.
+`view_models/forcing.py`'s `ForcingTrial`; the app's page (`native/app/src/forcing_page.rs`) binds its controls to the
+Rust mirror of it and runs it live. A trial is a setup to go back to: it sets the oscillator and the force, and from
+rest fires the one-off force (`start=APPLY`) or switches the wave on (`start=WAVE`). Its prediction is asked only once
+the reader has handled the system (the app's `TrialBox`, `native/app/src/trials.rs`), about a case they haven't tried.
+The problems are the two old pages' eighteen, their setups in the merged state's fields, each starting what it sets up.
 
 Working on it: `tests/numbers/test_numbers_forcing.py` checks the trials' numbers, `tests/test_practice.py` the problems.
 """

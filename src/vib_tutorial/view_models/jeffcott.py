@@ -1,7 +1,7 @@
 """What the Jeffcott rotor page shows (#478 Phase 5), worked out from the live rotor with no Qt: one function per
 panel.
 
-- `body`: what the 3D view draws (`gui/rotor_view.RotorView`, which magnifies the whirl itself): the
+- `body`: what the 3D view draws (`native/app/src/rotor_drawn.rs`' `RotorView`, which magnifies the whirl itself): the
   displacements, the mark's angle, the orbits of the last revolutions at each station (bearing A, the disk,
   midspan, bearing B); now, or as recorded when scrubbing back. `hand_force`: a drag on the disk as a push.
 - `free_body`: the disk cut free, seen end on (#478 item 2): the unbalance's pull at the heavy spot's angle, the
@@ -41,7 +41,7 @@ from .free_body import Arrow, ArrowScale, FreeBody, Outline, force
 from .live_rotor import COL, STATION_NAMES, LiveRotor
 from .text import fmt, number
 
-SWING = 0.5  # the 3D view's units: the largest whirl is magnified to this (gui/rotor_view.SWING)
+SWING = 0.5  # the 3D view's units: the largest whirl is magnified to this (`vib_models::jeffcott::SWING`, which `rotor_drawn.rs` uses)
 DISK_R = 0.5  # the free-body diagram's disk's radius
 AXIS_ROOM = 0.35  # the free-body diagram's units: the largest whirl puts the bearings' axis this far off
 ORBIT_REVS = 3  # revolutions of orbit drawn
@@ -138,7 +138,7 @@ def edited(system: RotorSystem, element: int, which: int, shown: float) -> Rotor
 # ----------------------------------------------------------------- the body
 @dataclass(frozen=True)
 class Body:
-    """What the 3D view draws (`gui/rotor_view.RotorView.update_state`): the displacements q, the mark's angle, each
+    """What the 3D view draws (`rotor_drawn.rs`' `RotorView`): the displacements q, the mark's angle, each
     station's orbit over the last revolutions (m, (k, 2) each) and the largest whirl in them (m)."""
 
     q: np.ndarray

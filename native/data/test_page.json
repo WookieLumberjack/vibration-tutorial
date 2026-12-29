@@ -1,5 +1,5 @@
 {
-  "about": "The Virtual modal test's Things to try, tips and practice problems' names (course/modal_test_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "about": "The Virtual modal test's Things to try, tips and practice problems' names (course/modal_test_trials.py), for the app. Written by scripts/export_native_data.py.",
   "trials": [
     {
       "masses": [

@@ -1,5 +1,5 @@
 {
-  "about": "The Quarter-car's Things to try, tips and practice problems' names (course/quarter_car_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "about": "The Quarter-car's Things to try, tips and practice problems' names (course/quarter_car_trials.py), for the app. Written by scripts/export_native_data.py.",
   "trials": [
     {
       "name": "A car on an average road",

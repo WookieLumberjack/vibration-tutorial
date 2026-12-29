@@ -87,7 +87,7 @@ four lines across the narrowest peak and sixteen blocks in the record.
 
 Working on it
 -------------
-`core/random_vibration.py` (the *Random vibration* page, `gui/random_vibration.py`, which follows the chain
+`core/random_vibration.py` (the *Random vibration* page, `native/app/src/random_page.rs`, which follows the chain
 without its friction): a flat band-limited PSD (a force on one mass or every mass, or the base's acceleration
 in g², the chain then in coordinates relative to the base, −m a_g on each mass), the exact response PSD H G Hᴴ
 on a grid packed round the modes, its cumulative RMS, and Miles' equation per mode (SRSS). The record's input

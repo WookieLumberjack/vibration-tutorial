@@ -1,9 +1,10 @@
-"""State-space modes' Things to try, practice problems, tips and notes, without Qt (#478 Phase 4, page standard item 7).
+"""State-space modes' Things to try, practice problems, tips and notes (#478 Phase 4, page standard item 7).
 
-Its state is `view_models/state_space.py`'s `StateTrial`; `gui/state_space.py` binds the page's controls to it and
-runs it live. A trial is a setup to go back to: it sets the masses, springs, dampers and the planes' basis, starts the
-masses from one of `STARTS` (or leaves them at rest), and says what to look for. Its prediction is asked only once the
-reader has handled the masses (`lesson.TrialBox(ask_after_play=True)`), about a case they haven't tried.
+Its state is `view_models/state_space.py`'s `StateTrial`; the app's page (`native/app/src/state_page.rs`) binds its
+controls to the Rust mirror of it and runs it live. A trial is a setup to go back to: it sets the masses, springs,
+dampers and the planes' basis, starts the masses from one of `STARTS` (or leaves them at rest), and says what to look
+for. Its prediction is asked only once the reader has handled the masses (the app's `TrialBox`,
+`native/app/src/trials.rs`), about a case they haven't tried.
 
 Working on it: `tests/numbers/test_numbers_state_space.py` checks the trials' numbers, `tests/test_practice.py` the problems.
 """

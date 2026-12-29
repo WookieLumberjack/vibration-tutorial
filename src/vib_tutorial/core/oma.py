@@ -49,7 +49,7 @@ Nothing here scales the shapes: without the force, the modal masses are unknown.
 
 Working on it
 -------------
-`core/oma.py` (the *Operational modal analysis* page, `gui/oma.py`, on `view_models/live_oma.py`'s record): FDD
+`core/oma.py` (the *Operational modal analysis* page, `native/app/src/oma_page.rs`, on `view_models/live_oma.py`'s record): FDD
 (the cross-spectral matrix's SVD per line) and EFDD (the bell's autocorrelation: crossings and log decay), and
 SSI-cov (`ssi_cov`, the correlations' block Toeplitz SVD at every even order, LSCF's `Stabilization` with shapes,
 `auto_select` for the poles). `harmonics` crosses out a peak whose filtered, shape-projected kurtosis is near a

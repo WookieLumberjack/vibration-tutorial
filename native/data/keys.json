@@ -1,5 +1,5 @@
 {
-  "about": "The app's keys (links.KEYS, but the Python app's own), and macOS's spelling, applied last to first (links.MAC_KEYS). Written by scripts/export_native_data.py.",
+  "about": "The app's keys (links.KEYS), and macOS's spelling, applied last to first (links.MAC_KEYS). Written by scripts/export_native_data.py.",
   "keys": [
     {
       "keys": "Space",
@@ -15,7 +15,7 @@
     },
     {
       "keys": "P",
-      "what": "hold to pull the page's body out and hold it there, let go to pluck it (the egui app)"
+      "what": "hold to pull the page's body out and hold it there, let go to pluck it"
     },
     {
       "keys": "H / Shift+H",
@@ -55,11 +55,15 @@
     },
     {
       "keys": "Ctrl+= / Ctrl+- / Ctrl+0",
-      "what": "the whole app larger, smaller or at its usual size (Size) (the egui app)"
+      "what": "the whole app larger, smaller or at its usual size (Size)"
     },
     {
-      "keys": "Ctrl+Z / Ctrl+Shift+Z",
+      "keys": "Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y",
       "what": "undo and redo, in the Frame and Rotor builders"
+    },
+    {
+      "keys": "Delete",
+      "what": "remove the picked part, in the Frame and Rotor builders"
     }
   ],
   "mac": [
@@ -70,10 +74,6 @@
     {
       "pc": "Ctrl+",
       "mac": "⌘"
-    },
-    {
-      "pc": "Alt+← / Alt+→",
-      "mac": "⌘[ / ⌘]"
     }
   ]
 }

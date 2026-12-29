@@ -1,9 +1,9 @@
-"""Numerical integration's Things to try, practice problems, tips and notes, without Qt (#478 item 7).
+"""Numerical integration's Things to try, practice problems, tips and notes (#478 item 7).
 
-Its state is `view_models/integration.py`'s `IntegrationTrial`; `gui/integration.py` binds the page's controls to
-it and runs it live. A trial is a setup to go back to: the oscillator, the step and the two schemes, let go from its
-start at t = 0, and what to look for. Its prediction is asked only once the reader has handled the run
-(`lesson.TrialBox(ask_after_play=True)`), about a case they haven't tried.
+Its state is `view_models/integration.py`'s `IntegrationTrial`; `native/app/src/integration_page.rs` binds the page's
+controls to it and runs it live. A trial is a setup to go back to: the oscillator, the step and the two schemes, let go
+from its start at t = 0, and what to look for. Its prediction is asked only once the reader has handled the run (the
+app's `TrialBox`, `native/app/src/trials.rs`), about a case they haven't tried.
 
 Working on it: `tests/numbers/test_numbers_integration.py` checks the trials' numbers, `tests/test_practice.py` the problems.
 """

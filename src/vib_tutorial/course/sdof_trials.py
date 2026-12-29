@@ -1,12 +1,13 @@
-"""The Single oscillator's Things to try, practice problems, tips and notes, without Qt (#478 item 7).
+"""The Single oscillator's Things to try, practice problems, tips and notes (#478 item 7).
 
 Its damping laws' trials, problems and tips are `damping_trials`' (once the Damping models page's), put after the
 oscillator's own here, and its notes include theirs.
 
-Its state is `view_models/sdof.py`'s `SdofTrial`; `gui/sdof.py` binds the page's controls to it and runs it live.
-A trial is a setup to go back to: it sets the oscillator and the drive, plucks the mass from `x0_mm` or switches
-the drive on (or starts a sweep), and says what to look for. Its prediction is asked only once the reader has
-handled the system (`lesson.TrialBox(ask_after_play=True)`), about a case they haven't tried.
+Its state is `view_models/sdof.py`'s `SdofTrial`; the app's page (`native/app/src/sdof_page.rs`) binds its controls to
+the Rust mirror of it and runs it live. A trial is a setup to go back to: it sets the oscillator and the drive, plucks
+the mass from `x0_mm` or switches the drive on (or starts a sweep), and says what to look for. Its prediction is asked
+only once the reader has handled the system (the app's `TrialBox`, `native/app/src/trials.rs`), about a case they
+haven't tried.
 
 Working on it: `tests/numbers/test_numbers_sdof.py` checks the trials' numbers, `tests/test_practice.py` the problems.
 """

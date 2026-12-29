@@ -1,7 +1,7 @@
 """The Single oscillator's session (#689 item 10): what the page does with its run, its recorder and its sweep, with
 no Qt, so another front end (the Rust/WASM spike's) runs the same session the widget does.
 
-The widget (`gui/sdof.py`) binds its controls to an `SdofTrial` and calls these; it draws what they return. The
+The widget (`native/app/src/sdof_page.rs`) binds its controls to an `SdofTrial` and calls these; it draws what they return. The
 session holds the live mass and its viscous ghost (`live_mass.LiveMass`, stepped side by side), the recorder's points
 (`recorder.Recorder`) and a sweep running (`recorder.Sweep`), and keeps to these rules:
 

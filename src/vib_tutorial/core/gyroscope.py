@@ -28,7 +28,7 @@ that falls as h². `euler_reference` is the Euler-angle equations by `solve_ivp`
 
 Working on it
 -------------
-`core/gyroscope.py` (the *Gyroscope* page, `gui/gyroscope.py`, its own model, not the chain): a symmetric top
+`core/gyroscope.py` (the *Gyroscope* page, `native/app/src/gyroscope_page.rs`, its own model, not the chain): a symmetric top
 (a disk on a light stem, or a square plate, `Shape.SQUARE`: its moment is the same about every line across its
 axis, so it is a disk of radius s/√3; `Top.radius` holds its side, `Top.corner` its reach) with its tip held
 at the origin. The closed forms are Lagrange's: the spin and the vertical momentum conserved, the tilt in an
