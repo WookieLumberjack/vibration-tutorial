@@ -24,7 +24,7 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 use eframe::egui::{self, Color32, Key, Modifiers, vec2};
-use egui_plot::{LineStyle, MarkerShape, PlotBounds, PlotPoints, VLine};
+use egui_plot::{LineStyle, MarkerShape, PlotBounds, VLine};
 use faer::c64;
 use serde_json::Value;
 use vib_models::builder_views::{self as vb, Display};
@@ -1695,10 +1695,7 @@ impl BuilderPage {
                 let draw =
                     |pu: &mut egui_plot::PlotUi, pts: &drawn::Pts, c: Color32, w: f32, style: Option<LineStyle>| {
                         for piece in pieces(pts) {
-                            let l = egui_plot::Line::new("", PlotPoints::from(piece))
-                                .color(c)
-                                .width(w)
-                                .allow_band(false);
+                            let l = crate::plots::drawn_line(piece, c, w).allow_band(false);
                             pu.line(match style {
                                 Some(s) => l.style(s),
                                 None => l,
@@ -1716,13 +1713,7 @@ impl BuilderPage {
                     draw(pu, pts, *c, *w, *s);
                 }
                 if !nodes.is_empty() {
-                    pu.points(
-                        egui_plot::Points::new("", PlotPoints::from(nodes))
-                            .radius(2.0)
-                            .shape(MarkerShape::Circle)
-                            .filled(true)
-                            .color(node_color),
-                    );
+                    pu.points(crate::plots::drawn_dots(nodes, node_color, 2.0, true).shape(MarkerShape::Circle));
                 }
                 let r = pu.response();
                 let to = |p: egui::Pos2| {

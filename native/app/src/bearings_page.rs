@@ -19,7 +19,7 @@ use std::collections::HashMap;
 use std::f64::consts::TAU;
 use std::time::Instant;
 
-use eframe::egui::{self, Color32, Pos2, Sense, Stroke, pos2, vec2};
+use eframe::egui::{self, Color32, Pos2, Sense, pos2, vec2};
 use egui_plot::{HLine, VLine};
 use faer::c64;
 use serde_json::Value;
@@ -596,10 +596,10 @@ impl BearingsPage {
                 }
                 painter.add(egui::Shape::mesh(mesh));
                 let outer: Vec<Pos2> = (0..=n).map(|k| at(k, out[k % n])).collect();
-                painter.add(egui::Shape::line(outer, Stroke::new(1.5, force)));
+                painter.add(egui::Shape::line(outer, crate::look::stroke(1.5, force)));
             }
         } else {
-            let strong = Stroke::new(1.5, paint("strong"));
+            let strong = crate::look::stroke(1.5, paint("strong"));
             let level = force.gamma_multiply(0.6);
             for (k, current) in b.currents.iter().enumerate() {
                 let share = if bias > 0.0 { current / (2.0 * bias) } else { 0.0 };
@@ -620,7 +620,7 @@ impl BearingsPage {
         }
         painter.add(egui::Shape::line(
             ring(BORE, 0.0, 0.0, 120),
-            Stroke::new(2.0, paint("strong")),
+            crate::look::stroke(2.0, paint("strong")),
         ));
         painter.extend(egui::Shape::dotted_line(
             &ring(1.0, 0.0, 0.0, 120),
@@ -635,12 +635,15 @@ impl BearingsPage {
             .map(|(x, y)| to_screen(*x, *y))
             .collect();
         if trail.len() > 1 {
-            painter.add(egui::Shape::line(trail, Stroke::new(1.5, paint("mass.1"))));
+            painter.add(egui::Shape::line(trail, crate::look::stroke(1.5, paint("mass.1"))));
         }
         let mass = paint("mass.0");
-        painter.add(egui::Shape::line(ring(JOURNAL_R, b.x, b.y, 72), Stroke::new(2.0, mass)));
+        painter.add(egui::Shape::line(
+            ring(JOURNAL_R, b.x, b.y, 72),
+            crate::look::stroke(2.0, mass),
+        ));
         let tip_end = to_screen(b.x + JOURNAL_R * phase.cos(), b.y + JOURNAL_R * phase.sin());
-        painter.line_segment([to_screen(b.x, b.y), tip_end], Stroke::new(2.0, mass));
+        painter.line_segment([to_screen(b.x, b.y), tip_end], crate::look::stroke(2.0, mass));
         painter.circle_filled(to_screen(b.x, b.y), 3.5, mass);
         self.here = (b.x, b.y);
         let on = response.hover_pos().is_some_and(|p| {

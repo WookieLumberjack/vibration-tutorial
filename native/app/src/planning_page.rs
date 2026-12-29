@@ -25,7 +25,7 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 use eframe::egui::{self, Color32};
-use egui_plot::{Bar, BarChart, LineStyle, MarkerShape, PlotPoints, Points, VLine};
+use egui_plot::{Bar, BarChart, LineStyle, MarkerShape, VLine};
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
 use vib_models::free_body::ArrowScale;
@@ -812,28 +812,19 @@ impl PlanningPage {
                 p.line(dashed(&mode_name, &ov.mode_shape, paint("fit"), 2.0, lin));
                 p.points(dots("", &ov.ods, strong, 3.5, true, lin));
                 p.points(
-                    Points::new("", PlotPoints::from(points(&ov.measured)))
+                    crate::plots::dots_of("", points(&ov.measured), force, 5.5, false)
                         .shape(MarkerShape::Diamond)
-                        .radius(5.5)
-                        .filled(false)
-                        .color(force)
                         .allow_hover(false),
                 );
                 let at = |i: usize| [i as f64 + 1.0, ov.ods.y[i + 1]];
                 p.points(
-                    Points::new("", PlotPoints::from(vec![at(ov.reference)]))
+                    crate::plots::dots_of("", vec![at(ov.reference)], strong, 8.0, false)
                         .shape(MarkerShape::Square)
-                        .radius(8.0)
-                        .filled(false)
-                        .color(strong)
                         .allow_hover(false),
                 );
                 p.points(
-                    Points::new("", PlotPoints::from(vec![at(ov.driven)]))
+                    crate::plots::dots_of("", vec![at(ov.driven)], force, 7.0, true)
                         .shape(MarkerShape::Down)
-                        .radius(7.0)
-                        .filled(true)
-                        .color(force)
                         .allow_hover(false),
                 );
             });

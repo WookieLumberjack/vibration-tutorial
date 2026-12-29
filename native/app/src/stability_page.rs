@@ -17,8 +17,8 @@
 use std::collections::HashMap;
 use std::time::Instant;
 
-use eframe::egui::{self, Color32, Mesh, Shape, Stroke};
-use egui_plot::{HLine, Line, PlotPoints, Points, VLine};
+use eframe::egui::{self, Color32, Mesh, Shape};
+use egui_plot::{HLine, VLine};
 use serde_json::Value;
 use vib_models::free_body::ArrowScale;
 use vib_models::jeffcott::{self, Body};
@@ -597,7 +597,7 @@ impl StabilityPage {
                         let mut run: Vec<[f64; 2]> = Vec::new();
                         let flush = |run: &mut Vec<[f64; 2]>, p: &mut egui_plot::PlotUi| {
                             if run.len() > 1 {
-                                let mut l = Line::new("", PlotPoints::from(std::mem::take(run))).color(c).width(1.5);
+                                let mut l = crate::plots::line_of("", std::mem::take(run), c, 1.5);
                                 if dashed {
                                     l = l.style(egui_plot::LineStyle::Dashed { length: 6.0 });
                                 }
@@ -634,11 +634,7 @@ impl StabilityPage {
                         paint("mass.1")
                     };
                     p.points(
-                        Points::new("", vec![[sv.rpm[i], sv.zeta[i]]])
-                            .color(c)
-                            .radius(4.5)
-                            .filled(forward)
-                            .allow_hover(false),
+                        crate::plots::dots_of("", vec![[sv.rpm[i], sv.zeta[i]]], c, 4.5, forward).allow_hover(false),
                     );
                 }
                 let _ = lin;
@@ -733,13 +729,13 @@ impl StabilityPage {
                 mesh.add_triangle(i0, i0 + 2, i0 + 3);
             }
             painter.add(Shape::mesh(mesh));
-            painter.add(Shape::line(pts, Stroke::new(1.0, strong)));
+            painter.add(Shape::line(pts, crate::look::stroke(1.0, strong)));
         }
         if n > 0 {
             let one: Vec<egui::Pos2> = wv.one_x.iter().zip(&wv.t).map(|(f, t)| at(*f, *t)).collect();
             let half: Vec<egui::Pos2> = wv.one_x.iter().zip(&wv.t).map(|(f, t)| at(f / 2.0, *t)).collect();
-            painter.add(Shape::line(one, Stroke::new(2.0, force)));
-            painter.extend(Shape::dashed_line(&half, Stroke::new(1.5, force), 6.0, 4.0));
+            painter.add(Shape::line(one, crate::look::stroke(2.0, force)));
+            painter.extend(Shape::dashed_line(&half, crate::look::stroke(1.5, force), 6.0, 4.0));
         }
         rich::tip(response.response, WATERFALL_TIP);
         let text = if n == 0 {

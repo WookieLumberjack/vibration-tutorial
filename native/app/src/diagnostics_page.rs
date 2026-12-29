@@ -842,7 +842,7 @@ impl DiagnosticsPage {
                                 ]),
                             )
                             .fill_color(band_color.gamma_multiply(0.15))
-                            .stroke(egui::Stroke::new(2.0, band_color)),
+                            .stroke(crate::look::stroke(2.0, band_color)),
                         );
                     }
                     p.line(line("", &spec, paint("mass.0"), 1.2, (false, true)));

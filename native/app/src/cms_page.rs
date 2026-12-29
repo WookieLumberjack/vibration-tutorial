@@ -22,7 +22,7 @@
 use std::collections::HashMap;
 
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Sense, Stroke, Vec2};
-use egui_plot::{HLine, LineStyle, MarkerShape, PlotPoints, Points, Text, VLine};
+use egui_plot::{HLine, LineStyle, MarkerShape, Points, Text, VLine};
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
 use vib_models::cms_views::{
@@ -657,7 +657,7 @@ fn schematic_ui(ui: &mut egui::Ui, view: &SchematicView, paint: &dyn Fn(&str) ->
         crate::shown::record("label", &rich::plain(s));
         painter.galley(pos, galley, color);
     };
-    painter.line_segment([at(0.0, -0.35), at(0.0, 0.35)], Stroke::new(4.0, structure));
+    painter.line_segment([at(0.0, -0.35), at(0.0, 0.35)], crate::look::stroke(4.0, structure));
     for band in &view.bands {
         let color = paint(&band.role);
         let r = Rect::from_two_pos(at(band.x0, band.y0), at(band.x1, band.y1));
@@ -669,7 +669,12 @@ fn schematic_ui(ui: &mut egui::Ui, view: &SchematicView, paint: &dyn Fn(&str) ->
             r.left_bottom(),
             r.left_top(),
         ];
-        painter.extend(egui::Shape::dashed_line(&corners, Stroke::new(1.5, color), 6.0, 4.0));
+        painter.extend(egui::Shape::dashed_line(
+            &corners,
+            crate::look::stroke(1.5, color),
+            6.0,
+            4.0,
+        ));
         if band.above {
             text(&band.label, band.x0, band.y1, color, Align2::LEFT_BOTTOM);
         } else {
@@ -683,7 +688,7 @@ fn schematic_ui(ui: &mut egui::Ui, view: &SchematicView, paint: &dyn Fn(&str) ->
             .into_iter()
             .map(|(x, y)| at(x, y))
             .collect();
-        painter.line(pts, Stroke::new(2.0, paint(&view.springs[i])));
+        painter.line(pts, crate::look::stroke(2.0, paint(&view.springs[i])));
         right_prev = xc + MASS_WIDTH / 2.0;
         let master = view.boundary.contains(&i);
         let fill = paint(&format!("mass.{i}"));
@@ -692,7 +697,7 @@ fn schematic_ui(ui: &mut egui::Ui, view: &SchematicView, paint: &dyn Fn(&str) ->
         painter.rect_stroke(
             r,
             0.0,
-            Stroke::new(if master { 4.0 } else { 1.0 }, structure),
+            crate::look::stroke(if master { 4.0 } else { 1.0 }, structure),
             egui::StrokeKind::Middle,
         );
         text(
@@ -711,7 +716,7 @@ fn schematic_ui(ui: &mut egui::Ui, view: &SchematicView, paint: &dyn Fn(&str) ->
     let force = paint("force");
     let y = 0.28;
     let (a, b) = (at(n + MASS_WIDTH / 2.0, y), at(n + 0.6, y));
-    painter.line_segment([a, Pos2::new(b.x - 10.0, b.y)], Stroke::new(3.0, force));
+    painter.line_segment([a, Pos2::new(b.x - 10.0, b.y)], crate::look::stroke(3.0, force));
     painter.add(egui::Shape::convex_polygon(
         vec![b, Pos2::new(b.x - 12.0, b.y - 5.0), Pos2::new(b.x - 12.0, b.y + 5.0)],
         force,
@@ -746,13 +751,7 @@ fn markers(c: &ViewCurve, logs: (bool, bool), paint: &dyn Fn(&str) -> Color32) -
         _ => return None,
     };
     let pts: Vec<[f64; 2]> = crate::plots::points(&curve_of(c), logs.0, logs.1);
-    Some(
-        Points::new("", PlotPoints::from(pts))
-            .shape(shape)
-            .radius(if c.filled { 4.5 } else { 5.5 })
-            .filled(c.filled)
-            .color(paint(&c.role)),
-    )
+    Some(crate::plots::dots_of("", pts, paint(&c.role), if c.filled { 4.5 } else { 5.5 }, c.filled).shape(shape))
 }
 
 /// The picked mode, true and reduced, and a component drawn over it (`ComparisonPlots.set_shape`).
@@ -844,11 +843,14 @@ fn convergence_ui(ui: &mut egui::Ui, view: &ConvergenceView, height: f32, paint:
         .now
         .iter()
         .map(|c| {
-            Points::new("", PlotPoints::from(crate::plots::points(&curve_of(c), false, true)))
-                .shape(MarkerShape::Circle)
-                .radius(7.5)
-                .filled(false)
-                .color(paint(&c.role))
+            crate::plots::dots_of(
+                "",
+                crate::plots::points(&curve_of(c), false, true),
+                paint(&c.role),
+                7.5,
+                false,
+            )
+            .shape(MarkerShape::Circle)
         })
         .collect();
     let first = view.ticks.first().copied().unwrap_or(0) as f64;
@@ -918,12 +920,7 @@ fn basis_ui(ui: &mut egui::Ui, view: &BasisView, paint: &dyn Fn(&str) -> Color32
                                 );
                             }
                             p.line(line("", &curve, color, 2.0, (false, false)));
-                            p.points(
-                                Points::new("", PlotPoints::from(dots))
-                                    .radius(3.5)
-                                    .filled(true)
-                                    .color(color),
-                            );
+                            p.points(crate::plots::dots_of("", dots, color, 3.5, true));
                         });
                     // its axes unnamed (masses along, a shape's size up), the column's title names it (#950 B7)
                     crate::plots::named(&shown.response, &format!("Column {title}"));

@@ -117,6 +117,9 @@ fn a_run_goes_up_and_down_and_its_fits_find_the_critical() {
     h.state_mut().state.method = Method::Circle;
     h.run();
     h.get_by_label("The circle fit's polar plot");
+    // a polar plot has the plots' right-click menu too (#950 U3-3)
+    let csv = crate::helpers::copied_csv(&mut h, "The circle fit's polar plot");
+    assert!(csv.lines().count() > 3, "the fit's points copied: {csv}");
 }
 
 #[test]

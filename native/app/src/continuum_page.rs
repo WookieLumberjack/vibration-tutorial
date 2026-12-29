@@ -19,7 +19,7 @@
 use std::collections::HashMap;
 use std::time::Instant;
 
-use eframe::egui::{self, Align2, Color32, Pos2, Stroke};
+use eframe::egui::{self, Align2, Color32, Pos2};
 use egui_plot::{HLine, LineStyle, MarkerShape, PlotBounds, PlotPoint, PlotPoints, PlotTransform, Text, VLine};
 use serde_json::Value;
 use vib_models::continuum::{End, Kind, ends};
@@ -744,9 +744,7 @@ impl ContinuumPage {
     fn strip(&mut self, ui: &mut egui::Ui, h: f32, paint: &dyn Fn(&str) -> Color32) {
         let sv = view::strip_view(&self.history, &self.live);
         let (x0, x1) = sv.span;
-        let pts = |y: &[f64]| -> PlotPoints<'static> {
-            PlotPoints::from(sv.t.iter().zip(y).map(|(a, b)| [*a, *b]).collect::<Vec<_>>())
-        };
+        let pts = |y: &[f64]| -> Vec<[f64; 2]> { sv.t.iter().zip(y).map(|(a, b)| [*a, *b]).collect() };
         let top = sv
             .continuum
             .iter()
@@ -760,9 +758,9 @@ impl ContinuumPage {
         let scrub_at = self.scrub;
         let r = still(ui, "continuum strip", h, "Time (s)", &sv.label).show(ui, move |p| {
             p.set_plot_bounds(PlotBounds::from_min_max([x0, -top], [x1, top]));
-            p.line(egui_plot::Line::new("", continuum).color(strong).width(1.5));
+            p.line(crate::plots::line_of("", continuum, strong, 1.5));
             if let Some(m) = mesh {
-                p.line(egui_plot::Line::new("", m).color(mode0).width(1.5));
+                p.line(crate::plots::line_of("", m, mode0, 1.5));
             }
             for e in &edits {
                 p.vline(
@@ -944,24 +942,18 @@ impl ContinuumPage {
                 pu.set_plot_bounds(PlotBounds::from_min_max([-pad, -2.1 * ROW], [l + pad, 2.1 * ROW]));
                 // where the time strip follows
                 pu.line(
-                    egui_plot::Line::new("", PlotPoints::from(vec![[probe_x, -2.0 * ROW], [probe_x, 2.0 * ROW]]))
-                        .color(faint)
-                        .width(1.0)
+                    crate::plots::drawn_line(vec![[probe_x, -2.0 * ROW], [probe_x, 2.0 * ROW]], faint, 1.0)
                         .style(LineStyle::Dotted { spacing: 3.0 }),
                 );
                 for y in [ROW, -ROW] {
                     pu.line(
-                        egui_plot::Line::new("", PlotPoints::from(vec![[0.0, y], [l, y]]))
-                            .color(faint)
-                            .width(1.0)
+                        crate::plots::drawn_line(vec![[0.0, y], [l, y]], faint, 1.0)
                             .style(LineStyle::Dashed { length: 5.0 }),
                     );
                 }
                 if let Some(j) = bv.joint {
                     pu.line(
-                        egui_plot::Line::new("", PlotPoints::from(vec![[j, -2.0 * ROW], [j, 2.0 * ROW]]))
-                            .color(muted)
-                            .width(1.0)
+                        crate::plots::drawn_line(vec![[j, -2.0 * ROW], [j, 2.0 * ROW]], muted, 1.0)
                             .style(LineStyle::Dotted { spacing: 3.0 }),
                     );
                 }
@@ -972,41 +964,31 @@ impl ContinuumPage {
                 if bv.axial {
                     let (_, now) = view::sections(&bv, g);
                     let half = 0.35 * ROW;
-                    pu.line(
-                        egui_plot::Line::new("", PlotPoints::from(vec![[0.0, ROW - half], [l, ROW - half]]))
-                            .color(strong)
-                            .width(2.5),
-                    );
-                    pu.line(
-                        egui_plot::Line::new("", PlotPoints::from(vec![[0.0, ROW + half], [l, ROW + half]]))
-                            .color(strong)
-                            .width(1.5),
-                    );
+                    pu.line(crate::plots::drawn_line(
+                        vec![[0.0, ROW - half], [l, ROW - half]],
+                        strong,
+                        2.5,
+                    ));
+                    pu.line(crate::plots::drawn_line(
+                        vec![[0.0, ROW + half], [l, ROW + half]],
+                        strong,
+                        1.5,
+                    ));
                     for x in now {
-                        pu.line(
-                            egui_plot::Line::new("", PlotPoints::from(vec![[x, ROW - half], [x, ROW + half]]))
-                                .color(strong)
-                                .width(1.5),
-                        );
+                        pu.line(crate::plots::drawn_line(
+                            vec![[x, ROW - half], [x, ROW + half]],
+                            strong,
+                            1.5,
+                        ));
                     }
                     let mx: Vec<f64> = bv.nodes.iter().zip(&bv.w).map(|(n, w)| n + g * w).collect();
                     let row = vec![-ROW; mx.len()];
-                    pu.line(egui_plot::Line::new("", pts(&mx, &row)).color(mode0).width(1.5));
+                    pu.line(crate::plots::drawn_line(pts(&mx, &row), mode0, 1.5));
                     for (keep, fill, r) in [(&light, mode0, 4.5), (&bv.heavy, mode1, 6.5)] {
                         let xs = pick(&mx, keep);
                         let ys = vec![-ROW; xs.len()];
-                        pu.points(
-                            egui_plot::Points::new("", pts(&xs, &ys))
-                                .radius(r)
-                                .filled(true)
-                                .color(fill),
-                        );
-                        pu.points(
-                            egui_plot::Points::new("", pts(&xs, &ys))
-                                .radius(r)
-                                .filled(false)
-                                .color(structure),
-                        );
+                        pu.points(crate::plots::drawn_dots(pts(&xs, &ys), fill, r, true));
+                        pu.points(crate::plots::drawn_dots(pts(&xs, &ys), structure, r, false));
                     }
                 } else {
                     let y: Vec<f64> = bv.u.iter().map(|u| ROW + g * u).collect();
@@ -1014,73 +996,44 @@ impl ContinuumPage {
                         Some(j) => {
                             let near: Vec<bool> = bv.x.iter().map(|x| *x <= j + 1e-12).collect();
                             let far: Vec<bool> = near.iter().map(|n| !n).collect();
-                            pu.line(
-                                egui_plot::Line::new("", pts(&pick(&bv.x, &near), &pick(&y, &near)))
-                                    .color(strong)
-                                    .width(2.5),
-                            );
-                            pu.line(
-                                egui_plot::Line::new("", pts(&pick(&bv.x, &far), &pick(&y, &far)))
-                                    .color(strong)
-                                    .width(5.0),
-                            );
+                            pu.line(crate::plots::drawn_line(
+                                pts(&pick(&bv.x, &near), &pick(&y, &near)),
+                                strong,
+                                2.5,
+                            ));
+                            pu.line(crate::plots::drawn_line(
+                                pts(&pick(&bv.x, &far), &pick(&y, &far)),
+                                strong,
+                                5.0,
+                            ));
                         }
-                        None => pu.line(egui_plot::Line::new("", pts(&bv.x, &y)).color(strong).width(2.5)),
+                        None => pu.line(crate::plots::drawn_line(pts(&bv.x, &y), strong, 2.5)),
                     }
                     let curve: Vec<f64> = bv.curve.iter().map(|c| -ROW + g * c).collect();
-                    pu.line(
-                        egui_plot::Line::new("", pts(&bv.curve_x, &curve))
-                            .color(mode0)
-                            .width(1.5),
-                    );
+                    pu.line(crate::plots::drawn_line(pts(&bv.curve_x, &curve), mode0, 1.5));
                     let w: Vec<f64> = bv.w.iter().map(|w| -ROW + g * w).collect();
                     for (keep, fill, r) in [(&light, mode0, 3.5), (&bv.heavy, mode1, 5.5)] {
                         let xs = pick(&bv.nodes, keep);
                         let ys = pick(&w, keep);
-                        pu.points(
-                            egui_plot::Points::new("", pts(&xs, &ys))
-                                .radius(r)
-                                .filled(true)
-                                .color(fill),
-                        );
-                        pu.points(
-                            egui_plot::Points::new("", pts(&xs, &ys))
-                                .radius(r)
-                                .filled(false)
-                                .color(structure),
-                        );
+                        pu.points(crate::plots::drawn_dots(pts(&xs, &ys), fill, r, true));
+                        pu.points(crate::plots::drawn_dots(pts(&xs, &ys), structure, r, false));
                     }
                 }
                 for seg in &ends {
-                    pu.line(
-                        egui_plot::Line::new("", PlotPoints::from(vec![seg[0], seg[1]]))
-                            .color(muted)
-                            .width(1.5),
-                    );
+                    pu.line(crate::plots::drawn_line(vec![seg[0], seg[1]], muted, 1.5));
                 }
                 let mut grips = vec![[l, 0.0]];
                 if let Some(j) = bv.joint {
                     grips.push([j, 0.0]);
                 }
-                pu.points(
-                    egui_plot::Points::new("", PlotPoints::from(grips))
-                        .radius(6.5)
-                        .filled(false)
-                        .color(force),
-                );
+                pu.points(crate::plots::drawn_dots(grips, force, 6.5, false));
                 if let Some(h) = bv.held {
                     let y = if bv.axial {
                         ROW
                     } else {
                         ROW + g * vib_models::periodic::interp(h, &bv.x, &bv.u)
                     };
-                    pu.points(
-                        egui_plot::Points::new("", PlotPoints::from(vec![[h, y]]))
-                            .radius(6.0)
-                            .shape(MarkerShape::Down)
-                            .filled(true)
-                            .color(force),
-                    );
+                    pu.points(crate::plots::drawn_dots(vec![[h, y]], force, 6.0, true).shape(MarkerShape::Down));
                 }
                 pu.text(
                     Text::new("", PlotPoint::new(0.0, 2.0 * ROW), "Continuum")
@@ -1184,7 +1137,7 @@ impl ContinuumPage {
         if let At::Point(x, y) = view::pluck_at(&self.state) {
             // where the time strip follows
             let at = response.transform.position_from_point(&PlotPoint::new(x, y));
-            painter.circle_stroke(at, 4.0, egui::Stroke::new(1.5, paint("strong")));
+            painter.circle_stroke(at, 4.0, crate::look::stroke(1.5, paint("strong")));
         }
         rich::tip(response.response.clone(), &self.tip("plate"));
         plots::named(&response.response, PLATE_NAME);
@@ -1254,7 +1207,7 @@ impl ContinuumPage {
             }
         }
         // the nodal lines: u = 0 by marching squares over the grid's cells
-        let stroke = Stroke::new(2.0, paint("strong"));
+        let stroke = crate::look::stroke(2.0, paint("strong"));
         let cross = |a: (f64, f64, f64), b: (f64, f64, f64)| -> (f64, f64) {
             let t = a.2 / (a.2 - b.2);
             (a.0 + t * (b.0 - a.0), a.1 + t * (b.1 - a.1))
@@ -1291,11 +1244,11 @@ impl ContinuumPage {
         } else {
             vec![at(0.0, 0.0), at(pv.a, 0.0), at(pv.a, pv.b), at(0.0, pv.b), at(0.0, 0.0)]
         };
-        painter.add(egui::Shape::line(outline, Stroke::new(1.5, paint("muted"))));
+        painter.add(egui::Shape::line(outline, crate::look::stroke(1.5, paint("muted"))));
         let force = paint("force");
         if let Some((x, y)) = pv.drive {
             let p = at(x, y);
-            let s = Stroke::new(2.5, force);
+            let s = crate::look::stroke(2.5, force);
             painter.line_segment([p - egui::vec2(8.0, 0.0), p + egui::vec2(8.0, 0.0)], s);
             painter.line_segment([p - egui::vec2(0.0, 8.0), p + egui::vec2(0.0, 8.0)], s);
         }
@@ -1330,10 +1283,7 @@ impl ContinuumPage {
                 .collect();
         let name = if c.dashed { String::new() } else { c.name.clone() };
         // no band: egui_plot draws a line whose x never falls as a band, which fills a staircase's steps
-        let line = egui_plot::Line::new(name, PlotPoints::from(pts))
-            .color(color)
-            .width(width)
-            .allow_band(false);
+        let line = crate::plots::line_of(&name, pts, color, width).allow_band(false);
         if c.dashed {
             line.style(LineStyle::Dashed { length: 6.0 })
         } else {
@@ -1387,20 +1337,9 @@ impl ContinuumPage {
                     p.line(line);
                 }
                 for (pts, c, filled) in marks {
-                    p.points(
-                        egui_plot::Points::new("", PlotPoints::from(pts.clone()))
-                            .radius(4.5)
-                            .filled(filled)
-                            .color(c)
-                            .shape(MarkerShape::Circle),
-                    );
+                    p.points(crate::plots::dots_of("", pts.clone(), c, 4.5, filled).shape(MarkerShape::Circle));
                     if !filled {
-                        p.points(
-                            egui_plot::Points::new("", PlotPoints::from(pts))
-                                .radius(4.5)
-                                .filled(false)
-                                .color(c),
-                        );
+                        p.points(crate::plots::dots_of("", pts, c, 4.5, false));
                     }
                 }
                 p.hline(HLine::new("", freq).color(force).width(2.0));
@@ -1483,12 +1422,7 @@ impl ContinuumPage {
                 }
                 for (line, pts, col) in lines {
                     p.line(line);
-                    p.points(
-                        egui_plot::Points::new("", PlotPoints::from(pts))
-                            .radius(2.5)
-                            .filled(true)
-                            .color(col),
-                    );
+                    p.points(crate::plots::dots_of("", pts, col, 2.5, true));
                 }
                 let r = p.response();
                 r.clicked().then(|| p.pointer_coordinate()).flatten()
@@ -1532,12 +1466,7 @@ impl ContinuumPage {
                 }
                 for (line, pts, col) in conv {
                     p.line(line);
-                    p.points(
-                        egui_plot::Points::new("", PlotPoints::from(pts))
-                            .radius(2.5)
-                            .filled(true)
-                            .color(col),
-                    );
+                    p.points(crate::plots::dots_of("", pts, col, 2.5, true));
                 }
             });
         rich::tip(response.response.clone(), &self.tip("errors"));

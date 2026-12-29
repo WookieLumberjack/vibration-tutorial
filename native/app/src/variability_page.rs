@@ -27,7 +27,7 @@ use std::collections::{HashMap, VecDeque};
 use std::time::Instant;
 
 use eframe::egui::{self, Color32, Stroke};
-use egui_plot::{Bar, BarChart, HLine, LineStyle, MarkerShape, PlotPoints, Points, Polygon, VLine};
+use egui_plot::{Bar, BarChart, HLine, LineStyle, MarkerShape, PlotPoints, Polygon, VLine};
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
 use vib_models::free_body::ArrowScale;
@@ -940,13 +940,9 @@ impl VariabilityPage {
             .show(ui, |p| {
                 p.set_plot_bounds_y(0.0..=(n + 1.0));
                 p.points(dots("tuned", &mv.pn_tuned, grey, 4.5, false, lin));
-                crate::shown::record("series", "this ring"); // a name shows only in a legend
                 p.points(
-                    Points::new("this ring", PlotPoints::from(pairs(&mv.pn_mistuned)))
-                        .shape(MarkerShape::Square)
-                        .radius(4.5)
-                        .filled(true)
-                        .color(mass),
+                    crate::plots::dots_of("this ring", pairs(&mv.pn_mistuned), mass, 4.5, true)
+                        .shape(MarkerShape::Square),
                 );
                 p.points(dots("", &mv.now, paint("force"), 7.5, false, lin));
             });
@@ -998,11 +994,8 @@ impl VariabilityPage {
                 p.points(dots("", &fv.mean, mass, 2.5, true, logs));
                 p.line(line("worst pattern", &fv.top, grey, 2.0, logs));
                 p.points(
-                    Points::new("", PlotPoints::from(crate::plots::points(&fv.top, true, false)))
-                        .shape(MarkerShape::Up)
-                        .radius(3.0)
-                        .filled(true)
-                        .color(grey),
+                    crate::plots::dots_of("", crate::plots::points(&fv.top, true, false), grey, 3.0, true)
+                        .shape(MarkerShape::Up),
                 );
                 // in the legend even tuned, where there's no point (`dots` draws an empty series as a placeholder)
                 p.points(dots("this ring", &fv.now, paint("force"), 7.0, true, logs));
