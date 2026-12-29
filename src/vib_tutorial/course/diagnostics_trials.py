@@ -26,7 +26,7 @@ from .links import load_notes, page_link
 from .trials_text import trials_html
 
 PAGE = "diagnostics_page"
-TAB_RUNUP, TAB_GEAR, TAB_SHAFT, TAB_THEORY = range(4)
+TAB_RUNUP, TAB_GEAR, TAB_SHAFT = range(3)
 VIEW_WHOLE, VIEW_MESH, VIEW_CEPSTRUM = range(3)
 VIEWS = ("Whole spectrum", "Round the mesh", "Cepstrum")
 GEAR_FAULTS = tuple(GearFault)

@@ -23,7 +23,7 @@ from .rotor_practice import CLASSIC, STAYS, RotorSetup
 from .rotor_practice import PROBLEMS as ROTOR_PROBLEMS
 from .trials_text import trials_html
 
-TAB_RESPONSE, TAB_CAMPBELL, TAB_BALANCING, TAB_THEORY = range(4)
+TAB_RESPONSE, TAB_CAMPBELL, TAB_BALANCING = range(3)
 PLAYBACK = (0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 1.0)
 REAL_TIME = PLAYBACK.index(1.0)
 OFF_CENTER, OVERHUNG, ANISOTROPIC, LONG = (
@@ -40,7 +40,6 @@ TWO_PLANES = (0.1, 0.9)  # the two-plane trial's planes, as shares of the span
 STATION_NAMES = ("Bearing A", "Disk", "Midspan", "Bearing B")
 PROBES = ("x", "y")
 PROBE_NAMES = ("x, sideways", "y, up and down")
-PLANES = (1, 2)
 PLANE_NAMES = ("One plane, the disk", "Two planes, near the bearings")
 
 TIPS = {

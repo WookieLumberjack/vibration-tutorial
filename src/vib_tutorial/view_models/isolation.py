@@ -48,7 +48,6 @@ RATIOS = np.geomspace(0.1, 20.0, 1500)
 CHART_SPEEDS = np.geomspace(5.0, 200.0, 200)  # Hz on the design chart
 CHART_LEVELS = (0.5, 0.8, 0.9, 0.95, 0.99)
 TAB_T, TAB_FORCE, TAB_CHART = range(3)
-T_RANGE = (-4.0, math.log10(30.0))  # the transmissibility plot's y range, as log10
 START_RUN, START_RUN_UP = range(2)  # a trial's start: at speed from rest, or run up from standstill over `ramp`
 SWEEP_SPAN = (0.4, 5.0)  # × f_n: a sweep's speeds
 SWEEP_POINTS = 12

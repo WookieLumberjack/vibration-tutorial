@@ -42,11 +42,6 @@ TAB_AXES, TAB_COMPONENTS, TAB_ENERGY, TAB_ORIENTATION = range(4)
 SHAPES = tuple(Shape)
 PATHS = ("In space", "On the body", "Both", "None")  # where the view traces ω's direction
 PATH_SPACE, PATH_BODY, PATH_BOTH, PATH_NONE = range(4)
-SPIN_AXES = ("Principal axis 1 (least I)", "Principal axis 2 (middle I)", "Principal axis 3 (greatest I)")
-KICKS = ("About space's X", "About space's Y", "About space's Z", "About the body's x", "About the body's y",
-         "About the body's z")  # fmt: skip
-DRIFT_STEPS = (("1/20 of a turn", 20), ("1/50 of a turn", 50))
-DRIFT_SPANS = (5.0, 10.0, 20.0)  # s
 SNAP_DEGREES = 4.0  # a frame turned this near the principal axes clicks onto them
 KICK_GAIN = 2.0  # 1/s: a drag on the body kicks it with this times its mass times r × the drag (N·m·s)
 SIDE_RANGE = (0.01, 1.0)  # m, the boxes' range

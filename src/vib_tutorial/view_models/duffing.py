@@ -56,27 +56,12 @@ SPANS = {FREE: (0.6, 1.9), DRIVE: (0.6, 1.9), PUMP: (1.5, 2.6)}  # the frequenci
 CHART_RATIOS = np.linspace(0.3, 4.0, 186)  # Ω / ω_n across the Ince–Strutt chart
 CHART_DEPTHS = np.linspace(0.0, 1.0, 61)  # μ up it
 CHART_STEPS = 300  # RK4 steps per pump period for its Floquet multipliers
-GROWTH_TOP = 0.15  # σ / ω_n where the chart's color saturates
 JUMP_FLOOR = 0.05  # of the pumped curve's peak: a swing smaller than this is rest, to the jump detector
 SECTION_POINTS = 4000  # Poincaré dots kept
-PHASE_CYCLES = 3  # drive cycles of path in the phase plane (a free swing's: its natural periods)
 GRIPS = {
     "mass": Grip("mass", 0.05, 50.0),
     "stiffness": Grip("stiffness", 10.0, 1e4),
     "damping": Grip("damping", 0.01, 100.0, zero_below=0.011),
-}
-
-# The response plot's legend entries, by key: the page maps each to its item.
-LEGEND = {
-    "points": "Landed by dwelling",
-    "earlier": "Before a change",
-    "up": "Sweeping up",
-    "down": "Sweeping down",
-    "bone": "A free swing's cycles",
-    "stable": "Harmonic balance",
-    "unstable": "… unstable",
-    "backbone": "Backbone",
-    "linear": "Linear spring (k₃ = 0)",
 }
 
 

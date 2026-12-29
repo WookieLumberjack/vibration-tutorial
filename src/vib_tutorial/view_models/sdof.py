@@ -403,8 +403,3 @@ def pole_drag(
     other = held.real if abs(held.imag) <= POLE_SNAP * height else x
     other = min(other, -tiny)
     return p.mass * x * other, -p.mass * (x + other)
-
-
-def phase_plane(x: np.ndarray, v: np.ndarray, omega_n: float) -> Curve:
-    """The live path in the phase plane: velocity over ω<sub>n</sub> against displacement."""
-    return Curve(x, v / omega_n)

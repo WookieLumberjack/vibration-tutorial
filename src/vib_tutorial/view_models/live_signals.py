@@ -328,7 +328,6 @@ class LiveSignals:
         self._window = window(self.acquisition.window, self.acquisition.block)
         self.blocks = 0  # blocks taken since the restart
         self._next_hit = 0  # samples to the next block's start (auto hits)
-        self._started_hit = False
 
     def settle(self) -> None:
         """The tones' steady state now: the body, the sensor and the filters as they'd be after the tones had run

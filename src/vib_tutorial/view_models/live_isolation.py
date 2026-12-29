@@ -62,7 +62,6 @@ from .record import SampleBuffer
 from .recorder import PERIODS, TOLERANCE, Measurement
 
 MACHINE, FLOOR = range(2)  # what shakes
-SHAKING = ("The machine (its unbalance)", "The floor")
 FLOOR_AMPLITUDE = 1e-4  # m: the floor's motion when it shakes
 STEPS_PER_PERIOD = 40  # a period of the mounts' fastest mode
 STEPS_PER_TURN = 100  # a turn of the speed: the drive, linear between samples, is then within 0.04 % of a sine's

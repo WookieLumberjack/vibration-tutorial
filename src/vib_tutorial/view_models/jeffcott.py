@@ -176,16 +176,6 @@ def body(live: LiveRotor, at: float | None = None) -> Body:
     return Body(q, float(row[COL["phase"]]), trails, peak, float(row[COL["rpm"]]))
 
 
-def in_plane(drag: tuple[float, float], ex: tuple[float, float], ey: tuple[float, float]) -> complex:
-    """A drag on the screen as a displacement in the disk's plane (x + iy): `ex` and `ey` are where the view
-    draws the plane's x and y axes (screen units each); seen edge on, no push."""
-    A = np.array([[ex[0], ey[0]], [ex[1], ey[1]]])
-    if abs(np.linalg.det(A)) < 1e-6:
-        return 0j
-    x, y = np.linalg.solve(A, drag)
-    return complex(x, y)
-
-
 HAND_REACH = 0.5e-3  # m: a drag of SWING display units pushes as hard as holds the disk this far off
 
 

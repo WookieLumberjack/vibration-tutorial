@@ -233,10 +233,6 @@ class LiveBuilder(LiveRun):
         self.mark_change()
         return True
 
-    def clear_sweeps(self) -> None:
-        self.sweeps = []
-        self._new_sweep()
-
     # ------------------------------------------------------------- the state
     @property
     def t(self) -> float:

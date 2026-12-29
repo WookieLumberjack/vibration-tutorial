@@ -78,7 +78,6 @@ class SimTrial(ChainFields):
 
 
 COORDS = ("Physical", "Modal", "Energy", "Element forces")  # the strip chart's coordinates, as SimTrial.coords
-SPEEDS = (0.05, 0.1, 0.25, 0.5, 1.0, 2.0)  # the run's speeds, as SimTrial.speed
 
 
 def chain(t: SimTrial) -> ChainSystem:

@@ -63,7 +63,6 @@ TAB_MATRICES, TAB_SIZES = range(2)
 MASS, UNDAMPED, STATE, OWN = range(4)  # the bases, as BASES, then the reader's own
 BASIS_NAMES = ("Each mass: x and ẋ", "Modes of M and K: q and q̇", "State-space modes", "Your own: shapes you drag")
 REAL, COMPLEX = range(2)  # how the Matrices tab writes the basis: T's Re y and Im y, or Y's y and ȳ
-WRITTEN = ("Real: T, each pair Re y and Im y", "Complex: Y, each pair y and ȳ")
 STARTS = ("Mode 1 of M and K", "Mode 2 of M and K", "State-space mode 1", "State-space mode 2", "m₁ pulled")
 BUTTONS = 4  # the page's Start from buttons are STARTS' first four; m₁ pulled is a trial's own (the reader can pull m₁)
 START_REACH = 0.03  # m: a start pulls the farther mass this far
@@ -551,20 +550,6 @@ def _complex(z: complex) -> str:
     if not re:
         return f"{sig(im, 3)}i"
     return f"{sig(re, 3)} {'+' if im > 0 else '-'} {sig(abs(im), 3)}i"
-
-
-SHAPE_TITLES = (
-    "Each mass's pair as a shape",
-    "The modes of M and K as shapes",
-    "The state-space modes' shapes",
-    "Your own shapes",
-)
-SHAPE_KEYS = (  # under the box's title, which sets the box's least width: kept short, the key wraps
-    "m₁'s part along Re, m₂'s beside it.",
-    "m₁'s part along Re, m₂'s beside it.",
-    "m₁'s part along Re, m₂'s beside it. Dashed: the mode of M and K's.",
-    "Drag m₂'s arrow. Dashed: where it started.",
-)
 
 
 def pair_shapes(s: TwoMass, which: int, own: Own = None, written: int = REAL) -> tuple[PairShape, ...]:

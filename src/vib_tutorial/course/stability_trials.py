@@ -19,7 +19,7 @@ from .rotor_practice import CLASSIC, RotorSetup
 from .rotor_practice import PROBLEMS as ROTOR_PROBLEMS
 from .trials_text import trials_html
 
-TAB_STABILITY, TAB_WATERFALL, TAB_THEORY = range(3)
+TAB_STABILITY, TAB_WATERFALL = range(2)
 PLAYBACK = (0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 1.0)
 REAL_TIME = PLAYBACK.index(1.0)
 OIL_WHIRL, ASYMMETRIC, PARTIAL_RUB, FULL_RUB, SWIRL = (

@@ -39,8 +39,7 @@ from .random_vibration import ChainDrawing, chain_view
 from .text import fmt
 from .text import number as sig
 
-TAB_RAINFLOW, TAB_RANGES, TAB_DAMAGE, TAB_THEORY = range(4)
-SPEEDS = (0.02, 0.05, 0.1, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0)  # the run's, × real time
+TAB_RAINFLOW, TAB_RANGES, TAB_DAMAGE = range(3)
 BAND = (10.0, 250.0)  # Hz: the shaking's
 N_REF = 2e6  # the cycles the S–N curve's reference range is quoted at
 TRACE_PERIODS = 12  # of the bracket's lowest mode, on the trace

@@ -203,7 +203,6 @@ class Simulator:
         self._job: Future | None = None
         self._finish: Callable[[], tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] | None = None
         self._done: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray] | None = None
-        self.steps_time = 0.0  # s the worker took over the last advance's steps (0 if they ran in `start`)
         self.state = np.zeros(2 * system.n)
         self._A, self._B = state_space(system)
         self._fmax_natural = self._highest_natural_freq()
@@ -668,7 +667,6 @@ class Simulator:
         h = self.step_size()
         steps = min(MAX_STEPS_PER_ADVANCE, max(0, round(duration / h)))
         n = self.system.n
-        self.steps_time = 0.0
         base = self.force.settings.base
         if base != self._u_base:
             # The new kind of input starts from 0. A displaced ground snaps back,
@@ -730,7 +728,7 @@ class Simulator:
             return
         if self._job is not None:
             job, self._job = self._job, None
-            self.steps_time = job.result()
+            job.result()
         finish, self._finish = self._finish, None
         self._done = finish()
 

@@ -45,16 +45,10 @@ from . import torsional_figures
 from .links import load_notes, page_link
 from .trials_text import trials_html
 
-TAB_CRITICALS, TAB_MODES, TAB_THEORY = range(3)
+TAB_CRITICALS, TAB_MODES = range(2)
 PLAYBACK = (0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 1.0, 2.0)
 REAL_TIME = PLAYBACK.index(1.0)
 MARGIN = 10.0  # % either side of the running speed a critical should stay out of (API 617's 10 %)
-MOTOR_KINDS = (MotorKind.DRIVE, MotorKind.INDUCTION, MotorKind.SYNCHRONOUS)
-MOTOR_NAMES = {
-    MotorKind.DRIVE: "A drive, set to a speed",
-    MotorKind.INDUCTION: "Induction, direct on line",
-    MotorKind.SYNCHRONOUS: "Synchronous, started on its cage",
-}
 FAN_NAME, COMPRESSOR_NAME, GENSET_NAME = (p.name for p in PRESETS)
 
 

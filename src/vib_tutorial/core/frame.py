@@ -84,7 +84,6 @@ _FIXED = {
     Support.GUIDED_Y: (True, False, True),
     Support.NO_TURN: (False, False, True),
 }
-SUPPORTS = tuple(Support)
 
 
 class Kind(Enum):

@@ -211,9 +211,6 @@ class Launch(enum.Enum):
     SET = "Set φ' below"
 
 
-LAUNCHES = tuple(Launch)
-
-
 class Path(enum.Enum):
     STEADY = "a circle: steady precession"
     WAVES = "waves: it precesses one way all the time"

@@ -38,10 +38,7 @@ from .text import number as sig
 
 TAB_ADDED, TAB_SLOSH, TAB_DAMPER = range(3)
 BODIES = lf.BODIES
-BODY_NAMES = ("A cylinder on a spring", "A tank, held still", "A tank on a structure")
-BODY_TABS = {CYLINDER: TAB_ADDED, TANK_HELD: TAB_SLOSH, TANK_ON: TAB_DAMPER}
 FLUIDS = lf.FLUIDS
-FLUID_NAMES = ("Water", "Air")
 MODES = (FREE, DRIVE)
 MODE_NAMES = ("Free: pluck it", "Drive the structure")
 RADIUS = 0.05  # m: the cylinder's
@@ -50,22 +47,10 @@ STRUCTURE_ZETA = 0.01
 FORCE = 2000.0  # N: the drive on the structure
 GAPS = np.linspace(0.0, 0.97, 200)  # R/R_o across the Added mass tab
 DENSITY_RATIOS = np.geomspace(0.1, 1e4, 200)  # ρ_s/ρ_f
-CA_SPAN = (0.5, 100.0)
-RATIO_SPAN = (0.0, 1.05)
 DEPTHS = np.geomspace(0.01, 3.0, 200)  # m, the Sloshing tab's
 DAMPER_SPAN = (0.6, 1.4)  # × the structure's frequency
-DAMPER_Y = (0.3, 100.0)
 GRIPS = lf.GRIPS
 TONNE = 1000.0
-
-# The Damper plot's legend entries, by key: the page maps each to its item.
-LEGEND = {
-    "points": "Landed by dwelling",
-    "earlier": "Before a change",
-    "with": "With the tank sloshing",
-    "bare": "Without its water",
-    "hartog": "Den Hartog's best peak",
-}
 
 
 @dataclass(frozen=True)

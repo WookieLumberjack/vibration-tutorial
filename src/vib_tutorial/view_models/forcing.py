@@ -223,8 +223,3 @@ def harmonics_view(h: Harmonics | None, osc: Oscillator, wave: Forcing, count: i
 
 def _ordinal(n: int) -> str:
     return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
-
-
-def stems(x: np.ndarray, y: np.ndarray, floor: float) -> tuple[np.ndarray, np.ndarray]:
-    """Vertical lines from `floor` up to each y, as pairs for connect="pairs"."""
-    return np.repeat(x, 2), np.column_stack([np.full(len(y), floor), y]).ravel()

@@ -37,8 +37,7 @@ from .plot import Curve
 from .text import fmt
 from .text import number as sig
 
-TAB_PSD, TAB_TRADE, TAB_HALF, TAB_THEORY = range(4)
-SPEEDS = (0.1, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0)  # the run's, × real time
+TAB_PSD, TAB_TRADE, TAB_HALF = range(3)
 BODY, TRAVEL, TYRE = range(3)  # the channels (`live_car.CHANNELS`)
 DAMPERS = np.geomspace(150.0, 10e3, 48)  # N·s/m, the Trade-off's
 SPRING_FACTORS = (0.5, 1.0, 2.0, 4.0)  # its springs, × the car's

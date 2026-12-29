@@ -25,7 +25,7 @@ from . import gyroscope_figures
 from .links import load_notes, page_link
 from .trials_text import trials_html
 
-TAB_PATH, TAB_PRECESSION, TAB_POTENTIAL, TAB_THEORY = range(4)
+TAB_PATH, TAB_PRECESSION, TAB_POTENTIAL = range(3)
 PLAYBACK = (0.02, 0.05, 0.1, 0.25, 0.5, 1.0, 2.0)
 REAL_TIME = PLAYBACK.index(1.0)
 
@@ -107,9 +107,6 @@ class Setting(enum.Enum):
     CUP = "Its tip in a cup"
     TABLE = "On a round tip, on a table"
     TIPPE = "A tippe top, on a table"
-
-
-SETTINGS = tuple(Setting)
 
 
 @dataclass(frozen=True)

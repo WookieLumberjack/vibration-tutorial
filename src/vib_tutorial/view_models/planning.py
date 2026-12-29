@@ -54,9 +54,8 @@ from .table import Cell
 from .text import fixed
 from .text import number as sig
 
-TAB_PLACEMENT, TAB_ODS, TAB_THEORY = range(3)
+TAB_PLACEMENT, TAB_ODS = range(2)
 METHODS = tuple(Method)
-SPEEDS = (0.3, 1.0, 3.0, 10.0, 30.0)
 TRACE_S = 10.0  # s of the run the trace shows
 COLORS = 8  # the themes' mode and mass colors
 FORCE = 1.0  # N, the operating force's amplitude
