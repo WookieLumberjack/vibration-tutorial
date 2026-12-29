@@ -33,7 +33,7 @@ pub fn inputs() -> Vec<&'static str> {
 
 /// The page's state, and a trial (see the module).
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default, deny_unknown_fields))]
 pub struct ShockState {
     pub name: String,
     pub note: String,

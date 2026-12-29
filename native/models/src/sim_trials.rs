@@ -19,7 +19,7 @@ pub const SPEEDS: [f64; 6] = [0.05, 0.1, 0.25, 0.5, 1.0, 2.0];
 /// The page's state (`simulation.SimTrial`): the chain element by element (or a preset's), the force or ground
 /// motion, and how the page shows it.
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default, deny_unknown_fields))]
 pub struct SimTrial {
     pub name: String,
     pub note: String,

@@ -91,7 +91,7 @@ impl Against {
 /// four mounts, the disc it carries, what the Frequencies tab plots against, the curves and theory drawn, the tab, and
 /// how a trial sets it going (`start`, or a mode it lets the box go in, `release`).
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default, deny_unknown_fields))]
 pub struct MountsTrial {
     pub name: String,
     pub note: String,

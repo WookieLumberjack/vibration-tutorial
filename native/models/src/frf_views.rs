@@ -113,7 +113,7 @@ impl Expansion {
 /// The page's state (`FrfTrial`): a chain (the uniform 4-mass one, its dampers and springs changed) and what to show
 /// of its H, and the Forces tab's measurement.
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default, deny_unknown_fields))]
 pub struct FrfTrial {
     pub name: String,
     pub note: String,

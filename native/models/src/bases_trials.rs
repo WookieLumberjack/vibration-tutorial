@@ -27,7 +27,7 @@ pub const COUPLED: f64 = 1e-3; // an off-diagonal under this of its diagonal's g
 /// two, the mode lines, the mass-weighted plane, Rayleigh's quotient on the One arrow tab, where a trial plucks
 /// from (m; (0, 0) at rest) and the tab.
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default, deny_unknown_fields))]
 pub struct BasesTrial {
     pub name: String,
     pub note: String,

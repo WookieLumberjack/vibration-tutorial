@@ -149,10 +149,50 @@ pub fn keys(mac: bool) -> Vec<Key> {
 }
 
 /// A page's trial read from its export (`vib_models::plain`): the state's defaults where the export leaves a field
-/// out. A trial that doesn't read is the export and the port disagreeing: it panics, which every page's tests catch.
+/// out, and an error on a key the state doesn't know (#950 R3-4). Its prediction (`predict`) is `trials::Ask`'s,
+/// set aside. A trial that doesn't read is the export and the port disagreeing: it panics, which every page's tests
+/// catch.
 pub fn trial<T: serde::de::DeserializeOwned>(v: &Value) -> T {
-    T::deserialize(v).unwrap_or_else(|e| {
+    read_without(v, &["predict"])
+}
+
+/// A trial read as `trial` reads it, into a state that holds neither its name nor its note (the page keeps them
+/// beside it).
+pub fn trial_state<T: serde::de::DeserializeOwned>(v: &Value) -> T {
+    read_without(v, &["predict", "name", "note"])
+}
+
+fn read_without<T: serde::de::DeserializeOwned>(v: &Value, beside: &[&str]) -> T {
+    let mut state = v.clone();
+    if let Some(fields) = state.as_object_mut() {
+        for k in beside {
+            fields.remove(*k);
+        }
+    }
+    T::deserialize(&state).unwrap_or_else(|e| {
         let name = v["name"].as_str().unwrap_or("?");
         panic!("the trial {name:?} doesn't read as {}: {e}", std::any::type_name::<T>())
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_trial_reads_its_keyword_named_fields_and_refuses_a_key_it_doesnt_know() {
+        // #950 R3-4: "static" and "fn" (Rust keywords, `static_mu` and `fn_` in Rust) were ignored quietly.
+        let belt: vib_models::self_trials::SelfState = trial(&json!({"name": "a", "static": 0.7, "predict": null}));
+        assert_eq!(belt.static_mu, 0.7);
+        let mode: vib_models::rotor_measurements_trials::MeasureState = trial(&json!({"fn": 1234.0}));
+        assert_eq!(mode.fn_, 1234.0);
+        let typo = std::panic::catch_unwind(|| {
+            trial::<vib_models::self_trials::SelfState>(&json!({"name": "a", "statik": 0.7}))
+        });
+        assert!(typo.is_err(), "an unknown key is the export and the port disagreeing");
+        let signals: vib_models::signals_views::SignalsState =
+            trial_state(&json!({"name": "a", "note": "b", "predict": null, "mass": 2.0}));
+        assert_eq!(signals.mass, 2.0, "a state without a name or note reads beside them");
+    }
 }

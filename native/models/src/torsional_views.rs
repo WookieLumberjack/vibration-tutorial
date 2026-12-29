@@ -108,12 +108,12 @@ pub fn preset_top_rpm(name: &str) -> f64 {
 /// its motor and the speed a drive is set to, the element picked (2i a disk, 2i + 1 the link after it), the order
 /// picked, the playback, the tab, and whether the theory shows.
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default, deny_unknown_fields))]
 pub struct TorsionalState {
     pub name: String,
     pub note: String,
     pub preset: String,
-    #[cfg_attr(feature = "serde", serde(skip))] // read by the page (`trial`)
+    #[cfg_attr(feature = "serde", serde(deserialize_with = "crate::plain::ignored"))] // read by the page (`trial`)
     pub train: Option<DriveTrain>,
     pub motor: MotorKind,
     pub rpm: f64,

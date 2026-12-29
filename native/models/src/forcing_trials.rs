@@ -25,7 +25,7 @@ crate::plain_by_index!(Start, [Start::Apply, Start::Wave]);
 /// harmonics the Harmonics tab shows, the tab, whether the theory is drawn, and how a trial sets it going (None: at
 /// rest).
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default, deny_unknown_fields))]
 pub struct ForcingTrial {
     pub name: String,
     pub note: String,

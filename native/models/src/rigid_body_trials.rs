@@ -110,7 +110,7 @@ impl Shape {
 
 /// The page's state: its trials, `practice_state()` and `load_setup` all use one.
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default, deny_unknown_fields))]
 pub struct RigidTrial {
     pub name: String,
     pub note: String,

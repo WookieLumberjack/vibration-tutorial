@@ -22,7 +22,7 @@ pub const SHAPE_WEIGHT: f64 = 0.1; // a shape residual against a relative freque
 
 /// The page's state, and a trial (see the module).
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default, deny_unknown_fields))]
 pub struct UpdatingState {
     pub name: String,
     pub note: String,

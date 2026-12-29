@@ -99,18 +99,19 @@ keyed!(Legs {
 
 /// The page's state (see the module). Lengths as the boxes show them: µm, mm.
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default, deny_unknown_fields))]
 pub struct MeasureState {
     pub name: String,
     pub note: String,
     pub system: System,
     /// rpm: a single mode's undamped natural frequency.
+    #[cfg_attr(feature = "serde", serde(rename = "fn"))] // the Python's name, a Rust keyword
     pub fn_: f64,
     /// %: its damping.
     pub zeta: f64,
     pub drive: Drive,
     /// A trial's rotor, loaded into the Rotor builder (None: the builder's, as it is).
-    #[cfg_attr(feature = "serde", serde(skip))] // read by the page (`trial`)
+    #[cfg_attr(feature = "serde", serde(deserialize_with = "crate::plain::ignored"))] // read by the page (`trial`)
     pub rotor: Option<Rotor>,
     /// Its top speed (None: the speed the builder heads for).
     pub top_rpm: Option<f64>,

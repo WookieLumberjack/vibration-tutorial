@@ -71,7 +71,7 @@ pub enum Changed {
 /// A trial from the exported JSON (`core/plain.py`'s form of `SignalsState`): its state, name and note.
 pub fn trial(v: &Value) -> (SignalsState, String, String) {
     let s = |k: &str| v[k].as_str().unwrap_or_default().to_string();
-    (crate::data::trial(v), s("name"), s("note"))
+    (crate::data::trial_state(v), s("name"), s("note"))
 }
 
 /// The spectrogram's picture as last made: what it was made from (the last block's time, how many, the theme).

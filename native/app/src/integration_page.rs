@@ -67,7 +67,7 @@ fn grip(name: &str) -> Grip {
 /// A trial from the exported JSON (`core/plain.py`'s form of `IntegrationTrial`): its state, name and note.
 pub fn trial(v: &Value) -> (IntegrationTrial, String, String) {
     let s = |k: &str| v[k].as_str().unwrap_or_default().to_string();
-    (crate::data::trial(v), s("name"), s("note"))
+    (crate::data::trial_state(v), s("name"), s("note"))
 }
 
 /// What a control changed this frame (`_on_field`'s groups).

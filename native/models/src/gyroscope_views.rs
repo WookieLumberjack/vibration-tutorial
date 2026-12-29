@@ -53,7 +53,7 @@ impl Setting {
 
 /// The page's state (`GyroTrial`, its prediction left to the trial box).
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default, deny_unknown_fields))]
 pub struct GyroState {
     pub name: String,
     pub note: String,

@@ -19,7 +19,7 @@ pub const TAB_THEORY: usize = 3;
 /// joints' damping, gravity, its angles), how a trial starts it (`pull1`, `pull2`: the block's x and the disc's s in
 /// mm, or θ₁ and θ₂ in degrees, let go from rest; both 0 at rest) and the tab.
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default, deny_unknown_fields))]
 pub struct DerivingTrial {
     pub name: String,
     pub note: String,

@@ -92,11 +92,11 @@ impl Start {
 
 /// The page's state (`BuilderState`).
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default, deny_unknown_fields))]
 pub struct BuilderState {
     pub name: String,
     pub note: String,
-    #[cfg_attr(feature = "serde", serde(skip))] // read by the page (`trial`)
+    #[cfg_attr(feature = "serde", serde(deserialize_with = "crate::plain::ignored"))] // read by the page (`trial`)
     pub rotor: Rotor,
     /// rpm: the speed it runs at, or heads for.
     pub rpm: f64,
@@ -107,7 +107,7 @@ pub struct BuilderState {
     pub mode: usize,
     pub tab: usize,
     /// The part tinted on the Assembly tab, its free body drawn.
-    #[cfg_attr(feature = "serde", serde(skip))] // read by the page (`trial`)
+    #[cfg_attr(feature = "serde", serde(deserialize_with = "crate::plain::ignored"))] // read by the page (`trial`)
     pub picked: Option<Selection>,
     pub matrix: Matrix,
     /// m: parts and cuts snap to it.

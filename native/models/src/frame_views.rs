@@ -153,9 +153,9 @@ impl Start {
 
 /// The page's state (`FrameState`), less its name, note and prediction (the export's).
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default, deny_unknown_fields))]
 pub struct FrameState {
-    #[cfg_attr(feature = "serde", serde(skip))] // read by the page (`trial`)
+    #[cfg_attr(feature = "serde", serde(deserialize_with = "crate::plain::ignored"))] // read by the page (`trial`)
     pub frame: Frame,
     pub mode: usize, // the mode picked (from 0)
     pub start: Start,

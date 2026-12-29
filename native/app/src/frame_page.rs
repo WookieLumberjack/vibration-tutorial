@@ -192,7 +192,7 @@ pub fn frame_of(v: &Value) -> Frame {
 /// A trial from the exported JSON (`core/plain.py`'s form of `FrameState`): its state, name and note.
 pub fn trial(v: &Value) -> (FrameState, String, String) {
     let s = |k: &str| v[k].as_str().unwrap_or_default().to_string();
-    let mut t: FrameState = crate::data::trial(v);
+    let mut t: FrameState = crate::data::trial_state(v);
     t.frame = frame_of(&v["frame"]);
     (t, s("name"), s("note"))
 }
