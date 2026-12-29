@@ -34,9 +34,23 @@ def _med_p95(frames: list[dict[str, str]], column: str) -> str:
     return f"{np.median(values):.1f} / {np.percentile(values, 95):.1f}" if values.size else ""
 
 
+def _rest(frames: list[dict[str, str]]) -> str:
+    """`median / 95th percentile` of each frame's rest, its interval less its work and its paint (#950 P3-2): the
+    present (the swap: on the CPU under a software renderer, so the fps fell with no column showing why) and any wait
+    for the frame cap or the display. A row's paint is the frame before's (eframe reports it a frame late), which a
+    stretch's median evens out."""
+    rest = [
+        float(f["interval_ms"]) - float(f["work_ms"]) - float(f["paint_ms"])
+        for f in frames
+        if f.get("interval_ms") and f.get("work_ms") and f.get("paint_ms")
+    ]
+    values = np.maximum(np.array(rest), 0.0)
+    return f"{np.median(values):.1f} / {np.percentile(values, 95):.1f}" if values.size else ""
+
+
 def summarize(frames: list[dict[str, str]], asked: float) -> str:
     if len(frames) < 2:
-        return f"| {len(frames)} frames | | | | | | | |"
+        return f"| {len(frames)} frames | | | | | | | | |"
     iv = np.array([float(f["interval_ms"]) for f in frames])
     iv = iv[np.isfinite(iv)]
     work = np.array([float(f["work_ms"]) for f in frames])
@@ -58,7 +72,7 @@ def summarize(frames: list[dict[str, str]], asked: float) -> str:
     return (
         f"| {fps:.1f} | {np.median(work):.1f} / {np.percentile(work, 95):.1f} "
         f"| {_med_p95(frames, 'step_ms')} | {_med_p95(frames, 'draw_ms')} "
-        f"| {np.median(paint):.1f} / {np.percentile(paint, 95):.1f} | {late:.0%} | {speed} |"
+        f"| {np.median(paint):.1f} / {np.percentile(paint, 95):.1f} | {_rest(frames)} | {late:.0%} | {speed} |"
     )
 
 
