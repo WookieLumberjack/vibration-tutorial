@@ -146,7 +146,7 @@ The course runs through 11 groups of pages, in the order the app's tabs take the
 - [The window](docs/the-window.md): the run bar, the course list, the notes, Practice, the themes and presenting
 - [The math, briefly](docs/the-math.md): the equations behind the Simulation page
 - [Code layout](docs/code-layout.md): the modules, the Rust kernels, and scripting the core
-- [The page standard](docs/page-standard.md): what every page meets (live body, free-body diagram, discovery first, the view-model template), and why
+- [The page standard](docs/page-standard.md): what every page meets (live body, free-body diagram, discovery first, plain data, the logic in the model), and why
 - [Contributing](CONTRIBUTING.md): setting up, the checks before a pull request, and adding a page
 - [Changelog](CHANGELOG.md): what changed in each release
 
