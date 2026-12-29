@@ -11,8 +11,6 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field, replace
 
-MAX_DOF = 8
-
 
 @dataclass(frozen=True)
 class Theme:
@@ -63,18 +61,9 @@ class Theme:
     marker_scale: float = 1.0  # every scatter marker's size times this
 
     @property
-    def energy_colors(self) -> dict[str, str]:
-        """Energy bars and curves: stored (kinetic, potential), and the ledger of energy in and out."""
-        return {**self.energy, "work": self.force}
-
-    @property
     def method(self) -> dict[str, str]:
         """Component mode synthesis methods, on the Substructuring page's comparison plot."""
         return {"craig-bampton": self.strong, "rubin": self.mode[1], "macneal": self.mode[3]}
-
-    def legend_brush(self) -> tuple[int, int, int, int]:
-        r, g, b = rgb(self.background)
-        return r, g, b, self.legend_alpha
 
 
 LIGHT = Theme(
@@ -319,11 +308,6 @@ def contrast(a: str, b: str) -> float:
     """WCAG contrast ratio of two #rrggbb colors (1 to 21)."""
     la, lb = sorted((luminance(a), luminance(b)), reverse=True)
     return (la + 0.05) / (lb + 0.05)
-
-
-def text_on(fill: str) -> str:
-    """Black or white, whichever reads better on `fill` (e.g. a mass's label)."""
-    return "#000000" if contrast(fill, "#000000") >= contrast(fill, "#ffffff") else "#ffffff"
 
 
 def role(name: str, theme: Theme | None = None) -> str:

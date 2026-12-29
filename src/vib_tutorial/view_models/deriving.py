@@ -43,11 +43,8 @@ from .text import number as sig
 
 TWO_PI = 2.0 * math.pi
 DISC, PENDULUM = range(2)
-SYSTEMS = ("A disc rolling on a sliding block", "A double pendulum")
 TAB_EQUATIONS, TAB_TWO_WAYS, TAB_ENERGY = range(3)
 SHAPES = tuple(Shape)
-COORDINATES = tuple(Coordinates)
-ANGLES = tuple(Angles)
 CONSTRAINT_SECONDS = 10.0  # the Two ways tab's plot of the constraint forces: the last this many seconds
 CONSTRAINT_POINTS = 1500  # at most this many samples of it worked out
 
@@ -93,11 +90,6 @@ def double_pendulum(t: DerivingTrial) -> DoublePendulum:
 
 def plucked(t: DerivingTrial) -> bool:
     return t.pull1 != 0 or t.pull2 != 0
-
-
-def wrapped_degrees(angle: float) -> float:
-    """An angle (rad) as the drawing shows it, in degrees within ±180 (a rod gone over the top comes round)."""
-    return math.degrees(math.atan2(math.sin(angle), math.cos(angle)))
 
 
 # ------------------------------------------------------------------ the numbers under the boxes

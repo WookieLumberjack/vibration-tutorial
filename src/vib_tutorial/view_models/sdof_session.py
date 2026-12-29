@@ -161,9 +161,6 @@ class SdofSession:
         self.sweep = rec.Sweep(freqs)
         return self.sweep.frequency
 
-    def stop_sweep(self) -> None:
-        self.sweep = None
-
     # ------------------------------------------------------------- the scrub
     def scrub(self, t: float, ghosted: bool) -> ScrubView:
         """The run at time `t`, read off the record (see the module)."""

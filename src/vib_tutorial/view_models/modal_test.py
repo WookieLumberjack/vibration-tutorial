@@ -63,12 +63,9 @@ from .plot import Curve
 from .text import fixed, fmt
 from .text import number as sig
 
-TAB_MEASUREMENT, TAB_MODES, TAB_STABILIZATION, TAB_THEORY = range(4)
-EXCITERS = tuple(Exciter)
+TAB_MEASUREMENT, TAB_MODES, TAB_STABILIZATION = range(3)
 WINDOWS = (Window.RECTANGULAR, Window.HANN, Window.FORCE_EXPONENTIAL)
-ESTIMATORS = tuple(Estimator)
 METHODS = tuple(Method)
-SPEEDS = (1.0, 3.0, 10.0, 30.0, 100.0)
 USUAL_WINDOW = {
     Exciter.HAMMER: Window.FORCE_EXPONENTIAL,
     Exciter.RANDOM: Window.HANN,

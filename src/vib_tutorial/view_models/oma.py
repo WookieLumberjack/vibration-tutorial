@@ -61,9 +61,8 @@ from .plot import Curve
 from .text import fixed, fmt
 from .text import number as sig
 
-TAB_SPECTRUM, TAB_MODES, TAB_STABILIZATION, TAB_THEORY = range(4)
+TAB_SPECTRUM, TAB_MODES, TAB_STABILIZATION = range(3)
 COLOURS = tuple(Colour)
-SPEEDS = (1.0, 3.0, 10.0, 30.0, 100.0, 300.0)
 STRIP_S = 20.0  # s of the run the strip shows
 TOP_S = 600.0  # s: the strip's scale fits the largest value over this long since the last change
 MODE_COLORS = 8  # the themes' mode colors

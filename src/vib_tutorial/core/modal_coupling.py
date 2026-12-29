@@ -54,7 +54,6 @@ from .model import ChainSystem, assemble_chain
 from .substructure import damped_poles
 
 A_MASSES = ("tip", "effective")  # how A's oscillator mass is chosen
-A_MASS_NAMES = {"tip": "modal mass at the interface", "effective": "effective mass (base)"}
 SWEEPS = ("frequency", "mass")
 FRF_POINTS = ("interface", "free")  # drive point of the FRF: A's tip, or B's tip (the chain's free end)
 

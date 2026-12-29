@@ -174,10 +174,6 @@ class LiveBearing(LiveRotor):
     def shaking(self) -> bool:
         return bool(self.sim.shake)
 
-    def clear_points(self) -> None:
-        self.loci.clear()
-        self.stiffness.clear()
-
     def _restart(self) -> None:
         """Something changed: what was being measured starts again, from now."""
         self._held_since = self.t

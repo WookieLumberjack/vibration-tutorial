@@ -275,14 +275,6 @@ class LiveRotor(LiveRun):
         self.mark_change()
         self._start_ring()
 
-    def clear_sweeps(self) -> None:
-        self.sweeps.clear()
-        self._new_sweep()
-
-    def clear_rings(self) -> None:
-        self.rings.clear()
-        self.decays.clear()
-
     def watch_spectra(self, block: float = WATERFALL_BLOCK, f_max: float = WATERFALL_HZ) -> None:
         """Take the disk's full spectrum a block at a time from now on (`waterfall`), for a waterfall plot."""
         self.waterfall = Waterfall(block, f_max, self.system)

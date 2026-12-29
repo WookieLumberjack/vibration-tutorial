@@ -66,7 +66,6 @@ PEAK_SECONDS = 2.0  # the drawing's magnification fits the largest motion this r
 SWING = 0.05  # m: the largest recent motion of a corner, as drawn
 MAX_MAGNIFICATION = 1e5
 ROUND_OFF = 1e-9  # a sum of forces or moments this small beside its terms is 0
-SPEEDS = np.geomspace(60.0, 12000.0, 400)  # rpm, the theory's on the Floor force tab
 
 
 class Against(enum.Enum):
@@ -79,7 +78,6 @@ class Against(enum.Enum):
     SPEED = "The disc's speed"
 
 
-AGAINST = tuple(Against)
 # each one's field, its display scale (the field's units a display unit), the display unit, the range drawn
 AXES = {
     Against.DROP: ("drop", 1e-3, "mm", (-50.0, 150.0)),

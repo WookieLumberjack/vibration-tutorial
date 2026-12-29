@@ -52,13 +52,6 @@ from .cms_response import CMSResponse, _Stepper, condensation
 from .forcing import ForceController
 from .substructure import CMSModel
 
-RECOVERIES = ("coupled", "boundary", "enhanced")
-RECOVERY_NAMES = {
-    "coupled": "Coupled solution (T r)",
-    "boundary": "Boundary only (static)",
-    "enhanced": "Enhanced (re-solved)",
-}
-
 
 class Recovery:
     """The recovery matrices of a reduced model, all in global (chain) DOF order.

@@ -97,11 +97,6 @@ class Excitation(enum.Enum):
     CHIRP = "Periodic chirp"
     STEPPED_SINE = "Stepped sine"
 
-    @property
-    def waits(self) -> bool:
-        """Does the response die away before each block (so it starts from rest)?"""
-        return self is Excitation.IMPACT
-
 
 class Window(enum.Enum):
     RECTANGULAR = "Rectangular (none)"
@@ -359,7 +354,6 @@ class Acquisition:
             self._aa_zi = np.zeros((self._aa.shape[0], 2, self.n + 1))
         self._shaker = scipy.signal.butter(8, s.band, fs=self.fs_sim, output="sos")
         self._shaker_zi = np.zeros((self._shaker.shape[0], 2))
-        self.t_analog = 0.0  # s of analog signal generated so far
         # Recorded (sampled, noise-free) data, one chunk per step.
         self._chunks: list[tuple[np.ndarray, np.ndarray]] = []
         self._starts: list[int] = []
@@ -504,7 +498,6 @@ class Acquisition:
         for start in range(0, f.size, self._piece):
             seg = f[start : start + self._piece]
             data = np.column_stack([seg, self._chain.run(seg)])
-            self.t_analog += seg.size / self.fs_sim
             if self._aa is not None:
                 data, self._aa_zi = scipy.signal.sosfilt(self._aa, data, axis=0, zi=self._aa_zi)
             if keep:

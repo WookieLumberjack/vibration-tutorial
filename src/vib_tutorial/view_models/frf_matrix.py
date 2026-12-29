@@ -61,15 +61,6 @@ class Quantity(enum.Enum):
             Quantity.IMAG: Quantity.REAL,
         }[self]
 
-    @property
-    def axis_label(self) -> str:
-        return {
-            Quantity.MAGNITUDE: "|H|  [m/N]",
-            Quantity.PHASE: "∠H  [deg]",
-            Quantity.REAL: "Re H  [m/N]",
-            Quantity.IMAG: "Im H  [m/N]",
-        }[self]
-
 
 class Expansion(enum.Enum):
     EXACT = "Exact (complex modes)"

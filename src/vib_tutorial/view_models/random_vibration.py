@@ -57,10 +57,6 @@ from .text import number as sig
 
 TWO_PI = 2.0 * math.pi
 TAB_PSD, TAB_STATISTICS, TAB_MILES = range(3)
-INPUTS = tuple(Input)
-QUANTITIES = tuple(Quantity)
-SPEEDS = (0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0)
-STRETCHES = (10.0, 60.0, 600.0)  # s: the largest peak's stretch, on offer
 SHOWN_PERIODS = 30  # of mode 1, on the time plot
 BAND_ROOM = 1.5  # the PSD plots run on past the band's top, by this factor
 PSD_UNITS = {Input.BASE: "g²/Hz", Input.FORCE_ONE: "N²/Hz", Input.FORCE_ALL: "N²/Hz"}

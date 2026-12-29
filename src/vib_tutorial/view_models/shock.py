@@ -34,7 +34,7 @@ from ..core.model import ChainSystem
 from ..core.practice import Prediction
 from ..core.random_vibration import G, linear
 from ..core.seismic import GROUNDS, Design, Rule, combine, correlation, design_sa, modal, on_bearings, records
-from ..core.shock import CLASSICAL, Pulse, Record, Shape, srs
+from ..core.shock import Pulse, Record, Shape, srs
 from .chain_state import ChainFields
 from .free_body import ArrowScale, FreeBody, arrow
 from .live_shock import LiveShock, Shot, row
@@ -42,8 +42,7 @@ from .plot import Curve
 from .text import fmt
 from .text import number as sig
 
-TAB_SPECTRUM, TAB_BUILDING, TAB_DESIGN, TAB_THEORY = range(4)
-SPEEDS = (0.01, 0.03, 0.1, 0.3, 1.0)
+TAB_SPECTRUM, TAB_BUILDING, TAB_DESIGN = range(3)
 BEARINGS = (
     0.06,
     0.15,
@@ -54,7 +53,6 @@ FLOOR_H = 1.0  # display units a story
 REED_SPACE = 0.32  # display units between reeds
 REED_MOST = 1.6  # the tallest reed's height
 SWAY = 0.3  # display units the largest sway (a floor's, a reed's bend) is drawn
-INPUTS = tuple(s.value for s in CLASSICAL) + ("Earthquake",)
 
 
 @dataclass(frozen=True)

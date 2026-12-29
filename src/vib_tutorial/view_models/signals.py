@@ -86,9 +86,6 @@ class Start(Enum):
     RUN = "run"
 
 
-SCALES = tuple(Scale)
-
-
 @dataclass(frozen=True)
 class SignalsState:
     name: str

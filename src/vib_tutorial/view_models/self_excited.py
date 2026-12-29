@@ -42,8 +42,6 @@ from .text import number as sig
 
 TAB_ONSET, TAB_AMPLITUDE, TAB_PHASE = range(3)
 BODIES = ls.BODIES
-BODY_NAMES = ("A block on a moving belt", "A square section in wind", "A cylinder in a current", "A wing section")
-BODY_TABS = {BELT: TAB_ONSET, GALLOP: TAB_ONSET, VIV: TAB_AMPLITUDE, WING: TAB_ONSET}
 SPEED_TOP = {BELT: 0.3, GALLOP: 12.0, VIV: 10.0, WING: 30.0}  # the plots' speeds (the cylinder's U_r) at least
 THEORY_POINTS = 240
 ANGLE_HELD = 0.45  # rad: the force polynomial's reach; galloping's averaged swings past it (a ω_n/U) aren't drawn
@@ -54,14 +52,6 @@ GRIPS = {
     "stiffness": Grip("stiffness", 1.0, 1e5),
     "damping": Grip("damping", 0.001, 1000.0, zero_below=0.0011),
     "speed": Grip("speed", 0.001, 50.0, zero_below=0.0011),
-}
-# The Amplitude tab's y, by body: the swing in mm (the block's) or over the body's size.
-AMPLITUDE_LABEL = {BELT: "Swing (mm)", GALLOP: "Swing over D", VIV: "Swing over D", WING: "Plunge over b"}
-SPEED_LABEL = {
-    BELT: "Belt speed V (m/s)",
-    GALLOP: "Wind speed U (m/s)",
-    VIV: "Reduced velocity U/f<sub>n</sub>D",
-    WING: "Airspeed U (m/s)",
 }
 
 
@@ -139,10 +129,6 @@ class Landed(ls.Landed):
 def hz(f: float) -> str:
     """A frequency in Hz, never mHz."""
     return fmt(f, "Hz", smallest="")
-
-
-def speed_text(p: ls.Params) -> str:
-    return f"{sig(p.speed, 3)} m/s"
 
 
 def percent(z: float) -> str:

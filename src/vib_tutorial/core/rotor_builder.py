@@ -116,9 +116,6 @@ class BearingKind(Enum):
     MAGNET = "Magnetic (PID)"
 
 
-BEARING_KINDS = tuple(BearingKind)
-
-
 @dataclass(frozen=True)
 class Section:
     """A stretch of shaft: a round tube `outer` across with a bore `inner` (0: solid), `elements` beams long."""
@@ -319,11 +316,6 @@ class Rotor:
 
     def with_part(self, kind: str, part) -> Rotor:
         return self._with(kind, (*self.parts(kind), part))
-
-    def replace_part(self, kind: str, i: int, part) -> Rotor:
-        items = list(self.parts(kind))
-        items[i] = part
-        return self._with(kind, tuple(items))
 
     def without_part(self, kind: str, i: int) -> Rotor:
         items = self.parts(kind)

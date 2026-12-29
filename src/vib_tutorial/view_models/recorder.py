@@ -109,9 +109,6 @@ class Recorder:
         self.points.append(point)
         return point
 
-    def has(self, freq_hz: float, key: Hashable) -> bool:
-        return any(p.key == key and abs(p.freq_hz - freq_hz) <= SAME_FREQ * freq_hz for p in self.points)
-
     def current(self, key: Hashable) -> list[Point]:
         return sorted((p for p in self.points if p.key == key), key=lambda p: p.freq_hz)
 

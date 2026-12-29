@@ -294,9 +294,6 @@ class Excitation(enum.Enum):
     TORQUE = "A torque about the crank"
 
 
-EXCITATIONS = tuple(Excitation)
-
-
 @dataclass(frozen=True)
 class Drive:
     """What the machine does to itself at `rpm`: an unbalance m_e e turning about the crank axis through `at`,

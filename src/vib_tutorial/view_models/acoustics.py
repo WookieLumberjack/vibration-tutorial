@@ -39,13 +39,12 @@ from ..core import radiation as rad
 from ..core.practice import Prediction
 from ..core.radiation import AIR
 from .free_body import ArrowScale, FreeBody, arrow
-from .live_acoustics import MATERIALS, PERIODS, Drive, Kind, LiveAcoustics, Panel, Point
+from .live_acoustics import PERIODS, Drive, Kind, LiveAcoustics, Panel, Point
 from .plot import Curve as Line
 from .text import fmt
 from .text import number as sig
 
-TAB_RADIATION, TAB_TRANSMISSION, TAB_SEA, TAB_THEORY = range(4)
-SPEEDS = (1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0)  # × two drive periods a second
+TAB_RADIATION, TAB_TRANSMISSION, TAB_SEA = range(3)
 SWEEP = tuple(float(f) for f in rad.third_octaves(100.0, 8000.0))  # a sweep's frequencies (Hz)
 F_LOW, F_TOP = 50.0, 10_000.0  # Hz: the tabs' axes
 CURVE_POINTS = 160
@@ -54,7 +53,6 @@ ENVELOPE_KEPT = 4000
 TRACE_SETTLES = 1.4  # the trace's span, in settling times
 SHAKER_FORCE = 1.0  # N
 SOUND_PRESSURE = 1.0  # Pa: the incident wave's amplitude
-MATERIAL_NAMES = tuple(MATERIALS)
 
 
 @dataclass(frozen=True)

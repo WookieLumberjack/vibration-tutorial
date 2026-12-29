@@ -456,18 +456,6 @@ TIPS = {
     "theory": "<p>Draw the theory over what's measured: this isolator's transmissibility and plain mounts' at "
     "ζ = 0, 0.1, 0.3 and 0.7; on the Floor force tab, the steady force at each speed.</p>",
 }
-TR_TIP = (
-    "<p>The transmissibility you've measured: at each steady speed, the force on the floor over the unbalance's "
-    "(●), or the machine's motion over the floor's (◆), against the speed over f<sub>n</sub>. A point lands once the "
-    "mounts' own ring has died away; faded points are from before a change. <i>Show the theory</i> draws this "
-    "isolator's curve and plain mounts' at ζ = 0, 0.1, 0.3 and 0.7. It crosses 1 at √2 f<sub>n</sub>. Drag the "
-    "speed's line (◀▶) to run the machine faster or slower.</p>"
-)
-SPEED_LINE_TIP = (
-    "<p>The running speed over f<sub>n</sub>. Drag it to run the machine faster or slower: the Speed box follows, "
-    "and once the swing settles a point lands. Below √2 the mounts pass on more than the unbalance makes; well "
-    "above, less.</p>"
-)
 FORCE_TIP = (
     "<p>Each whole turn's largest force on the floor against the speed, built as the machine runs up or down "
     "(the floor shaking: the machine's largest motion), beside the unbalance's own force, what a rigid mount would "

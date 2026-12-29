@@ -53,10 +53,8 @@ from .plot import Curve
 from .text import fixed, fmt
 from .text import number as sig
 
-TAB_CORRELATION, TAB_SENSORS, TAB_UPDATING, TAB_THEORY = range(4)
-SOURCES = tuple(Source)
+TAB_CORRELATION, TAB_SENSORS, TAB_UPDATING = range(3)
 KINDS = (Kind.SPRING, Kind.MASS, Kind.DAMPER)
-SPEEDS = (0.3, 1.0, 3.0, 10.0, 30.0)
 TRACE_S = 20.0  # s of the run the trace shows
 MODE_COLORS = 8  # the themes' mode colors
 FORCE = 1.0  # N, the drive's amplitude
@@ -164,11 +162,6 @@ def configure(run: LiveUpdating, s: UpdatingState) -> None:
     run.set_errors(s.errors(run.n))
     run.set_drive(drive(s))
     run.set_updating(updating(s))
-
-
-def errors_fields(e: Errors) -> dict[str, tuple[float, ...]]:
-    """The model's errors as a state's factors."""
-    return dict(mass_factors=_factors(e.mass), spring_factors=_factors(e.stiffness), damper_factors=_factors(e.damping))
 
 
 # ------------------------------------------------------------- the center

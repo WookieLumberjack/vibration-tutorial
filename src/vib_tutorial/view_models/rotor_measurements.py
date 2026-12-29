@@ -53,7 +53,7 @@ from ..core.rotor_builder_sweep import Critical
 from .live_measurement import LiveMeasurement, Setup, Stage
 from .text import number
 
-TAB_BODE, TAB_FIT, TAB_MAC, TAB_THEORY = range(4)
+TAB_BODE, TAB_FIT, TAB_MAC = range(3)
 PLAYBACK = (0.25, 0.5, 1.0, 2.0, 5.0, 10.0)
 REAL_TIME = PLAYBACK.index(1.0)
 VELOCITY_NOISE = 80.0  # 1/s: a velocity transducer's noise (m/s) per probe's (m), the page's one noise box
@@ -61,8 +61,6 @@ EXACT_POINTS = 400  # the steady curve's speeds
 LAG_FLOOR = 0.1  # the share of a curve's largest amplitude below which its lag isn't drawn
 ORBIT_TURNS = 3  # revolutions the end view's orbit trails over
 BAND = 0.12  # the fit's automatic band: this share below the lowest measured peak and above the highest
-RUN_FIELDS = ("system", "fn", "zeta", "drive", "layout", "angles", "distance", "bow", "bow_angle", "runout", "scratch",
-              "noise", "accel", "decel", "settling")  # fmt: skip
 SINGLE_TOP = 2.0  # a single mode's run goes to this many times its critical speed
 
 
@@ -811,16 +809,6 @@ def step_text(step: sf.Step | SweptStart) -> str:
     if step.kind == "dropped":
         return f"Dropped {_speeds(step.modes)}: its damping ran to a bound, which the band doesn't hold."
     return ""
-
-
-def step_curves(step: sf.Step, ks: tuple[int, ...] | list[int], labels: list[str]) -> list[Curve]:
-    """A misfit step's model of each leg, each sensor, scaled as the Fit plot draws the vectors (the band's largest
-    is 1): the fit's running model, drawn while it searches."""
-    out = []
-    for leg, (r, model) in zip(step.legs, step.curves, strict=True):
-        for j, k in enumerate(ks):
-            out.append(Curve(f"{labels[k]}, {LEG_WORDS[leg]}, modeled so far", "fit", leg == "down", r, model[:, j]))
-    return out
 
 
 def leg_picks(picks: list[Pick] | None, stage: Stage) -> list[tuple[int, int]] | None:

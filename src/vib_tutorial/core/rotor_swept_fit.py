@@ -51,7 +51,7 @@ Working on it
 Qt-free. `tests/test_rotor_swept_fit.py` checks the model column against a brute-force integration of the real
 oscillator read by the page's own trackers, the steady limit against the steady vectors' exact criticals, and the
 fit on a fast live run of the opening rotor: near the exact speed and ζ where half-power reads ζ several times too
-high. On a worker thread it stops at its next model run when asked (`worker.check()` in the residual) and reports
+high. It reports
 each step as a `Step` (`worker.report`; the misfit no oftener than `STEP_EVERY`), which the page words and draws
 (the egui app's `tests/measurements_page.rs`). Keep a report plain data,
 and cheap: it runs inside the search.
@@ -342,7 +342,6 @@ def swept(
     best = [math.inf, -math.inf]  # the least misfit yet, and when it was last reported
 
     def residual(x: np.ndarray) -> np.ndarray:
-        worker.check()  # each model run: a newer request or the app quitting stops the fit here
         miss = solve(design(x))[1]
         size = float(np.linalg.norm(miss) / np.linalg.norm(D))
         if size < best[0]:

@@ -58,8 +58,7 @@ from .plot import Curve
 from .text import fixed
 from .text import number as sig
 
-TAB_SCATTER, TAB_MODES, TAB_FORCED, TAB_THEORY = range(4)
-SPEEDS = (0.3, 1.0, 3.0, 10.0, 30.0)
+TAB_SCATTER, TAB_MODES, TAB_FORCED = range(3)
 TRACE_S = 3.0  # s of the run the trace shows (about 50 periods)
 FORCE = 1.0  # N on each blade
 SWEEP_RATE = 0.01  # Hz/s: slow beside the half-power band over a time constant (a sweep's peak 93 % of steady)

@@ -31,7 +31,7 @@ from .rotor_practice import RotorSetup
 from .trials_text import trials_html
 
 PAGE = "bearings_page"
-TAB_FILM, TAB_MAGNET, TAB_THEORY = range(3)
+TAB_FILM, TAB_MAGNET = range(2)
 PLAYBACK = (0.01, 0.02, 0.05, 0.1, 0.25, 0.5, 1.0)
 REAL_TIME = PLAYBACK.index(1.0)
 JOURNAL, MAGNETIC = "Journal bearings (oil whip)", "Magnetic bearings (midspan)"

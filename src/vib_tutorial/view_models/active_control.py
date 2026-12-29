@@ -52,10 +52,9 @@ from .recorder import Recorder
 from .text import fmt
 from .text import number as sig
 
-TAB_DAMPING, TAB_LOCUS, TAB_RESPONSE, TAB_THEORY = range(4)
+TAB_DAMPING, TAB_LOCUS, TAB_RESPONSE = range(3)
 LAWS = (VELOCITY, POSITION)
 KINDS = (TAP, SINE, FLOOR)
-SPEEDS = (0.1, 0.3, 1.0, 3.0, 10.0)
 TRACE_S = 8.0  # s of the run the traces show
 COLORS = 8  # the themes' mode and mass colors
 FORCE = 1.0  # N, a sine's amplitude
