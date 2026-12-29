@@ -113,6 +113,10 @@ pub trait Page {
     /// The next (`by` = 1) or previous (−1) Thing to try, as if picked (Alt+PgDown/PgUp).
     fn step_trial(&mut self, _by: i32) {}
 
+    /// Trial `i` picked from outside Things to try (a goal's *Try it*, a link in the notes), as if picked there:
+    /// its prediction asked first when the box would ask it.
+    fn pick_trial(&mut self, _i: usize) {}
+
     /// The page's tabs, by name.
     fn tab_names(&self) -> Vec<String> {
         Vec::new()
@@ -166,7 +170,7 @@ pub trait Page {
 /// `impl Page` expands to each part named. A page whose method differs writes its own and leaves its part out.
 ///
 /// The parts, and what each reads on the page (by name, at the page):
-/// - `trials`: `trial_box`, `trial_names`, `load_trial`, `step_trial`, from `self.trial_box`, `self.trials` (each
+/// - `trials`: `trial_box`, `trial_names`, `load_trial`, `step_trial`, `pick_trial`, from `self.trial_box`, `self.trials` (each
 ///   with a `name`), `self.apply_trial(&t)` and `self.act(runs)`; or each of the four alone.
 /// - `tabs`: `tab_names`, `set_tab`, from the module's `TABS` and `self.state.tab`; or `tab_names` alone.
 /// - `practice`: `practice_state`, `&self.state`.
@@ -177,7 +181,7 @@ pub trait Page {
 #[macro_export]
 macro_rules! page_methods {
     ($($part:ident),* $(,)?) => { $( $crate::page_methods!(@ $part); )* };
-    (@ trials) => { $crate::page_methods!(trial_box, trial_names, load_trial, step_trial); };
+    (@ trials) => { $crate::page_methods!(trial_box, trial_names, load_trial, step_trial, pick_trial); };
     (@ trial_box) => {
         fn trial_box(&mut self) -> Option<&mut $crate::trials::TrialBox> {
             Some(&mut self.trial_box)
@@ -198,6 +202,12 @@ macro_rules! page_methods {
     (@ step_trial) => {
         fn step_trial(&mut self, by: i32) {
             let run = self.trial_box.step(by);
+            self.act(run.into_iter().collect());
+        }
+    };
+    (@ pick_trial) => {
+        fn pick_trial(&mut self, i: usize) {
+            let run = self.trial_box.pick(i);
             self.act(run.into_iter().collect());
         }
     };

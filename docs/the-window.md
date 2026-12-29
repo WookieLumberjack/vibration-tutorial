@@ -14,7 +14,8 @@ Ctrl+Shift+PgUp to the next or previous group, and Ctrl+1 to Ctrl+9 to the first
 A group opens at the page it last showed. *Keys* lists every key, with the app's version.
 
 The first time a page shows, a strip over it says what the page builds on and offers its first goal, with *Try it*
-to set that goal's Thing to try up. F1 opens the page's notes. Once every page of a group is done, a strip offers the
+to pick that goal's Thing to try, as picking it in *Things to try* does (asking its prediction first, once you've
+played). F1 opens the page's notes. Once every page of a group is done, a strip offers the
 group's recap and *Review*, a round of the group's problems mixed together. The theme, the size, the pages you've
 seen, the Things to try you've tried and the problems you've solved are kept between runs.
 
@@ -29,8 +30,9 @@ four shorter *paths* through it (Essentials, Testing, Rotating machinery, Vibrat
 page its pages build on), *How a page works*, and the keys.
 
 A page's notes open with *On this page you'll*: two or three goals, each with two links. *Try it* brings the app
-forward with that goal's Thing to try set up, and *Practice it* opens its problem in the Practice window. Use the
-browser's own tools to search the notes (Ctrl+F), to go back and forward, and to make the text larger.
+forward with that goal's Thing to try picked (its prediction asked first, if it has one and you've played), and
+*Practice it* opens its problem in the Practice window. Use the browser's own tools to search the notes (Ctrl+F), to
+go back and forward, and to make the text larger.
 
 ## Things to try, Practice and challenges
 

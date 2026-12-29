@@ -785,6 +785,13 @@ impl Page for IntegrationPage {
         }
     }
 
+    fn pick_trial(&mut self, i: usize) {
+        if let Some(Run::Trial(i)) = self.trial_box.pick(i) {
+            let t = self.trials[i].clone();
+            self.apply_trial(&t);
+        }
+    }
+
     fn load_setup(&mut self, setup: &dyn std::any::Any) {
         let t = setup
             .downcast_ref::<IntegrationTrial>()

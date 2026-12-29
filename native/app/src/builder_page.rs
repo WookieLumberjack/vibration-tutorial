@@ -2213,6 +2213,7 @@ impl Page for BuilderPage {
         trial_box,
         trial_names,
         step_trial,
+        pick_trial,
         tab_names,
         practice,
         defaults,

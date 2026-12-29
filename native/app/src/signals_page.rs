@@ -823,7 +823,7 @@ impl Default for SignalsPage {
 
 impl Page for SignalsPage {
     crate::page_methods!(
-        trial_box, step_trial, tabs, practice, defaults, motion, reset, started, step, speed
+        trial_box, step_trial, pick_trial, tabs, practice, defaults, motion, reset, started, step, speed
     );
 
     fn set_running(&mut self, on: bool) {
