@@ -54,7 +54,7 @@ pub struct Saved {
 }
 
 /// A window's place: its outer top-left corner (where the platform says, not on Wayland) and its inner size, in
-/// points.
+/// the platform's logical pixels (points at 100 % Size), as a window opens.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Place {
     pub x: Option<f32>,
