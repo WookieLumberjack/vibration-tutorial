@@ -85,6 +85,7 @@ const MIN_SIZE: [f32; 2] = [960.0, 600.0];
 
 fn main() -> eframe::Result {
     let began = Instant::now();
+    vib_app::crash::install(); // a panic leaves a report, and on Windows says so (#950 A3-10)
     let timing = match timing_args() {
         Ok(t) => t,
         Err(why) => {
@@ -137,7 +138,7 @@ fn main() -> eframe::Result {
         viewport,
         ..Default::default()
     };
-    eframe::run_native(
+    let result = eframe::run_native(
         "Vibration tutorial",
         options,
         Box::new(move |cc| {
@@ -158,5 +159,9 @@ fn main() -> eframe::Result {
             }
             Ok(Box::new(shell))
         }),
-    )
+    );
+    if let Err(why) = &result {
+        vib_app::crash::tell(&format!("The window couldn't open: {why}"));
+    }
+    result
 }

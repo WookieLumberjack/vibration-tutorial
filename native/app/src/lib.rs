@@ -24,6 +24,7 @@ pub mod continuum_page;
 pub mod control_page;
 pub mod controls;
 pub mod coupling_page;
+pub mod crash;
 pub mod data;
 pub mod deriving_drawn;
 pub mod deriving_page;

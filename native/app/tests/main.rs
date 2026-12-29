@@ -12,6 +12,7 @@ mod contrast;
 mod control_page;
 mod controls;
 mod coupling_page;
+mod crash;
 mod deriving_page;
 mod diagnostics_page;
 mod duffing_page;

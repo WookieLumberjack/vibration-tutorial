@@ -425,6 +425,8 @@ lives. The app's paths are under `native/app/src/`, the models' under `native/mo
   paused run.
 - **The frame:** a page steps once a frame (`Page::step`), its frames budgeted; `timing.rs`, the frame log and the
   overlay, run by `scripts/egui_timings.py`.
+- **When it fails:** `crash.rs`' panic hook writes `crash.txt` beside the settings and, on Windows, where a release
+  build has no console, says so in a dialog.
 - **Painting:** `plots.rs` (egui_plot held still, with SI-prefixed units, the ticks, legends kept off the data, held
   curves and the right-click menu), `tables.rs`, `matrix_plot.rs`, and `shown.rs` (the painted texts kept for
   AccessKit).
