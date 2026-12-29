@@ -259,12 +259,6 @@ pub fn band_filter(inp: &RandomInput) -> Shaping {
     butterworth(inp.edges, inp.f_hi, inp.f_lo).expect("a band with edges")
 }
 
-/// |B(i2πf)|², the band's filter's power gain at f (Hz).
-pub fn band_gain(inp: &RandomInput, f: &[f64]) -> Vec<f64> {
-    let b = band_filter(inp);
-    f.iter().map(|&x| b.gain(x)).collect()
-}
-
 /// The chain without its friction: random vibration needs it linear.
 pub fn linear(system: &ChainSystem) -> ChainSystem {
     let n = system.n();

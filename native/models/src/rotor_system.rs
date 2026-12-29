@@ -579,12 +579,6 @@ impl RotorSystem {
         PI * self.diameter.powi(2) / 4.0
     }
 
-    /// The whole shaft's mass (kg), 0 for the Jeffcott model's massless shaft.
-    pub fn shaft_mass(&self) -> f64 {
-        let (lo, hi) = self.extent();
-        self.density * self.area() * (hi - lo)
-    }
-
     /// The shaft's nodes' z (m) in axial order, and the nodes at bearing A, the disk and bearing B (`_mesh`):
     /// each stretch between the stations gets elements in proportion to its length, at least one. A massless
     /// shaft bends as one cubic between stations, so it needs no more nodes than theirs. A crack has a node of
@@ -966,11 +960,6 @@ impl RotorSystem {
     /// The shaft's stiffness at the disk with the bearings held (N/m).
     pub fn disc_stiffness(&self) -> f64 {
         disc_stiffness_of(&self.shaft_stiffness())
-    }
-
-    /// η (s): the internal damping is η K_shaft, c_i on the disk's own stiffness.
-    pub fn loss_time(&self) -> f64 {
-        self.internal_damping / self.disc_stiffness()
     }
 
     /// The frequencies (Hz) of the shaft's modes kept, with the stations held.

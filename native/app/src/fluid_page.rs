@@ -263,16 +263,6 @@ impl FluidPage {
         self.changed(Changed::Body);
     }
 
-    pub fn set_fluid(&mut self, fluid: f64) {
-        self.state.fluid = fluid;
-        self.changed(Changed::Params);
-    }
-
-    pub fn set_walled(&mut self, walled: bool) {
-        self.state.walled = walled;
-        self.changed(Changed::Params);
-    }
-
     pub fn set_mode(&mut self, mode: Mode) {
         self.state.mode = mode;
         self.changed(Changed::Excitation);

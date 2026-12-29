@@ -19,7 +19,7 @@ use crate::duffing_trials::{DuffingState, JUMP_FLOOR, SECTION_POINTS, natural_hz
 use crate::live_duffing::{Backbone, Harmonics, Landed, Mode, PumpPoint};
 use crate::numeric::cubic_roots;
 use crate::plot::Curve;
-use crate::text::{fmt_with, number, number_with};
+use crate::text::{fmt_with, number};
 
 pub const CHART_STEPS: usize = 300; // RK4 steps per pump period for its Floquet multipliers
 
@@ -48,11 +48,6 @@ pub const LEGEND: [(&str, &str); 9] = [
 
 fn sig(x: f64) -> String {
     number(x, 3)
-}
-
-/// Three significant figures, trailing zeros kept as the notes print them: 24.0, 8.80, 5.23, 112.
-pub fn sig3(value: f64) -> String {
-    number_with(value, 3, true, false)
 }
 
 /// A length in mm below a meter, in km from one, else in m (three significant figures, zeros kept).

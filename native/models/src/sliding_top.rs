@@ -387,17 +387,6 @@ impl SlideSamples {
     }
 }
 
-/// The table's moment about G: the normal force and friction at the contact P, (P − G) × F.
-pub fn contact_torque(centre: &[f64; 3], contact: &[f64; 2], normal: f64, friction: &[f64; 2]) -> [f64; 3] {
-    let lever = [contact[0] - centre[0], contact[1] - centre[1], -centre[2]];
-    let force = [friction[0], friction[1], normal];
-    [
-        lever[1] * force[2] - lever[2] * force[1],
-        lever[2] * force[0] - lever[0] * force[2],
-        lever[0] * force[1] - lever[1] * force[0],
-    ]
-}
-
 /// The top on the table, stepped by RK4 from let go at rest. The hand acts as on the cup's top: `push` a couple in
 /// space for a time, `axial` a couple about the axis while set, their work integrated with the motion. `set_top`
 /// changes its mass, friction or gravity as it turns (L about G and G's momentum kept).

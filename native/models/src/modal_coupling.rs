@@ -22,15 +22,6 @@ pub const A_MASSES: [&str; 2] = ["tip", "effective"]; // how A's oscillator mass
 pub const SWEEPS: [&str; 2] = ["frequency", "mass"];
 pub const FRF_POINTS: [&str; 2] = ["interface", "free"]; // A's tip, or B's tip (the chain's free end)
 
-/// A's oscillator mass's name, as the page shows it (`A_MASS_NAMES`).
-pub fn a_mass_name(a_mass: &str) -> &'static str {
-    if a_mass == "tip" {
-        "modal mass at the interface"
-    } else {
-        "effective mass (base)"
-    }
-}
-
 /// One side of the split, grounded, with its own modes (mass-normalized) (`Subsystem`).
 #[derive(Clone)]
 pub struct Subsystem {

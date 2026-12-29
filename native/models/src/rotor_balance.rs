@@ -4,8 +4,6 @@
 //!
 //! Not ported yet: the steady measurement (`SteadyMeasurement`), which comes with the Jeffcott page's live run.
 
-use std::f64::consts::PI;
-
 use faer::linalg::solvers::SolveLstsq;
 use faer::{Mat, c64};
 
@@ -14,11 +12,6 @@ use crate::Result;
 /// A weight of `mass` kg at `radius` m and `angle` rad from the mark, as m r e^{iθ} (kg·m).
 pub fn weight(mass: f64, radius: f64, angle: f64) -> c64 {
     c64::from_polar(mass * radius, angle)
-}
-
-/// (mass in kg, angle in [0, 2π)) of the weight w (kg·m) placed at `radius` m.
-pub fn weight_parts(w: c64, radius: f64) -> (f64, f64) {
-    (w.norm() / radius, w.im.atan2(w.re).rem_euclid(2.0 * PI))
 }
 
 /// α = (V₁ - V₀)/T: the reading's change per unit of weight (m per kg·m).
