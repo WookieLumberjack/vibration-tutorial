@@ -433,7 +433,7 @@ impl DerivingPage {
         .into_iter()
         .map(|k| (k, self.tip(k)))
         .collect();
-        ui.strong("System");
+        crate::controls::heading(ui, "System");
         let mut system = self.state.system;
         let picked = egui::Grid::new("system")
             .num_columns(2)
@@ -457,7 +457,7 @@ impl DerivingPage {
         ui.separator();
         let mut changed = false;
         if self.is_disc() {
-            ui.strong("The disc and the block");
+            crate::controls::heading(ui, "The disc and the block");
             egui::Grid::new("disc").num_columns(2).show(ui, |ui| {
                 let s = &mut self.state;
                 changed |= controls::number(ui, "Block m₁:", &mut s.block, (0.05, 100.0), 3, " kg", &tips["block"]);
@@ -504,7 +504,7 @@ impl DerivingPage {
             });
             rich::label(ui, &views::disc_info(&self.disc_live.system), true);
         } else {
-            ui.strong("The double pendulum");
+            crate::controls::heading(ui, "The double pendulum");
             egui::Grid::new("pendulum").num_columns(2).show(ui, |ui| {
                 let s = &mut self.state;
                 changed |= controls::number(

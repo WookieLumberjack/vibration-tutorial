@@ -310,7 +310,7 @@ impl IntegrationPage {
         .map(|k| (k, t(k)))
         .collect();
         let mut changes = Vec::new();
-        ui.strong("Oscillator");
+        crate::controls::heading(ui, "Oscillator");
         let s = &mut self.state;
         egui::Grid::new("oscillator").num_columns(2).show(ui, |ui| {
             for (label, name, value, range, digits, suffix, tip) in [
@@ -356,7 +356,7 @@ impl IntegrationPage {
         });
         rich::label(ui, &view::info(&self.live.model), true);
         ui.add_space(6.0);
-        ui.strong("Force");
+        crate::controls::heading(ui, "Force");
         let s = &mut self.state;
         egui::Grid::new("force").num_columns(2).show(ui, |ui| {
             if controls::Number::new("Force F:", &mut s.force, (0.0, 1e4))
@@ -379,7 +379,7 @@ impl IntegrationPage {
             }
         });
         ui.add_space(6.0);
-        ui.strong("Stepping");
+        crate::controls::heading(ui, "Stepping");
         let s = &mut self.state;
         let hht = self.live.schemes.contains(&Scheme::Hht);
         egui::Grid::new("stepping").num_columns(2).show(ui, |ui| {

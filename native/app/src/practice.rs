@@ -941,7 +941,7 @@ impl PracticeWindow {
                     if page.group != group {
                         group = &page.group;
                         ui.horizontal(|ui| {
-                            ui.strong(group);
+                            crate::controls::heading(ui, group);
                             let r = ui
                                 .small_button("Review")
                                 .on_hover_text("A round of this group's problems mixed together, with new numbers.");

@@ -362,7 +362,7 @@ impl PendulumPage {
     // ------------------------------------------------------------- the left: the controls
 
     fn controls(&mut self, ui: &mut egui::Ui) {
-        ui.strong("Pendulum");
+        crate::controls::heading(ui, "Pendulum");
         let kind = self.state.kind;
         let mut changed = false;
         let tips: HashMap<&str, String> = ["kind", "mass", "length", "pivot", "spring", "gravity", "zeta"]

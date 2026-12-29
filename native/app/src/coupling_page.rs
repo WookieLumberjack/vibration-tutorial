@@ -267,7 +267,7 @@ impl CouplingPage {
     // ------------------------------------------------------------- the left: the controls
 
     fn controls(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
-        ui.strong("Modal coupling");
+        crate::controls::heading(ui, "Modal coupling");
         let n = self.system.n();
         let mut next = None;
         let (mut split_to, mut mode_to, mut a_mass_to, mut residual_to) = (None, None, None, None);
@@ -382,16 +382,16 @@ impl CouplingPage {
         schematic_ui(ui, &view, paint);
         rich::painted(ui, &summary(&self.coupling), false, paint);
         ui.add_space(6.0);
-        ui.strong("Coupled: the 2-DOF model against the whole chain");
+        crate::controls::heading(ui, "Coupled: the 2-DOF model against the whole chain");
         self.table(ui, "results", &result_rows(&self.coupling.comparisons), false, paint);
         rich::label(ui, &result_note(&self.coupling), true);
         ui.add_space(6.0);
-        ui.strong("Equivalent oscillators");
+        crate::controls::heading(ui, "Equivalent oscillators");
         let rows = self.coupling.model.as_ref().map(oscillator_rows).unwrap_or_default();
         self.table(ui, "oscillators", &rows, false, paint);
         ui.add_space(6.0);
         ui.horizontal_wrapped(|ui| {
-            ui.strong("A and B on their own");
+            crate::controls::heading(ui, "A and B on their own");
             ui.label("(click a row to couple that mode)");
         });
         let rows = subsystem_rows(&self.coupling);

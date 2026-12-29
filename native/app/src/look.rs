@@ -1,5 +1,5 @@
 //! The look: the bundled fonts (IBM Plex Sans, then STIX Two and a cut of DejaVu Sans for the glyphs Plex lacks:
-//! ◂ ▸, ⌘ ⌥, arrows, sub- and superscripts like ₙ, ᵢ and ᵀ), the text at 12 px as in the
+//! ◂ ▸, ⌘ ⌥, arrows, sub- and superscripts like ₙ, ᵢ and ᵀ; Plex's bold for the headings), the text at 12 px as in the
 //! Python app, and a theme from `native/data/themes.json` as egui's visuals. A theme's widget colors left `null`
 //! (Light's) keep egui's own light or dark ones.
 
@@ -12,6 +12,9 @@ use crate::data::ThemeData;
 
 /// The body text's size (px), as `course/font_metrics.py` measures it.
 pub const TEXT_PX: f32 = 12.0;
+
+/// The bold family's name, for a group's heading (`controls::heading`).
+pub const BOLD: &str = "bold";
 
 /// IBM Plex Sans for the text, STIX Two Text behind it for maths glyphs, then DejaVu Sans's symbol blocks
 /// (`fonts/`, with its license); egui's own fonts after them.
@@ -41,6 +44,17 @@ pub fn install_fonts(ctx: &egui::Context) {
             }
         }
     }
+    // the headings' face (`controls::heading`, #950 U3-10): Plex's bold, then the same faces behind it for the glyphs
+    // it lacks
+    fonts.font_data.insert(
+        BOLD.into(),
+        Arc::new(FontData::from_static(include_bytes!(
+            "../../../src/vib_tutorial/fonts/IBMPlexSans-Bold.otf"
+        ))),
+    );
+    let mut bold = vec![BOLD.to_string()];
+    bold.extend(fonts.families[&FontFamily::Proportional].iter().cloned());
+    fonts.families.insert(FontFamily::Name(BOLD.into()), bold);
     ctx.set_fonts(fonts);
     ctx.all_styles_mut(|style| {
         style.text_styles = [

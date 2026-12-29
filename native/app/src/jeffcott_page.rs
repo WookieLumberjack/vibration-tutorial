@@ -392,7 +392,7 @@ impl JeffcottPage {
     // ------------------------------------------------------------- the left: the controls
 
     fn controls(&mut self, ui: &mut egui::Ui) {
-        ui.strong("Rotor");
+        crate::controls::heading(ui, "Rotor");
         let mut preset_changed = false;
         let mut speed_changed = false;
         let mut element_changed = false;
@@ -919,7 +919,7 @@ impl JeffcottPage {
     }
 
     fn balancing_tab(&mut self, ui: &mut egui::Ui) {
-        ui.strong("Balancing");
+        crate::controls::heading(ui, "Balancing");
         let two = self.log.planes.len() > 1;
         let mut planes = PLANES.iter().position(|p| *p == self.state.planes).unwrap_or(0);
         let plane_names = self.plane_names.clone();
@@ -1012,7 +1012,7 @@ impl JeffcottPage {
                 .striped(true)
                 .show(ui, |ui| {
                     for head in ["Run", "Weights", "Speed", "Reading"] {
-                        ui.strong(head);
+                        crate::controls::heading(ui, head);
                     }
                     ui.end_row();
                     for r in &bv.rows {

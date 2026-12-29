@@ -20,8 +20,8 @@
 //!   whose right-click edits has none (`Still::editing`).
 //!
 //! The series a plot draws go through `line`, `dashed` and `dots` (a `Curve`) or `line_of` and `dots_of` (points the
-//! page worked out) inside `Still::show`, which keeps them while it needs them (a legend to place, curves to hold, a
-//! CSV); a drawing on a plot (an axis, a rail, a grip) goes through `drawn_line` and `drawn_dots`, widened for the
+//! page worked out), which `Still::show` keeps while it needs them (a legend to place, curves to hold, a CSV): built
+//! inside its closure, or just before it (a series built outside any plot waits for the next one shown); a drawing on a plot (an axis, a rail, a grip) goes through `drawn_line` and `drawn_dots`, widened for the
 //! Projector but not kept. A page builds no `Line` or `Points` of its own (#950 U3-3).
 
 use std::cell::{Cell, RefCell};
@@ -311,6 +311,13 @@ impl<'a> Still<'a> {
             f64::INFINITY,
             f64::NEG_INFINITY,
         ]));
+        // the series the page built for this plot before showing it, kept as if built here
+        for h in PENDING.with(|p| std::mem::take(&mut *p.borrow_mut())) {
+            if self.legend {
+                crate::shown::record("series", &h.name); // a name shows only in a legend
+            }
+            self::keep(&h.name, &h.points, h.line, h.color);
+        }
         // in a scope, so its whole rect (the axes too) is known, for a PNG
         let shown = ui.scope(|ui| {
             plot.show(ui, move |p| {
@@ -488,6 +495,8 @@ thread_local! {
     static LEGEND: Cell<bool> = const { Cell::new(false) };
     /// The series the plot being drawn has drawn, while it keeps them.
     static KEPT: RefCell<Option<Vec<Held>>> = const { RefCell::new(None) };
+    /// Series built outside any plot, for the next one shown to take (`Still::show`; cleared by `frame_start`).
+    static PENDING: RefCell<Vec<Held>> = const { RefCell::new(Vec::new()) };
     /// Whether this frame's plots copy their curves into held ones (`hold_next`, then `frame_start`).
     static HOLDING: Cell<bool> = const { Cell::new(false) };
     static HOLD_NEXT: Cell<bool> = const { Cell::new(false) };
@@ -520,25 +529,30 @@ pub fn any_held() -> bool {
 
 /// A frame starts: a hold asked for last frame happens in this one; held curves take the theme's `grey`.
 pub fn frame_start(grey: Color32) {
+    PENDING.with(|p| p.borrow_mut().clear());
     HOLDING.set(HOLD_NEXT.replace(false));
     GREY.set(grey);
 }
 
 fn keep(name: &str, points: &[[f64; 2]], line: bool, color: Color32) {
-    if let Some(mut e) = EXTENT.get() {
-        for [x, y] in points {
-            e = [e[0].min(*x), e[1].max(*x), e[2].min(*y), e[3].max(*y)];
-        }
-        EXTENT.set(Some(e));
+    let held = || Held {
+        name: name.to_string(),
+        points: points.to_vec(),
+        line,
+        color,
+    };
+    let Some(mut e) = EXTENT.get() else {
+        // built before its plot's `show` (a page building its lines first, then showing them): the next plot takes it
+        PENDING.with(|p| p.borrow_mut().push(held()));
+        return;
+    };
+    for [x, y] in points {
+        e = [e[0].min(*x), e[1].max(*x), e[2].min(*y), e[3].max(*y)];
     }
+    EXTENT.set(Some(e));
     KEPT.with(|k| {
         if let Some(kept) = k.borrow_mut().as_mut() {
-            kept.push(Held {
-                name: name.to_string(),
-                points: points.to_vec(),
-                line,
-                color,
-            });
+            kept.push(held());
         }
     });
 }

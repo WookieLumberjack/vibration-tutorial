@@ -381,7 +381,7 @@ impl RandomPage {
         let mut what = None;
         let mut next_chain = None;
         let mut element_change: Option<(&str, f64)> = None;
-        ui.strong("The chain");
+        crate::controls::heading(ui, "The chain");
         egui::Grid::new("random chain").num_columns(2).show(ui, |ui| {
             let mut count = self.followed.n();
             let resized = controls::Count::new("Masses:", &mut count, (1, MAX_DOF))
@@ -413,7 +413,7 @@ impl RandomPage {
         rich::label(ui, &view::info(&self.live), true);
         ui.separator();
 
-        ui.strong("The input");
+        crate::controls::heading(ui, "The input");
         egui::Grid::new("random input").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
             if Self::combo(ui, "Input:", &mut s.kind, &INPUTS, |k| k.name().into(), &tips["kind"]) {
@@ -453,7 +453,7 @@ impl RandomPage {
         });
         ui.separator();
 
-        ui.strong("The response");
+        crate::controls::heading(ui, "The response");
         egui::Grid::new("random response").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
             let mut run = Self::combo(

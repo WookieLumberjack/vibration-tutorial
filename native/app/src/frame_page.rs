@@ -1358,7 +1358,7 @@ impl FramePage {
     }
 
     fn properties(&mut self, ui: &mut egui::Ui) {
-        ui.strong("Selected");
+        crate::controls::heading(ui, "Selected");
         let sel = self.selection;
         let f = self.state.frame.clone();
         match sel {
@@ -1540,7 +1540,7 @@ impl FramePage {
         self.properties(ui);
 
         ui.add_space(6.0);
-        ui.strong("Model");
+        crate::controls::heading(ui, "Model");
         let f = self.state.frame.clone();
         let (mut lumped, mut theory, mut zeta) = (f.lumped, f.theory, 100.0 * f.zeta);
         let mut grid = self.state.grid;
@@ -1578,7 +1578,7 @@ impl FramePage {
         }
 
         ui.add_space(6.0);
-        ui.strong("Shaker");
+        crate::controls::heading(ui, "Shaker");
         let mut s = self.state.clone();
         let (node, dof) = view::drive_at(&s, &self.worked);
         let out = view::out_at(&s, &self.worked);
@@ -1615,7 +1615,7 @@ impl FramePage {
         });
 
         ui.add_space(6.0);
-        ui.strong("Show");
+        crate::controls::heading(ui, "Show");
         egui::Grid::new("show").num_columns(2).show(ui, |ui| {
             ui.label("Matrix:");
             let matrices: Vec<(Matrix, String)> = MATRICES.iter().map(|m| (*m, m.name().to_string())).collect();
@@ -1933,7 +1933,7 @@ impl FramePage {
             .show(ui, |ui| {
                 egui::Grid::new("modes").striped(true).num_columns(5).show(ui, |ui| {
                     for head in ["Mode", "f (Hz)", "Axial", "Bending", "Springs"] {
-                        rich::tip(ui.strong(head), &self.tip("table"));
+                        rich::tip(crate::controls::heading(ui, head), &self.tip("table"));
                     }
                     ui.end_row();
                     for (r, row) in rows.iter().enumerate() {
@@ -2175,7 +2175,7 @@ impl FramePage {
                     .num_columns(6)
                     .show(ui, |ui| {
                         for head in ["Mode", "f (Hz)", "ζ", "f exact", "ζ exact", "MPC"] {
-                            rich::tip(ui.strong(head), &self.tip("forms"));
+                            rich::tip(crate::controls::heading(ui, head), &self.tip("forms"));
                         }
                         ui.end_row();
                         for (r, row) in fv.rows.iter().enumerate() {

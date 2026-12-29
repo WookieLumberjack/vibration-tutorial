@@ -345,7 +345,7 @@ impl SdofPage {
     // ------------------------------------------------------------- the left: the controls
 
     fn controls(&mut self, ui: &mut egui::Ui, force: Color32) {
-        ui.strong("Oscillator");
+        crate::controls::heading(ui, "Oscillator");
         let tips: [String; 6] =
             ["mass", "stiffness", "damping", "model", "friction_mm", "relax"].map(|k| self.tip(k).to_string());
         let mut changed = false;
@@ -429,7 +429,7 @@ impl SdofPage {
         }
         ui.separator();
 
-        ui.strong("Drive");
+        crate::controls::heading(ui, "Drive");
         let unbalance = self.state.kind == DriveKind::Unbalance;
         let tips: [String; 4] = ["kind", "amplitude", "freq", "drive"].map(|k| self.tip(k).to_string());
         let (mut drive, mut freq) = (false, false);

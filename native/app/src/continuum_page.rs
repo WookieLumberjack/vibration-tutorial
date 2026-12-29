@@ -492,7 +492,7 @@ impl ContinuumPage {
         let string_like = kind.is_some_and(|k| k != Kind::Beam);
         let two = s.masses == Masses::Two;
 
-        ui.strong("Medium");
+        crate::controls::heading(ui, "Medium");
         egui::Grid::new("medium").num_columns(2).show(ui, |ui| {
             ui.label("Medium:");
             let items: Vec<(Medium, &str)> = MEDIA.iter().map(|m| (*m, m.name())).collect();
@@ -596,7 +596,7 @@ impl ContinuumPage {
         rich::label(ui, &view::info(&self.state), true);
 
         ui.add_space(6.0);
-        ui.strong("Mesh");
+        crate::controls::heading(ui, "Mesh");
         egui::Grid::new("mesh").num_columns(2).show(ui, |ui| {
             let elements = controls::Count::new("Elements N:", &mut s.elements, (2, 200))
                 .enabled(!plate)
@@ -647,7 +647,7 @@ impl ContinuumPage {
         rich::label(ui, &view::mesh_text(&self.state), true);
 
         ui.add_space(6.0);
-        ui.strong("Drive");
+        crate::controls::heading(ui, "Drive");
         let free = s.left == End::Free && !plate;
         let shake = if plate {
             "Push the plate"

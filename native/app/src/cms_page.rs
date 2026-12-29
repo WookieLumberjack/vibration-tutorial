@@ -349,7 +349,7 @@ impl CmsPage {
     // ------------------------------------------------------------- the left: the controls
 
     fn controls(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
-        ui.strong("Component mode synthesis");
+        crate::controls::heading(ui, "Component mode synthesis");
         let n = self.system.n();
         let mut next = None;
         let (mut method_to, mut cut, mut kept_to, mut all_to) = (None, None, None, None);

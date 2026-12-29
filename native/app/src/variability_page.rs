@@ -452,7 +452,7 @@ impl VariabilityPage {
         let mut roll = false;
         let mut blade_k = None;
 
-        ui.strong("The ring");
+        crate::controls::heading(ui, "The ring");
         egui::Grid::new("variability ring").num_columns(2).show(ui, |ui| {
             if Self::count(ui, "Blades:", "Blades", &mut s.blades, (2, MAX_BLADES), &t_blades) {
                 changed = Some("blades");
@@ -493,7 +493,7 @@ impl VariabilityPage {
         });
         ui.separator();
 
-        ui.strong("The drive");
+        crate::controls::heading(ui, "The drive");
         egui::Grid::new("variability drive").num_columns(2).show(ui, |ui| {
             let mut hz = s.hz.unwrap_or(0.0);
             if controls::Number::new("Frequency:", &mut hz, (0.1, 100.0))
@@ -515,7 +515,7 @@ impl VariabilityPage {
         rich::tip(r, &t_sweep);
         ui.separator();
 
-        ui.strong("The picked blade");
+        crate::controls::heading(ui, "The picked blade");
         egui::Grid::new("variability blade").num_columns(2).show(ui, |ui| {
             let mut blade = self.state.blade + 1;
             if Self::count(ui, "Blade:", "Blade", &mut blade, (1, self.state.blades), &t_blade) {
@@ -784,7 +784,7 @@ impl VariabilityPage {
         let t_count = self.tip("count");
         let mut s = self.state.clone();
         let mut next_chain = None;
-        ui.strong("The chain");
+        crate::controls::heading(ui, "The chain");
         egui::Grid::new("variability chain").num_columns(2).show(ui, |ui| {
             let mut count = self.followed.n();
             let resized = controls::Count::new("Masses:", &mut count, (1, MAX_DOF))
@@ -795,7 +795,7 @@ impl VariabilityPage {
             }
         });
         ui.weak(EDIT_NOTE);
-        ui.strong("Scatter (CoV)");
+        crate::controls::heading(ui, "Scatter (CoV)");
         let mut changed = false;
         egui::Grid::new("variability scatter").num_columns(2).show(ui, |ui| {
             changed |= controls::Number::new("Masses:", &mut s.mass, (0.0, 30.0))
@@ -894,7 +894,7 @@ impl VariabilityPage {
 
     fn modes_tab(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
         let t_mode = self.tip("mode");
-        ui.strong("The mode drawn");
+        crate::controls::heading(ui, "The mode drawn");
         egui::Grid::new("variability mode").num_columns(2).show(ui, |ui| {
             let mut m = self.state.mode;
             if Self::count(ui, "Mode:", "Mode", &mut m, (1, self.live.n()), &t_mode) {

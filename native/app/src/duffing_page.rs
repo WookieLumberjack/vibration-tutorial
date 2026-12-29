@@ -606,7 +606,7 @@ impl DuffingPage {
         .map(|k| (k, self.tip(k)))
         .collect();
         let mut what = None;
-        ui.strong("Oscillator");
+        crate::controls::heading(ui, "Oscillator");
         egui::Grid::new("oscillator").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
             let mut params = controls::number(ui, "Mass m:", &mut s.mass, (0.05, 50.0), 3, " kg", &tips["mass"]);
@@ -636,7 +636,7 @@ impl DuffingPage {
         rich::label(ui, &view::info(&self.state), true);
         ui.separator();
 
-        ui.strong("What acts on it");
+        crate::controls::heading(ui, "What acts on it");
         egui::Grid::new("what acts on it").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
             let mut mode = MODES.iter().position(|m| *m == s.mode).unwrap_or(0);

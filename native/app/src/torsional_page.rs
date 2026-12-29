@@ -494,7 +494,7 @@ impl TorsionalPage {
         let mut edit = None;
         let mut amplitude = None;
         let mut picked = None;
-        ui.strong("Drive train");
+        crate::controls::heading(ui, "Drive train");
         let presets: Vec<String> = PRESET_NAMES.iter().map(|s| s.to_string()).collect();
         let motors: Vec<String> = MOTOR_KINDS.iter().map(|k| motor_name(*k).to_string()).collect();
         let elements = view::element_names(&self.train);

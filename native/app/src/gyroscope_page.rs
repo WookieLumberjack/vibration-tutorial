@@ -398,7 +398,7 @@ impl GyroscopePage {
         let mut what = None;
         let s = &mut self.state;
         let (cup, ball) = (s.setting == Setting::Cup, s.setting == Setting::Tippe);
-        ui.strong("Top");
+        crate::controls::heading(ui, "Top");
         egui::Grid::new("gyroscope top").num_columns(2).show(ui, |ui| {
             if Self::combo(
                 ui,
@@ -500,7 +500,7 @@ impl GyroscopePage {
         rich::label(ui, &info, true);
         ui.separator();
 
-        ui.strong("Let go");
+        crate::controls::heading(ui, "Let go");
         egui::Grid::new("gyroscope let go").num_columns(2).show(ui, |ui| {
             if controls::Number::new("Spin ω₃:", &mut s.spin_rpm, (-20000.0, 20000.0))
                 .digits(0)

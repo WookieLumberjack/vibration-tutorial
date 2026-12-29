@@ -491,7 +491,7 @@ impl UpdatingPage {
         let mut sensors = None;
         let mut element_change: Option<(&str, f64)> = None;
 
-        ui.strong("The test");
+        crate::controls::heading(ui, "The test");
         egui::Grid::new("updating test").num_columns(2).show(ui, |ui| {
             let mut count = self.followed.n();
             let resized = controls::Count::new("Masses:", &mut count, (1, MAX_DOF))
@@ -550,7 +550,7 @@ impl UpdatingPage {
         rich::label(ui, &view::info(&self.live).unwrap_or_default(), true);
         ui.separator();
 
-        ui.strong("The model");
+        crate::controls::heading(ui, "The model");
         egui::Grid::new("updating model").num_columns(2).show(ui, |ui| {
             ui.label("Element:");
             let names: Vec<usize> = (0..n).collect();
@@ -584,7 +584,7 @@ impl UpdatingPage {
         rich::label(ui, &self.factors_text(), true);
         ui.separator();
 
-        ui.strong("The updating");
+        crate::controls::heading(ui, "The updating");
         egui::Grid::new("updating updating").num_columns(2).show(ui, |ui| {
             let l = ui.label("Update the:");
             let r = ui

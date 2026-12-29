@@ -438,7 +438,7 @@ impl SelfPage {
         .into_iter()
         .map(|k| (k, self.tip(k)))
         .collect();
-        ui.strong("What runs");
+        crate::controls::heading(ui, "What runs");
         let mut picked = None;
         egui::Grid::new("what runs").num_columns(2).show(ui, |ui| {
             let mut body = BODIES.iter().position(|b| *b == self.state.body).unwrap_or(0);
@@ -453,7 +453,7 @@ impl SelfPage {
         ui.separator();
         let body = self.state.body;
         let mut changed = false;
-        ui.strong("Its source, mass, spring and damper");
+        crate::controls::heading(ui, "Its source, mass, spring and damper");
         egui::Grid::new("its own").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
             let belt = body == Body::Belt;
@@ -490,7 +490,7 @@ impl SelfPage {
         let s = &mut self.state;
         match body {
             Body::Belt => {
-                ui.strong("The belt's friction");
+                crate::controls::heading(ui, "The belt's friction");
                 egui::Grid::new("the belt").num_columns(2).show(ui, |ui| {
                     changed |= controls::number(
                         ui,
@@ -513,13 +513,13 @@ impl SelfPage {
                 });
             }
             Body::Gallop => {
-                ui.strong("The section");
+                crate::controls::heading(ui, "The section");
                 egui::Grid::new("the section").num_columns(2).show(ui, |ui| {
                     changed |= controls::number(ui, "Side D:", &mut s.side, (0.01, 1.0), 3, " m", &tips["side"]);
                 });
             }
             Body::Viv => {
-                ui.strong("The cylinder");
+                crate::controls::heading(ui, "The cylinder");
                 egui::Grid::new("the cylinder").num_columns(2).show(ui, |ui| {
                     changed |= controls::number(
                         ui,
@@ -533,7 +533,7 @@ impl SelfPage {
                 });
             }
             Body::Wing => {
-                ui.strong("The wing");
+                crate::controls::heading(ui, "The wing");
                 egui::Grid::new("the wing").num_columns(2).show(ui, |ui| {
                     changed |= controls::number(
                         ui,

@@ -1,0 +1,1 @@
+- A group's heading (Oscillator, Drive, Things to try) is bold, so a group reads apart from its boxes; and the plots whose curves a page drew before showing them (the FRF matrix's Selected plot, Substructuring's, Modal coupling's, Simulation's mode shapes) keep them, so their legend moves off the data and their menu copies and holds them (#950).

@@ -413,7 +413,7 @@ impl MountsPage {
         let tip = |k: &str| tips.get(k).cloned().unwrap_or_default();
         let mut what = None;
         let mut set = |w: Changed| what = Some(w);
-        ui.strong("Box");
+        crate::controls::heading(ui, "Box");
         egui::Grid::new("box").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
             let rows: [Row; 5] = [
@@ -444,7 +444,7 @@ impl MountsPage {
             }
         });
         ui.separator();
-        ui.strong("Mounts");
+        crate::controls::heading(ui, "Mounts");
         egui::Grid::new("mounts").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
             let rows: [Row; 7] = [
@@ -518,7 +518,7 @@ impl MountsPage {
         });
         rich::label(ui, &focus_note(&self.state), true);
         ui.separator();
-        ui.strong("Disc");
+        crate::controls::heading(ui, "Disc");
         egui::Grid::new("disc").num_columns(2).show(ui, |ui| {
             let l = ui.label("Load:");
             let before = self.state.excitation;

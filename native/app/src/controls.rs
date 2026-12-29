@@ -11,6 +11,18 @@ use vib_models::text::{box_number, box_text};
 
 use crate::rich;
 
+/// A group's heading, in the controls or atop a tab ("Oscillator", "Things to try"): bold, a point larger than a
+/// label, in the strong text color, so a group reads apart from its boxes (#950 U3-10).
+pub fn heading(ui: &mut egui::Ui, text: impl Into<String>) -> egui::Response {
+    let color = ui.visuals().strong_text_color();
+    ui.label(
+        RichText::new(text)
+            .family(egui::FontFamily::Name(crate::look::BOLD.into()))
+            .size(crate::look::TEXT_PX + 1.0)
+            .color(color),
+    )
+}
+
 /// A number box in a two-column grid: its label (rich text, as `rich::job`), then the box, then the row ended;
 /// whether the value changed. `digits` is the most decimals it shows; `tip` is its tooltip and description.
 pub fn number(

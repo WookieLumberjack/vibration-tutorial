@@ -379,7 +379,7 @@ impl RigidBodyPage {
         .map(|k| (k, tip(k)))
         .collect();
         let (mut body_changed, mut start_changed) = (false, false);
-        ui.strong("Body");
+        crate::controls::heading(ui, "Body");
         egui::Grid::new("body").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
             let mut shape = SHAPES.iter().position(|x| *x == s.shape).unwrap_or(0);
@@ -423,7 +423,7 @@ impl RigidBodyPage {
         });
         rich::label(ui, &views::info(&self.live.body), true);
         ui.separator();
-        ui.strong("Point mass");
+        crate::controls::heading(ui, "Point mass");
         egui::Grid::new("point").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
             body_changed |= controls::Number::new("Mass:", &mut s.point, (0.0, 10.0))
@@ -445,7 +445,7 @@ impl RigidBodyPage {
             }
         });
         ui.separator();
-        ui.strong("Let go");
+        crate::controls::heading(ui, "Let go");
         egui::Grid::new("let go").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
             start_changed |= Self::combo(
@@ -468,7 +468,7 @@ impl RigidBodyPage {
                 .show(ui);
         });
         ui.separator();
-        ui.strong("Kick");
+        crate::controls::heading(ui, "Kick");
         let mut kicked = false;
         egui::Grid::new("kick").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
@@ -483,7 +483,7 @@ impl RigidBodyPage {
             kicked = true;
         }
         ui.separator();
-        ui.strong("Show");
+        crate::controls::heading(ui, "Show");
         let mut view_changed = false;
         view_changed |= rich::tip(
             ui.checkbox(&mut self.state.vectors, "Vectors L, ω, τ"),
@@ -991,7 +991,7 @@ impl RigidBodyPage {
 
     fn orientation_tab(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
         let pose_tip = self.tip("pose");
-        ui.strong("Let go turned (Euler's angles, z-x-z)");
+        crate::controls::heading(ui, "Let go turned (Euler's angles, z-x-z)");
         let mut posed = false;
         egui::Grid::new("pose").num_columns(2).show(ui, |ui| {
             let s = &mut self.state;
@@ -1018,7 +1018,7 @@ impl RigidBodyPage {
             parts_ui(ui, &views::orientation_parts(&o));
         }
         ui.separator();
-        ui.strong("Step it three ways (torque-free)");
+        crate::controls::heading(ui, "Step it three ways (torque-free)");
         let (step_tip, span_tip) = (self.tip("drift_step"), self.tip("drift_span"));
         let mut cleared = false;
         egui::Grid::new("drift").num_columns(2).show(ui, |ui| {

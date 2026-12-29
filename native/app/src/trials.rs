@@ -266,7 +266,7 @@ impl TrialBox {
 
     pub fn ui(&mut self, ui: &mut egui::Ui, tip: &str) -> Vec<Run> {
         let mut out = Vec::new();
-        ui.strong("Things to try");
+        crate::controls::heading(ui, "Things to try");
         let shown = self.picked.map_or("Pick one…".to_string(), |i| self.names[i].clone());
         let mut chosen = None;
         let mut step = 0;

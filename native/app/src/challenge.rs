@@ -170,7 +170,7 @@ impl<S: Clone + PartialEq + 'static> ChallengeBox<S> {
             return None;
         }
         let mut load = None;
-        ui.strong("Challenge");
+        crate::controls::heading(ui, "Challenge");
         let shown = self.picked.map_or(PROMPT.to_string(), |i| self.problems[i].1.clone());
         let mut picked = self.picked;
         let r = egui::ComboBox::from_id_salt("challenge")
