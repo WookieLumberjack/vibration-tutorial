@@ -1,6 +1,7 @@
-//! Every page and tab paused, its frames timed (#950 B6): a page that redoes a solve every frame while nothing moves
-//! (P-2: the Virtual modal test's exact FRF, Jeffcott's rest frequencies, Torsional's modes, the Rotor builder's
-//! assembly) shows here as a slow frame, long before a Mac run would.
+//! Every page and tab paused, and running where the page has motion, its frames timed (#950 B6, P3-8): a page that
+//! redoes a solve every frame while nothing moves (P-2: the Virtual modal test's exact FRF, Jeffcott's rest
+//! frequencies, Torsional's modes, the Rotor builder's assembly), or one whose tab re-solves what the run hasn't
+//! changed, shows here as a slow frame, long before a Mac run would.
 
 use std::time::Instant;
 
@@ -27,22 +28,27 @@ fn every_page_and_tab_paints_paused_within_its_budget() {
             },
             made,
         );
-        for tab in 0..tabs {
-            h.state_mut().set_tab(tab);
-            h.run_steps(2); // built, laid out
-            let mut frames: Vec<f64> = (0..3)
-                .map(|_| {
-                    let t = Instant::now();
-                    h.step();
-                    t.elapsed().as_secs_f64() * 1e3
-                })
-                .collect();
-            frames.sort_by(f64::total_cmp);
-            times.push((frames[1], format!("{} tab {tab}", info.attr)));
+        let moves = h.state().has_motion();
+        for running in [false, true].into_iter().filter(|&r| !r || moves) {
+            h.state_mut().set_running(running);
+            for tab in 0..tabs {
+                h.state_mut().set_tab(tab);
+                h.run_steps(2); // built, laid out
+                let mut frames: Vec<f64> = (0..3)
+                    .map(|_| {
+                        let t = Instant::now();
+                        h.step();
+                        t.elapsed().as_secs_f64() * 1e3
+                    })
+                    .collect();
+                frames.sort_by(f64::total_cmp);
+                let how = if running { "running" } else { "paused" };
+                times.push((frames[1], format!("{} tab {tab} {how}", info.attr)));
+            }
         }
     }
     times.sort_by(|a, b| b.0.total_cmp(&a.0));
-    for (ms, what) in times.iter().take(5) {
+    for (ms, what) in times.iter().take(15) {
         eprintln!("{ms:8.1} ms  {what}"); // the slowest, for `--nocapture`
     }
     let slow: Vec<_> = times.iter().filter(|(ms, _)| *ms > BUDGET_MS).collect();
