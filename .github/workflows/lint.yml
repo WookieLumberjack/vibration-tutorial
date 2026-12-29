@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v10.2.0  # no floating major tags since v8
+      - uses: astral-sh/setup-uv@v10.4.2  # no floating major tags since v8
 
       # The dev group alone (ruff at the locked version), without building the package and its kernels.
       - name: Ruff lint

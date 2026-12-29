@@ -41,7 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v10.2.0
+      - uses: astral-sh/setup-uv@v10.4.2
 
       # The X11 libraries winit loads, Mesa's software OpenGL (wgpu's GL backend, through EGL) and Xvfb.
       - name: Install X11, OpenGL and Xvfb

@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v10.2.0  # no floating major tags since v8
+      - uses: astral-sh/setup-uv@v10.4.2  # no floating major tags since v8
 
       # The runners come with rustup; the package's build (maturin) compiles native/ with it.
       - name: Install Rust
