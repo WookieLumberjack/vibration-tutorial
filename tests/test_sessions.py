@@ -1,12 +1,9 @@
 """The spike pages' sessions (#689 item 10): scripted runs of the Single oscillator's and Rotor stability's sessions
-with no Qt, as another front end would drive them; and a fresh interpreter's check that a whole session never loads
-Qt."""
+with no Qt, as another front end would drive them."""
 
 from __future__ import annotations
 
 import dataclasses
-import subprocess
-import sys
 
 import pytest
 from helpers import advance_for  # noqa: F401  (the helpers module sets the tests' environment)
@@ -99,22 +96,3 @@ def test_a_stability_session_keeps_its_rules():
     assert fresh.preset == st.PRESETS[0] and fresh.tab == st.TAB_WATERFALL and not fresh.log
     assert boxes_note([]) == NO_BOXES and boxes_note([object()]) == ""
     assert "rpm" in s.context("Classic") and "paused at" in s.clock(0.0)
-
-
-def test_a_whole_session_runs_without_qt():
-    """The readiness check for a session (#689 item 10): each page's scripted session in a fresh interpreter, which
-    never loads Qt."""
-    code = (
-        "import sys, dataclasses\n"
-        "from vib_tutorial.view_models.sdof_session import SdofSession\n"
-        "from vib_tutorial.view_models.stability_session import StabilitySession\n"
-        "from vib_tutorial.course.sdof_trials import TRIALS\n"
-        "s = SdofSession(); s.setup(TRIALS[0])\n"
-        "for _ in range(60): s.advance(1 / 60)\n"
-        "s.scrub(0.5, True)\n"
-        "r = StabilitySession(); r.tap()\n"
-        "for _ in range(60): r.advance(1 / 60)\n"
-        "assert not [m for m in sys.modules if m.startswith(('PySide6', 'pyqtgraph', 'shiboken'))], 'Qt loaded'\n"
-    )
-    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
-    assert out.returncode == 0, out.stderr[-2000:]

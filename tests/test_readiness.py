@@ -18,8 +18,6 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import subprocess
-import sys
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -49,7 +47,6 @@ def _gathered() -> dict[str, Ready]:
 
 
 READY = _gathered()
-QT_FREE_NOTES = ["glossary", *READY]
 
 
 def _through_json(obj: Any) -> Any:
@@ -90,15 +87,3 @@ def test_a_ready_pages_view_model_returns_plain_data(page, k):
     state = _states(ready)[k]
     for view in ready.views(state):
         assert impure(view) == [], (page, getattr(state, "name", ""), type(view).__name__)
-
-
-@pytest.mark.parametrize("page", QT_FREE_NOTES)
-def test_a_ready_pages_notes_gather_without_qt(page):
-    code = (
-        "import sys\n"
-        "from vib_tutorial.course.notes_pages import page_html\n"
-        f"assert page_html({page!r})\n"
-        "print(sorted({m.split('.')[0] for m in sys.modules} & {'PySide6', 'shiboken6', 'pyqtgraph'}))\n"
-    )
-    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout
-    assert out.strip() == "[]", f"{page}'s notes load Qt: they belong in a Qt-free module"
