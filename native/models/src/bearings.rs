@@ -321,7 +321,7 @@ pub fn strip(live: &LiveBearing, seconds: f64) -> StripView {
 const FORCES: [(&str, &str, &str); 5] = [
     ("bearing", "bearing", "structure"),
     ("shaft", "shaft", "mass.0"),
-    ("gravity", "mg", "energy.potential"),
+    ("gravity", "journal weight", "energy.potential"),
     ("shaker", "shaker", "force"),
     ("hand", "hand", "energy.added"),
 ];

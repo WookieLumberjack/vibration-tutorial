@@ -235,7 +235,7 @@ JOURNAL_R = 0.5  # the journal's radius in the diagram's units
 FORCES = {  # name: (symbol, role)
     "bearing": ("bearing", "structure"),
     "shaft": ("shaft", "mass.0"),
-    "gravity": ("mg", "energy.potential"),
+    "gravity": ("journal weight", "energy.potential"),
     "shaker": ("shaker", "force"),
     "hand": ("hand", "energy.added"),
 }
