@@ -19,8 +19,10 @@
 //!   its curves for it; the files go to Downloads (`save_folder`) and the run bar says so (`take_note`). A canvas
 //!   whose right-click edits has none (`Still::editing`).
 //!
-//! The series a plot draws go through `line`, `dashed` and `dots` inside `Still::show`, which keeps them while it
-//! needs them (a legend to place, curves to hold).
+//! The series a plot draws go through `line`, `dashed` and `dots` (a `Curve`) or `line_of` and `dots_of` (points the
+//! page worked out) inside `Still::show`, which keeps them while it needs them (a legend to place, curves to hold, a
+//! CSV); a drawing on a plot (an axis, a rail, a grip) goes through `drawn_line` and `drawn_dots`, widened for the
+//! Projector but not kept. A page builds no `Line` or `Points` of its own (#950 U3-3).
 
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
@@ -1105,7 +1107,21 @@ pub fn decimated(pts: Vec<[f64; 2]>, most: usize) -> Vec<[f64; 2]> {
 }
 
 pub fn line(name: &str, c: &Curve, color: Color32, width: f32, logs: (bool, bool)) -> Line<'static> {
-    let pts = points(c, logs.0, logs.1);
+    line_of(name, points(c, logs.0, logs.1), color, width)
+}
+
+pub fn dashed(name: &str, c: &Curve, color: Color32, width: f32, logs: (bool, bool)) -> Line<'static> {
+    line(name, c, color, width, logs).style(LineStyle::Dashed { length: 6.0 })
+}
+
+pub fn dots(name: &str, c: &Curve, color: Color32, radius: f32, filled: bool, logs: (bool, bool)) -> Points<'static> {
+    dots_of(name, points(c, logs.0, logs.1), color, radius, filled)
+}
+
+/// A data series from points the page worked out itself (already on the plot's axes, log₁₀ where they're log): kept
+/// as `line`'s are, for the legend's corner, *Hold*, the menu's CSV and the plot's extent, thinned past
+/// `MOST_POINTS`, and widened for the Projector (#950 U3-3).
+pub fn line_of(name: &str, pts: Vec<[f64; 2]>, color: Color32, width: f32) -> Line<'static> {
     if LEGEND.get() {
         crate::shown::record("series", name); // a name shows only in a legend
     }
@@ -1116,17 +1132,31 @@ pub fn line(name: &str, c: &Curve, color: Color32, width: f32, logs: (bool, bool
         .allow_hover(false)
 }
 
-pub fn dashed(name: &str, c: &Curve, color: Color32, width: f32, logs: (bool, bool)) -> Line<'static> {
-    line(name, c, color, width, logs).style(LineStyle::Dashed { length: 6.0 })
-}
-
-pub fn dots(name: &str, c: &Curve, color: Color32, radius: f32, filled: bool, logs: (bool, bool)) -> Points<'static> {
-    let pts = points(c, logs.0, logs.1);
+/// Data marks from points the page worked out itself, kept as `dots`' are (`line_of`).
+pub fn dots_of(name: &str, pts: Vec<[f64; 2]>, color: Color32, radius: f32, filled: bool) -> Points<'static> {
     if LEGEND.get() {
         crate::shown::record("series", name); // a name shows only in a legend
     }
     keep(name, &pts, false, color);
     Points::new(name.to_string(), shown(name, pts))
+        .color(color)
+        .radius(radius * crate::look::marker_scale())
+        .filled(filled)
+        .allow_hover(false)
+}
+
+/// A line that's part of a drawing on a plot (an axis, a grid, a rail, a body), not data: widened for the
+/// Projector, but kept out of the CSV and *Hold* (#950 U3-3).
+pub fn drawn_line(pts: impl Into<PlotPoints<'static>>, color: Color32, width: f32) -> Line<'static> {
+    Line::new("", pts.into())
+        .color(color)
+        .width(width * crate::look::line_scale())
+        .allow_hover(false)
+}
+
+/// Marks that are part of a drawing on a plot (a grip, a node, a tip), not data: sized for the Projector only.
+pub fn drawn_dots(pts: impl Into<PlotPoints<'static>>, color: Color32, radius: f32, filled: bool) -> Points<'static> {
+    Points::new("", pts.into())
         .color(color)
         .radius(radius * crate::look::marker_scale())
         .filled(filled)

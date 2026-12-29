@@ -16,7 +16,7 @@
 use std::collections::HashMap;
 
 use eframe::egui::{self, Color32};
-use egui_plot::{HLine, Line, PlotPoints, Points, Polygon, VLine};
+use egui_plot::{HLine, PlotPoints, Polygon, VLine};
 use faer::c64;
 use serde_json::Value;
 use vib_models::damping::{self, role as law_role};
@@ -985,14 +985,12 @@ impl SdofPage {
                             .iter()
                             .all(|v| v.is_finite())
                     }) {
-                        p.line(
-                            Line::new(
-                                ph.name.clone(),
-                                PlotPoints::from(vec![[ph.start.0, ph.start.1], [ph.end.0, ph.end.1]]),
-                            )
-                            .color(paint(&ph.role))
-                            .width(3.0),
-                        );
+                        p.line(crate::plots::line_of(
+                            &ph.name,
+                            vec![[ph.start.0, ph.start.1], [ph.end.0, ph.end.1]],
+                            paint(&ph.role),
+                            3.0,
+                        ));
                     }
                     if let Some(t) = &turn {
                         p.line(line("lag", &t.arc, paint("grey"), 1.5, lin));
@@ -1083,11 +1081,15 @@ impl SdofPage {
                 }
                 plot.line(line("ωₙ", &pv.arc, paint("faint"), 1.0, lin));
                 plot.points(
-                    Points::new("poles", plots::points(&pv.poles, false, false))
-                        .color(paint("force"))
-                        .radius(7.0) // the Python's DragPoint, 14 px across
-                        .filled(true)
-                        .shape(egui_plot::MarkerShape::Circle),
+                    crate::plots::dots_of(
+                        "poles",
+                        plots::points(&pv.poles, false, false),
+                        paint("force"),
+                        7.0,
+                        true,
+                    ) // the Python's DragPoint, 14 px across
+                    .filled(true)
+                    .shape(egui_plot::MarkerShape::Circle),
                 );
                 let r = plot.response();
                 let screen = |i: usize| plot.screen_from_plot(egui_plot::PlotPoint::new(pv.poles.x[i], pv.poles.y[i]));

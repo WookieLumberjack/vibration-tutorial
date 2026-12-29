@@ -20,7 +20,7 @@
 use std::collections::HashMap;
 
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, Vec2};
-use egui_plot::{HLine, LineStyle, MarkerShape, PlotPoints, Points, Text, VLine};
+use egui_plot::{HLine, LineStyle, MarkerShape, Text, VLine};
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
 use vib_models::coupling_views::{
@@ -718,13 +718,7 @@ fn veering_ui(ui: &mut egui::Ui, view: &VeeringView, paint: &dyn Fn(&str) -> Col
                 .color(muted)
                 .anchor(Align2::LEFT_CENTER),
         );
-        p.points(
-            Points::new("", PlotPoints::from(now))
-                .shape(MarkerShape::Circle)
-                .radius(5.0)
-                .filled(false)
-                .color(strong),
-        );
+        p.points(crate::plots::dots_of("", now, strong, 5.0, false).shape(MarkerShape::Circle));
     });
     rich::label(ui, &view.note, true);
 }
@@ -769,21 +763,19 @@ fn shapes_ui(ui: &mut egui::Ui, panels: &[ShapePanel], theta: f64, paint: &dyn F
             3.0,
             (false, false),
         );
-        let chain_marks = Points::new(
+        let chain_marks = crate::plots::dots_of(
             "",
-            PlotPoints::from(
-                panel
-                    .x
-                    .iter()
-                    .zip(&panel.chain)
-                    .map(|(x, y)| [*x, *y])
-                    .collect::<Vec<_>>(),
-            ),
+            panel
+                .x
+                .iter()
+                .zip(&panel.chain)
+                .map(|(x, y)| [*x, *y])
+                .collect::<Vec<_>>(),
+            color,
+            4.5,
+            true,
         )
-        .shape(MarkerShape::Square)
-        .radius(4.5)
-        .filled(true)
-        .color(color);
+        .shape(MarkerShape::Square);
         let model = dashed(
             &panel.model_name,
             &Curve::new(panel.x.clone(), panel.model.clone()),
@@ -791,21 +783,19 @@ fn shapes_ui(ui: &mut egui::Ui, panels: &[ShapePanel], theta: f64, paint: &dyn F
             2.0,
             (false, false),
         );
-        let model_marks = Points::new(
+        let model_marks = crate::plots::dots_of(
             "",
-            PlotPoints::from(
-                panel
-                    .x
-                    .iter()
-                    .zip(&panel.model)
-                    .map(|(x, y)| [*x, *y])
-                    .collect::<Vec<_>>(),
-            ),
+            panel
+                .x
+                .iter()
+                .zip(&panel.model)
+                .map(|(x, y)| [*x, *y])
+                .collect::<Vec<_>>(),
+            strong,
+            5.5,
+            false,
         )
-        .shape(MarkerShape::Circle)
-        .radius(5.5)
-        .filled(false)
-        .color(strong);
+        .shape(MarkerShape::Circle);
         let now: Vec<f64> = panel.chain.iter().map(|v| v * theta.cos()).collect();
         let swing = Curve::new(panel.x.clone(), now.clone());
         let swing_dots: Vec<[f64; 2]> = panel.x.iter().zip(&now).skip(1).map(|(x, y)| [*x, *y]).collect();
@@ -842,19 +832,8 @@ fn shapes_ui(ui: &mut egui::Ui, panels: &[ShapePanel], theta: f64, paint: &dyn F
                 p.line(model);
                 p.points(model_marks);
                 p.line(line("", &swing, color, 3.0, (false, false)));
-                p.points(
-                    Points::new("", PlotPoints::from(swing_dots))
-                        .radius(5.0)
-                        .filled(true)
-                        .color(color),
-                );
-                p.points(
-                    Points::new("", PlotPoints::from(marks))
-                        .shape(MarkerShape::Diamond)
-                        .radius(6.5)
-                        .filled(true)
-                        .color(force),
-                );
+                p.points(crate::plots::dots_of("", swing_dots, color, 5.0, true));
+                p.points(crate::plots::dots_of("", marks, force, 6.5, true).shape(MarkerShape::Diamond));
             });
     }
 }

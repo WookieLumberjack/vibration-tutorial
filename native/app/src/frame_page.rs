@@ -22,7 +22,7 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 use eframe::egui::{self, Align2, Color32, FontId, Key, Modifiers, Sense, Stroke, pos2, vec2};
-use egui_plot::{LineStyle, MarkerShape, PlotBounds, PlotPoint, PlotPoints, Text, VLine};
+use egui_plot::{LineStyle, MarkerShape, PlotBounds, PlotPoint, Text, VLine};
 use serde_json::Value;
 use vib_models::frame::{
     Element, Frame, Kind, MATERIALS, MAX_NODES, Material, Node, SHAPES, STEEL, SUPPORTS, Section, Shape, Support,
@@ -1864,10 +1864,7 @@ impl FramePage {
                 pu.set_plot_bounds(PlotBounds::from_min_max([x0, y0], [x1, y1]));
                 for (pts, c, w, style) in drawing.lines {
                     for piece in pieces(&pts) {
-                        let line = egui_plot::Line::new("", PlotPoints::from(piece))
-                            .color(c)
-                            .width(w)
-                            .allow_band(false);
+                        let line = crate::plots::drawn_line(piece, c, w).allow_band(false);
                         pu.line(match style {
                             Some(s) => line.style(s),
                             None => line,
@@ -1878,13 +1875,7 @@ impl FramePage {
                     if pts.is_empty() {
                         continue;
                     }
-                    pu.points(
-                        egui_plot::Points::new("", PlotPoints::from(pts))
-                            .radius(r)
-                            .shape(shape)
-                            .filled(filled)
-                            .color(c),
-                    );
+                    pu.points(crate::plots::drawn_dots(pts, c, r, filled).shape(shape));
                 }
                 for (p, text) in drawing.labels {
                     pu.text(
@@ -2076,15 +2067,9 @@ impl FramePage {
                     p.set_plot_bounds_y(peak.log10() - 5.0..=peak.log10() + 0.5);
                 }
                 if has {
+                    p.line(crate::plots::line_of("State space (exact)", exact_m, strong, 2.0));
                     p.line(
-                        egui_plot::Line::new("State space (exact)", PlotPoints::from(exact_m))
-                            .color(strong)
-                            .width(2.0),
-                    );
-                    p.line(
-                        egui_plot::Line::new("Conventional (real modes)", PlotPoints::from(conv_m))
-                            .color(fit)
-                            .width(2.0)
+                        crate::plots::line_of("Conventional (real modes)", conv_m, fit, 2.0)
                             .style(LineStyle::Dashed { length: 6.0 }),
                     );
                 }
@@ -2136,13 +2121,8 @@ impl FramePage {
                 p.set_plot_bounds_x(fx0..=fx1);
                 p.set_plot_bounds_y(-185.0..=185.0);
                 if has {
-                    p.line(egui_plot::Line::new("", PlotPoints::from(pe)).color(strong).width(2.0));
-                    p.line(
-                        egui_plot::Line::new("", PlotPoints::from(pc))
-                            .color(fit)
-                            .width(2.0)
-                            .style(LineStyle::Dashed { length: 6.0 }),
-                    );
+                    p.line(crate::plots::line_of("", pe, strong, 2.0));
+                    p.line(crate::plots::line_of("", pc, fit, 2.0).style(LineStyle::Dashed { length: 6.0 }));
                 }
             });
         plots::named(&response.response, "The receptance's phase");
@@ -2156,11 +2136,7 @@ impl FramePage {
         let response = still(ui, "frame trace", h, "Time (s)", &label).show(ui, move |p| {
             p.set_plot_bounds_x(tx0..=tx1);
             p.set_plot_bounds_y(-1.1 * top_y..=1.1 * top_y);
-            p.line(
-                egui_plot::Line::new("", PlotPoints::from(trace))
-                    .color(strong)
-                    .width(1.5),
-            );
+            p.line(crate::plots::line_of("", trace, strong, 1.5));
             if let Some(s) = scrub_at {
                 p.vline(egui_plot::VLine::new("", s).color(strong).width(1.5));
             }
@@ -2224,15 +2200,10 @@ impl FramePage {
             .show(ui, move |p| {
                 p.set_plot_bounds(PlotBounds::from_min_max([-1.05, -1.05], [1.05, 1.05]));
                 for l in lines {
-                    p.line(egui_plot::Line::new("", PlotPoints::from(l)).color(c).width(1.5));
+                    p.line(crate::plots::line_of("", l, c, 1.5));
                 }
                 if !dots.is_empty() {
-                    p.points(
-                        egui_plot::Points::new("", PlotPoints::from(dots))
-                            .radius(3.5)
-                            .filled(true)
-                            .color(c),
-                    );
+                    p.points(crate::plots::dots_of("", dots, c, 3.5, true));
                 }
             });
         plots::named(&response.response, "The picked mode's shape in the complex plane");

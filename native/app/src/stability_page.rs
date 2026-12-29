@@ -18,7 +18,7 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 use eframe::egui::{self, Color32, Mesh, Shape, Stroke};
-use egui_plot::{HLine, Line, PlotPoints, Points, VLine};
+use egui_plot::{HLine, VLine};
 use serde_json::Value;
 use vib_models::free_body::ArrowScale;
 use vib_models::jeffcott::{self, Body};
@@ -597,7 +597,7 @@ impl StabilityPage {
                         let mut run: Vec<[f64; 2]> = Vec::new();
                         let flush = |run: &mut Vec<[f64; 2]>, p: &mut egui_plot::PlotUi| {
                             if run.len() > 1 {
-                                let mut l = Line::new("", PlotPoints::from(std::mem::take(run))).color(c).width(1.5);
+                                let mut l = crate::plots::line_of("", std::mem::take(run), c, 1.5);
                                 if dashed {
                                     l = l.style(egui_plot::LineStyle::Dashed { length: 6.0 });
                                 }
@@ -634,11 +634,7 @@ impl StabilityPage {
                         paint("mass.1")
                     };
                     p.points(
-                        Points::new("", vec![[sv.rpm[i], sv.zeta[i]]])
-                            .color(c)
-                            .radius(4.5)
-                            .filled(forward)
-                            .allow_hover(false),
+                        crate::plots::dots_of("", vec![[sv.rpm[i], sv.zeta[i]]], c, 4.5, forward).allow_hover(false),
                     );
                 }
                 let _ = lin;

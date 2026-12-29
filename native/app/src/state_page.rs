@@ -118,11 +118,7 @@ fn arrow(pu: &mut egui_plot::PlotUi, tip: [f64; 2], len: f64, color: Color32, wi
     let base = [tip[0] - len * ux, tip[1] - len * uy];
     let half = 0.32 * len; // tipAngle 36°: half-width tan 18° of its length
     let end = if head { base } else { tip };
-    pu.line(
-        egui_plot::Line::new("", PlotPoints::from(vec![[0.0, 0.0], end]))
-            .color(color)
-            .width(width),
-    );
+    pu.line(crate::plots::drawn_line(vec![[0.0, 0.0], end], color, width));
     if head {
         pu.polygon(
             Polygon::new(
@@ -145,24 +141,14 @@ fn axes(pu: &mut egui_plot::PlotUi, s: f64, grey: Color32) {
         vec![[-10.0 * s, 0.0], [10.0 * s, 0.0]],
         vec![[0.0, -10.0 * s], [0.0, 10.0 * s]],
     ] {
-        pu.line(egui_plot::Line::new("", PlotPoints::from(pts)).color(grey).width(1.0));
+        pu.line(crate::plots::drawn_line(pts, grey, 1.0));
     }
 }
 
 /// The point now, ringed in the background's color (`lesson.Dot`).
 fn dot(pu: &mut egui_plot::PlotUi, at: [f64; 2], color: Color32, background: Color32) {
-    pu.points(
-        egui_plot::Points::new("", PlotPoints::from(vec![at]))
-            .radius(6.5)
-            .filled(true)
-            .color(background),
-    );
-    pu.points(
-        egui_plot::Points::new("", PlotPoints::from(vec![at]))
-            .radius(5.0)
-            .filled(true)
-            .color(color),
-    );
+    pu.points(crate::plots::drawn_dots(vec![at], background, 6.5, true));
+    pu.points(crate::plots::drawn_dots(vec![at], color, 5.0, true));
 }
 
 /// A pair plane's half-width (mm) for a path reaching `reach`: at least ±`SMALLEST`, grown at once, shrunk only
@@ -684,9 +670,7 @@ impl StatePage {
                     let ellipse: Vec<[f64; 2]> =
                         sh.ellipse.0.iter().zip(&sh.ellipse.1).map(|(a, b)| [*a, *b]).collect();
                     pu.line(
-                        egui_plot::Line::new("", PlotPoints::from(ellipse))
-                            .color(mass[i])
-                            .width(1.2)
+                        crate::plots::drawn_line(ellipse, mass[i], 1.2)
                             .style(egui_plot::LineStyle::Dashed { length: 5.0 }),
                     );
                     arrow(pu, sh.re, 0.0, mass[i], 3.0, false);
@@ -700,11 +684,7 @@ impl StatePage {
                     );
                 }
                 if trail.len() > 1 {
-                    pu.line(
-                        egui_plot::Line::new("", PlotPoints::from(trail))
-                            .color(strong)
-                            .width(1.2),
-                    );
+                    pu.line(crate::plots::drawn_line(trail, strong, 1.2));
                 }
                 dot(pu, at, strong, background);
             },
@@ -760,11 +740,7 @@ impl StatePage {
             move |pu| {
                 axes(pu, span, grey);
                 if trail.len() > 1 {
-                    pu.line(
-                        egui_plot::Line::new("", PlotPoints::from(trail))
-                            .color(color)
-                            .width(1.5),
-                    );
+                    pu.line(crate::plots::drawn_line(trail, color, 1.5));
                 }
                 dot(pu, at, color, background);
             },
@@ -998,9 +974,7 @@ impl StatePage {
                 let head = 0.15 * span;
                 if let Some(start) = o.start {
                     pu.line(
-                        egui_plot::Line::new("", PlotPoints::from(vec![[0.0, 0.0], [start, 0.0]]))
-                            .color(grey)
-                            .width(1.5)
+                        crate::plots::drawn_line(vec![[0.0, 0.0], [start, 0.0]], grey, 1.5)
                             .style(egui_plot::LineStyle::Dashed { length: 5.0 }),
                     );
                 }
@@ -1035,12 +1009,7 @@ impl StatePage {
                     );
                 }
                 if o.movable {
-                    pu.points(
-                        egui_plot::Points::new("", PlotPoints::from(vec![[a, b]]))
-                            .radius(9.0)
-                            .filled(false)
-                            .color(strong),
-                    );
+                    pu.points(crate::plots::drawn_dots(vec![[a, b]], strong, 9.0, false));
                 }
             },
         );

@@ -18,7 +18,7 @@
 use std::collections::HashMap;
 
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, Vec2};
-use egui_plot::{HLine, LineStyle, MarkerShape, PlotPoints, Points, Polygon, VLine};
+use egui_plot::{HLine, LineStyle, MarkerShape, PlotPoints, Polygon, VLine};
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
 use vib_models::force_id::{self as fid, Method, Output, SAMPLES, Shape};
@@ -1167,14 +1167,14 @@ fn antiresonance_ui(ui: &mut egui::Ui, view: &AntiresonanceView, paint: &dyn Fn(
             ));
         }
         let zeros = (!view.zeros.is_empty()).then(|| {
-            Points::new(
+            crate::plots::dots_of(
                 "Antiresonance",
-                PlotPoints::from(view.zeros.iter().map(|z| [z.log10(), 0.0]).collect::<Vec<_>>()),
+                view.zeros.iter().map(|z| [z.log10(), 0.0]).collect::<Vec<_>>(),
+                force,
+                4.5,
+                true,
             )
             .shape(MarkerShape::Circle)
-            .radius(4.5)
-            .filled(true)
-            .color(force)
         });
         let (yr, top_peaks) = (view.y_range, peaks.clone());
         still(ui, "antiresonance terms", total * 0.6 - 24.0, "", "H  [m/N]")

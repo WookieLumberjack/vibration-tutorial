@@ -22,7 +22,7 @@
 use std::collections::HashMap;
 
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Sense, Stroke, Vec2};
-use egui_plot::{HLine, LineStyle, MarkerShape, PlotPoints, Points, Text, VLine};
+use egui_plot::{HLine, LineStyle, MarkerShape, Points, Text, VLine};
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
 use vib_models::cms_views::{
@@ -749,13 +749,7 @@ fn markers(c: &ViewCurve, logs: (bool, bool), paint: &dyn Fn(&str) -> Color32) -
         _ => return None,
     };
     let pts: Vec<[f64; 2]> = crate::plots::points(&curve_of(c), logs.0, logs.1);
-    Some(
-        Points::new("", PlotPoints::from(pts))
-            .shape(shape)
-            .radius(if c.filled { 4.5 } else { 5.5 })
-            .filled(c.filled)
-            .color(paint(&c.role)),
-    )
+    Some(crate::plots::dots_of("", pts, paint(&c.role), if c.filled { 4.5 } else { 5.5 }, c.filled).shape(shape))
 }
 
 /// The picked mode, true and reduced, and a component drawn over it (`ComparisonPlots.set_shape`).
@@ -847,11 +841,14 @@ fn convergence_ui(ui: &mut egui::Ui, view: &ConvergenceView, height: f32, paint:
         .now
         .iter()
         .map(|c| {
-            Points::new("", PlotPoints::from(crate::plots::points(&curve_of(c), false, true)))
-                .shape(MarkerShape::Circle)
-                .radius(7.5)
-                .filled(false)
-                .color(paint(&c.role))
+            crate::plots::dots_of(
+                "",
+                crate::plots::points(&curve_of(c), false, true),
+                paint(&c.role),
+                7.5,
+                false,
+            )
+            .shape(MarkerShape::Circle)
         })
         .collect();
     let first = view.ticks.first().copied().unwrap_or(0) as f64;
@@ -921,12 +918,7 @@ fn basis_ui(ui: &mut egui::Ui, view: &BasisView, paint: &dyn Fn(&str) -> Color32
                                 );
                             }
                             p.line(line("", &curve, color, 2.0, (false, false)));
-                            p.points(
-                                Points::new("", PlotPoints::from(dots))
-                                    .radius(3.5)
-                                    .filled(true)
-                                    .color(color),
-                            );
+                            p.points(crate::plots::dots_of("", dots, color, 3.5, true));
                         });
                     // its axes unnamed (masses along, a shape's size up), the column's title names it (#950 B7)
                     crate::plots::named(&shown.response, &format!("Column {title}"));

@@ -30,3 +30,21 @@ fn built<P: Page + 'static>(page: P) -> Harness<'static, P> {
         page,
     )
 }
+
+/// The CSV the plot named `plot` copies from its right-click menu's *Copy data as CSV* (#950 A4, U3-3).
+pub fn copied_csv<S>(h: &mut Harness<'_, S>, plot: &str) -> String {
+    use egui_kittest::kittest::Queryable;
+    h.get_by_label(plot).click_secondary();
+    h.run_steps(2);
+    h.get_by_label("Copy data as CSV").click();
+    let mut copied = None;
+    for _ in 0..4 {
+        h.step();
+        for c in &h.output().platform_output.commands {
+            if let eframe::egui::OutputCommand::CopyText(text) = c {
+                copied = Some(text.clone());
+            }
+        }
+    }
+    copied.expect("the CSV copied")
+}

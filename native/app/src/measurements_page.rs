@@ -2228,7 +2228,6 @@ fn polar_plot<'a>(
     paint: &dyn Fn(&str) -> Color32,
     build: impl FnOnce(&mut egui_plot::PlotUi<'a>) + 'a,
 ) -> egui_plot::PlotResponse<()> {
-    let lin = (false, false);
     let (faint, muted) = (paint("faint"), paint("muted"));
     let mut frame_lines: Vec<(Curve, Color32, f32)> = Vec::new();
     let mut texts: Vec<(f64, f64, String, Color32, egui::Align2)> = Vec::new();
@@ -2329,25 +2328,26 @@ fn polar_plot<'a>(
     for (_, _, t, _, _) in &texts {
         crate::shown::record("label", t);
     }
-    egui_plot::Plot::new(ui.make_persistent_id(("polar", id)))
-        .height(height)
-        .data_aspect(1.0)
-        .show_axes([false, false])
-        .show_grid([false, false])
-        .allow_drag(false)
-        .allow_zoom(false)
-        .allow_scroll(false)
-        .allow_boxed_zoom(false)
-        .allow_double_click_reset(false)
-        .show_x(false)
-        .show_y(false)
-        .include_x(-reach)
-        .include_x(reach)
-        .include_y(-reach)
-        .include_y(reach)
+    // a `still` plot, for its right-click menu (#950 U3-3), its axes and grid hidden: the polar grid is drawn
+    crate::plots::still(ui, &format!("polar {id}"), height, "", "")
+        .with(move |p| {
+            p.data_aspect(1.0)
+                .show_axes([false, false])
+                .show_grid([false, false])
+                .show_x(false)
+                .show_y(false)
+                .include_x(-reach)
+                .include_x(reach)
+                .include_y(-reach)
+                .include_y(reach)
+        })
         .show(ui, move |p| {
             for (c, col, w) in &frame_lines {
-                p.line(line("", c, *col, *w, lin));
+                p.line(crate::plots::drawn_line(
+                    crate::plots::points(c, false, false),
+                    *col,
+                    *w,
+                ));
             }
             for (x, y, t, col, align) in texts {
                 p.text(Text::new("", PlotPoint::new(x, y), t).color(col).anchor(align));

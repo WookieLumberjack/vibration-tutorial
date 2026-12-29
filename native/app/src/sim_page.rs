@@ -21,7 +21,7 @@ use std::collections::{HashMap, VecDeque};
 use std::time::Instant;
 
 use eframe::egui::{self, Color32};
-use egui_plot::{LineStyle, MarkerShape, PlotPoints, Points, VLine};
+use egui_plot::{LineStyle, MarkerShape, VLine};
 use serde_json::Value;
 use vib_kernels::linalg::Mat;
 use vib_models::chain::{ChainSystem, drag_shape, element_forces};
@@ -1621,11 +1621,8 @@ impl SimPage {
                 let name = legend.clone().unwrap_or_default();
                 p.line(line(&name, c, *color, if *wide { 4.0 } else { 2.0 }, (false, false)));
                 p.points(
-                    Points::new(&name, PlotPoints::from(plots::points(c, false, false)))
-                        .shape(MarkerShape::Square)
-                        .radius(4.0)
-                        .filled(true)
-                        .color(*color),
+                    crate::plots::dots_of(&name, plots::points(c, false, false), *color, 4.0, true)
+                        .shape(MarkerShape::Square),
                 );
             }
             if let Some((up, down)) = &envelope {
@@ -1657,31 +1654,18 @@ impl SimPage {
             .show(ui, move |p| {
                 p.set_plot_bounds_x(-1.15..=1.15);
                 p.set_plot_bounds_y(-1.15..=1.15);
-                p.line(
-                    egui_plot::Line::new("", PlotPoints::from(circle))
-                        .color(faint)
-                        .style(LineStyle::Dotted { spacing: 4.0 }),
-                );
+                p.line(crate::plots::drawn_line(circle, faint, 1.5).style(LineStyle::Dotted { spacing: 4.0 }));
                 p.hline(egui_plot::HLine::new("", 0.0).color(faint).width(1.0));
                 p.vline(VLine::new("", 0.0).color(faint).width(1.0));
                 for (i, zi) in zs.iter().enumerate() {
-                    p.line(
-                        egui_plot::Line::new("", PlotPoints::from(vec![[0.0, 0.0], [zi.re, zi.im]]))
-                            .color(masses[i])
-                            .width(2.0),
-                    );
-                    p.points(
-                        Points::new("", vec![[zi.re, zi.im]])
-                            .radius(4.0)
-                            .filled(true)
-                            .color(masses[i]),
-                    );
-                    p.points(
-                        Points::new("", vec![[zi.re, 0.0]])
-                            .radius(3.5)
-                            .filled(false)
-                            .color(masses[i]),
-                    );
+                    p.line(crate::plots::line_of(
+                        "",
+                        vec![[0.0, 0.0], [zi.re, zi.im]],
+                        masses[i],
+                        2.0,
+                    ));
+                    p.points(crate::plots::dots_of("", vec![[zi.re, zi.im]], masses[i], 4.0, true));
+                    p.points(crate::plots::dots_of("", vec![[zi.re, 0.0]], masses[i], 3.5, false));
                 }
             });
         rich::tip(r.response, &self.tip("phasor"));
@@ -1949,8 +1933,7 @@ impl SimPage {
                 }
                 if approx {
                     p.line(
-                        egui_plot::Line::new("Approximation", PlotPoints::from(Vec::<[f64; 2]>::new()))
-                            .color(grey)
+                        crate::plots::line_of("Approximation", Vec::<[f64; 2]>::new(), grey, 1.5)
                             .style(LineStyle::Dashed { length: 6.0 }),
                     );
                 }
@@ -1975,9 +1958,7 @@ fn finite_lines(
     let mut run: Vec<[f64; 2]> = Vec::new();
     let mut flush = |run: &mut Vec<[f64; 2]>| {
         if run.len() > 1 {
-            let l = egui_plot::Line::new("", PlotPoints::from(std::mem::take(run)))
-                .color(color)
-                .width(width);
+            let l = crate::plots::line_of("", std::mem::take(run), color, width);
             out.push(match style {
                 Some(s) => l.style(s),
                 None => l,

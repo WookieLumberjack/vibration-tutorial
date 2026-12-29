@@ -274,3 +274,17 @@ fn the_history_keeps_two_seconds_a_frame_apart() {
     p.reset();
     assert!(p.history.kept.is_empty(), "Reset starts it again");
 }
+
+#[test]
+fn the_strips_menu_copies_its_record() {
+    // #950 U3-3: the strip's curves went round `plots::line`, so its CSV was empty
+    let mut h = harness();
+    h.state_mut().tap(vib_models::live_continuum::At::Along(0.4));
+    h.state_mut().step(0.5);
+    h.run();
+    let csv = crate::helpers::copied_csv(&mut h, "The probe's displacement against time");
+    let mut lines = csv.lines();
+    let header = lines.next().expect("a header");
+    assert!(header.starts_with("Time (s),"), "{header}");
+    assert!(lines.count() > 10, "a row a sample: {csv}");
+}

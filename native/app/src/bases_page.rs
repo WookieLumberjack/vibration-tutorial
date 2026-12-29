@@ -602,42 +602,29 @@ impl BasesPage {
             .show(ui, move |pu| {
                 pu.set_plot_bounds(PlotBounds::from_min_max([-span, -span], [span, span]));
                 let seg = |pts: Vec<[f64; 2]>| PlotPoints::from(pts);
-                pu.line(
-                    egui_plot::Line::new("", seg(vec![[-s, 0.0], [s, 0.0]]))
-                        .color(grey)
-                        .width(1.0),
-                );
-                pu.line(
-                    egui_plot::Line::new("", seg(vec![[0.0, -s], [0.0, s]]))
-                        .color(grey)
-                        .width(1.0),
-                );
+                pu.line(crate::plots::drawn_line(seg(vec![[-s, 0.0], [s, 0.0]]), grey, 1.0));
+                pu.line(crate::plots::drawn_line(seg(vec![[0.0, -s], [0.0, s]]), grey, 1.0));
                 for g in grid {
-                    pu.line(egui_plot::Line::new("", seg(g)).color(faint).width(1.0));
+                    pu.line(crate::plots::drawn_line(seg(g), faint, 1.0));
                 }
                 for (k, (l, at)) in modes.into_iter().enumerate() {
                     pu.line(
-                        egui_plot::Line::new("", seg(l))
-                            .color(grey)
-                            .width(1.5)
-                            .style(egui_plot::LineStyle::Dashed { length: 6.0 }),
+                        crate::plots::drawn_line(seg(l), grey, 1.5).style(egui_plot::LineStyle::Dashed { length: 6.0 }),
                     );
                     let name = format!("mode {}", k + 1);
                     crate::shown::record("label", &name);
                     pu.text(Text::new("", PlotPoint::new(at[0], at[1]), name).color(muted));
                 }
                 if rail.len() == 2 {
-                    pu.line(egui_plot::Line::new("", seg(rail)).color(structure).width(5.0));
+                    pu.line(crate::plots::drawn_line(seg(rail), structure, 5.0));
                 }
                 let path: Vec<[f64; 2]> = trail.0.iter().zip(&trail.1).map(|(a, b)| [*a, *b]).collect();
                 if path.len() > 1 {
-                    pu.line(egui_plot::Line::new("", seg(path)).color(strong).width(1.2));
+                    pu.line(crate::plots::drawn_line(seg(path), strong, 1.2));
                 }
                 for piece in parallelogram {
                     pu.line(
-                        egui_plot::Line::new("", seg(piece))
-                            .color(muted)
-                            .width(1.0)
+                        crate::plots::drawn_line(seg(piece), muted, 1.0)
                             .style(egui_plot::LineStyle::Dashed { length: 4.0 }),
                     );
                 }
@@ -648,11 +635,11 @@ impl BasesPage {
                     let head = (tx - TIP_R * ux, ty - TIP_R * uy); // its point at the handle's edge
                     let (len, half) = (5.0, 2.2); // mm: the head's length and half-width
                     let base = (head.0 - len * ux, head.1 - len * uy);
-                    pu.line(
-                        egui_plot::Line::new("", seg(vec![[0.0, 0.0], [base.0, base.1]]))
-                            .color(mass[i])
-                            .width(3.0),
-                    );
+                    pu.line(crate::plots::drawn_line(
+                        seg(vec![[0.0, 0.0], [base.0, base.1]]),
+                        mass[i],
+                        3.0,
+                    ));
                     pu.polygon(
                         Polygon::new(
                             "",
@@ -665,18 +652,8 @@ impl BasesPage {
                         .fill_color(mass[i])
                         .stroke(Stroke::new(1.0, mass[i])),
                     );
-                    pu.points(
-                        egui_plot::Points::new("", seg(vec![[tx, ty]]))
-                            .radius(5.0)
-                            .filled(true)
-                            .color(background),
-                    );
-                    pu.points(
-                        egui_plot::Points::new("", seg(vec![[tx, ty]]))
-                            .radius(5.0)
-                            .filled(false)
-                            .color(mass[i]),
-                    );
+                    pu.points(crate::plots::drawn_dots(seg(vec![[tx, ty]]), background, 5.0, true));
+                    pu.points(crate::plots::drawn_dots(seg(vec![[tx, ty]]), mass[i], 5.0, false));
                     crate::shown::record("label", labels[i]);
                     pu.text(
                         Text::new("", PlotPoint::new(tx * 1.08 + 1.5, ty * 1.08 + 1.5), labels[i])
@@ -684,18 +661,8 @@ impl BasesPage {
                             .anchor(Align2::LEFT_BOTTOM),
                     );
                 }
-                pu.points(
-                    egui_plot::Points::new("", seg(vec![point]))
-                        .radius(7.0)
-                        .filled(true)
-                        .color(background),
-                );
-                pu.points(
-                    egui_plot::Points::new("", seg(vec![point]))
-                        .radius(5.5)
-                        .filled(true)
-                        .color(strong),
-                );
+                pu.points(crate::plots::drawn_dots(seg(vec![point]), background, 7.0, true));
+                pu.points(crate::plots::drawn_dots(seg(vec![point]), strong, 5.5, true));
                 let r = pu.response();
                 let started = r
                     .drag_started()

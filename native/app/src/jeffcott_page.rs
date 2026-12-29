@@ -18,7 +18,7 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 use eframe::egui::{self, Color32};
-use egui_plot::{Line, MarkerShape, PlotPoints, Points, VLine};
+use egui_plot::{MarkerShape, VLine};
 use faer::c64;
 use serde_json::Value;
 use vib_models::free_body::ArrowScale;
@@ -844,9 +844,7 @@ impl JeffcottPage {
                 p.set_plot_bounds_x((-pad * top)..=(top * (1.0 + pad)));
                 p.set_plot_bounds_y((-pad * hz_top)..=(hz_top * (1.0 + pad)));
                 p.line(
-                    Line::new("", PlotPoints::from(vec![[0.0, 0.0], [top, top / 60.0]]))
-                        .color(paint("muted"))
-                        .width(1.0)
+                    crate::plots::line_of("", vec![[0.0, 0.0], [top, top / 60.0]], paint("muted"), 1.0)
                         .style(egui_plot::LineStyle::Dashed { length: 6.0 })
                         .allow_hover(false),
                 );
@@ -865,10 +863,8 @@ impl JeffcottPage {
                             let mut run: Vec<[f64; 2]> = Vec::new();
                             let flush = |run: &mut Vec<[f64; 2]>, p: &mut egui_plot::PlotUi| {
                                 if run.len() > 1 {
-                                    let mut l = Line::new("", PlotPoints::from(std::mem::take(run)))
-                                        .color(c)
-                                        .width(1.5)
-                                        .allow_hover(false);
+                                    let mut l =
+                                        crate::plots::line_of("", std::mem::take(run), c, 1.5).allow_hover(false);
                                     if dashed {
                                         l = l.style(egui_plot::LineStyle::Dashed { length: 6.0 });
                                     }
@@ -889,10 +885,8 @@ impl JeffcottPage {
                     }
                     let crossings: Vec<[f64; 2]> = k.criticals.iter().map(|r| [*r, r / 60.0]).collect();
                     p.points(
-                        Points::new("", crossings)
+                        crate::plots::dots_of("", crossings, strong, 5.0, true)
                             .shape(MarkerShape::Cross)
-                            .radius(5.0)
-                            .color(strong)
                             .allow_hover(false),
                     );
                 }
@@ -900,11 +894,14 @@ impl JeffcottPage {
                     let fwd = cv.forward[i];
                     let radius = 0.5 * (5.0 + 7.0 * cv.size[i].sqrt()) as f32;
                     p.points(
-                        Points::new("", vec![[cv.rpm[i], cv.hz[i]]])
-                            .color(if fwd { forward } else { backward })
-                            .radius(radius)
-                            .filled(fwd)
-                            .allow_hover(false),
+                        crate::plots::dots_of(
+                            "",
+                            vec![[cv.rpm[i], cv.hz[i]]],
+                            if fwd { forward } else { backward },
+                            radius,
+                            fwd,
+                        )
+                        .allow_hover(false),
                     );
                 }
             });
