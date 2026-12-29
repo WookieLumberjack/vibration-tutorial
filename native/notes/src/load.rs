@@ -31,6 +31,8 @@ static CITE: LazyLock<Regex> = LazyLock::new(|| re(r"<cite>(.*?)</cite>"));
 static READING: LazyLock<Regex> = LazyLock::new(|| re(r"(?s)<reading>(.*?)</reading>"));
 static H3: LazyLock<Regex> = LazyLock::new(|| re(r"(?s)<h3>(.*?)</h3>"));
 pub static ANCHOR: LazyLock<Regex> = LazyLock::new(|| re(r#"<a name="([^"]+)"></a>"#));
+static NAMED: LazyLock<Regex> = LazyLock::new(|| re(r#"\b(?:name|id)="([^"]+)""#));
+static TAG_OR_ENTITY: LazyLock<Regex> = LazyLock::new(|| re(r"<[^>]*>|&[#\w]+;"));
 
 const HEAD: &str = r#"<tr><th align="left">Symbol</th><th align="left">Meaning</th><th align="left">Units</th></tr>"#;
 
@@ -264,16 +266,37 @@ pub fn keys_html(course: &Course, mac: bool) -> String {
     format!("<table cellspacing=\"0\" cellpadding=\"3\">{rows}</table>")
 }
 
-/// `html` with an anchor on every `<h3>` that lacks one (section-1, section-2, …).
+/// `html` with an anchor on every `<h3>` that lacks one, made of its words ("How an oil film holds a journal":
+/// how-an-oil-film-holds-a-journal), so a link to it holds when a heading is added before it (#950 N3-4: they were
+/// numbered). One already on the page gets -2, -3, …; a heading with no letter or digit, section-<n>.
+/// `notes_pages.anchored` is the same.
 pub fn anchored(html: &str) -> String {
+    let mut taken: std::collections::HashSet<String> = NAMED.captures_iter(html).map(|c| c[1].to_string()).collect();
     let mut count = 0;
     H3.replace_all(html, |c: &Captures| {
         count += 1;
         if ANCHOR.is_match(&c[1]) {
-            c[0].to_string()
-        } else {
-            format!("<h3><a name=\"section-{count}\"></a>{}</h3>", &c[1])
+            return c[0].to_string();
         }
+        let text = TAG_OR_ENTITY.replace_all(&c[1], " ").to_lowercase();
+        let words: Vec<&str> = text
+            .split(|ch: char| !ch.is_ascii_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .collect();
+        let base = if words.is_empty() {
+            format!("section-{count}")
+        } else {
+            words.join("-")
+        };
+        let mut name = base.clone();
+        for n in 2.. {
+            if !taken.contains(&name) {
+                break;
+            }
+            name = format!("{base}-{n}");
+        }
+        taken.insert(name.clone());
+        format!("<h3><a name=\"{name}\"></a>{}</h3>", &c[1])
     })
     .into_owned()
 }

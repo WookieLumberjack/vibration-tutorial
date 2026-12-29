@@ -664,3 +664,23 @@ fn url_of(path: &std::path::Path) -> String {
         format!("file:///{text}")
     }
 }
+
+#[test]
+fn a_heading_is_anchored_by_its_words() {
+    // #950 N3-4, as `test_links.py`'s test of `notes_pages.anchored`: the same input, the same anchors
+    let html = vib_notes::load::anchored(
+        "<h3>One &amp; <m>k</m> more</h3><p id=\"two\">text</p><h3><a name=\"three\"></a>Three</h3><h3>Two</h3>\
+         <h3>One &amp; k more</h3><h3>ζ</h3>",
+    );
+    assert_eq!(
+        html,
+        "<h3><a name=\"one-k-more\"></a>One &amp; <m>k</m> more</h3><p id=\"two\">text</p>\
+         <h3><a name=\"three\"></a>Three</h3><h3><a name=\"two-2\"></a>Two</h3>\
+         <h3><a name=\"one-k-more-2\"></a>One &amp; k more</h3><h3><a name=\"section-5\"></a>ζ</h3>"
+    );
+    assert_eq!(
+        vib_notes::load::anchored(&html),
+        html,
+        "anchoring twice changes nothing"
+    );
+}

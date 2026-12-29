@@ -254,12 +254,18 @@ def test_paths_hold_every_page_they_build_on():
 
 
 def test_headings_without_an_anchor_get_one_for_the_contents():
+    """Made of the heading's words, so a link holds when a heading is added before it (#950 N3-4); one already on
+    the page gets -2, a heading with no letter section-<n>."""
     from vib_tutorial.course.notes_pages import anchored
 
-    html = anchored('<h3>One</h3><p>text</p><h3><a name="two"></a>Two</h3><h3>Three</h3>')
+    html = anchored(
+        '<h3>One &amp; <m>k</m> more</h3><p id="two">text</p><h3><a name="three"></a>Three</h3><h3>Two</h3>'
+        "<h3>One &amp; k more</h3><h3>ζ</h3>"
+    )
     assert html == (
-        '<h3><a name="section-1"></a>One</h3><p>text</p><h3><a name="two"></a>Two</h3>'
-        '<h3><a name="section-3"></a>Three</h3>'
+        '<h3><a name="one-k-more"></a>One &amp; <m>k</m> more</h3><p id="two">text</p>'
+        '<h3><a name="three"></a>Three</h3><h3><a name="two-2"></a>Two</h3>'
+        '<h3><a name="one-k-more-2"></a>One &amp; k more</h3><h3><a name="section-5"></a>ζ</h3>'
     )
     assert anchored(html) == html  # anchoring twice changes nothing
 
