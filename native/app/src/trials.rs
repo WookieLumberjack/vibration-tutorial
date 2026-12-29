@@ -89,6 +89,18 @@ pub enum Run {
     StopPlacing,
 }
 
+/// A page's controls' tips from its export (`data["tips"]`), by control.
+pub fn tips(data: &Value) -> std::collections::HashMap<String, String> {
+    data["tips"]
+        .as_object()
+        .map(|o| {
+            o.iter()
+                .map(|(k, v)| (k.clone(), v.as_str().unwrap_or_default().to_string()))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 pub struct TrialBox {
     pub names: Vec<String>,
     pub notes: Vec<String>,
@@ -120,6 +132,16 @@ impl TrialBox {
             note: String::new(),
             verdict: String::new(),
         }
+    }
+
+    /// The box over a page's exported trials (`data["trials"]`, each one's prediction under "predict"), with the names
+    /// and notes the page parsed from them, in their order.
+    pub fn exported(trials: &[Value], names: Vec<String>, notes: Vec<String>) -> Self {
+        Self::new(
+            names,
+            notes,
+            trials.iter().map(|t| Ask::from_json(&t["predict"])).collect(),
+        )
     }
 
     /// Whether picking trial i asks its prediction first.

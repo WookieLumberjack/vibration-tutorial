@@ -618,7 +618,7 @@ fn every_pages_text_has_its_glyphs() {
         h.run();
         let (title, attr) = (h.state().current().title.clone(), h.state().current().attr.clone());
         // a placeholder heads itself with its title; a ported page names itself in the run bar's "<group>: <title>"
-        let least = if vib_app::page::PORTED.contains(&attr.as_str()) {
+        let least = if vib_app::page::PAGES.iter().any(|p| p.attr == attr) {
             1
         } else {
             2

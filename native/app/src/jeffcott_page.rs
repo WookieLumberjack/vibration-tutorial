@@ -41,7 +41,7 @@ use crate::plots::{self, dashed, line, still};
 use crate::present;
 use crate::rich;
 use crate::rotor_drawn::{BEARING_A, BEARING_B, DISK, RotorDid, RotorPaint, RotorView, SHAFT};
-use crate::trials::{Ask, Run, TrialBox};
+use crate::trials::{Run, TrialBox};
 
 pub(crate) const DATA: &str = include_str!("../../data/rotor_page.json");
 /// The rotors the page offers, in its order (`jeffcott_trials.PRESETS`).
@@ -109,11 +109,10 @@ impl JeffcottPage {
         let data: Value = serde_json::from_str(DATA).expect("native/data/rotor_page.json is the export's");
         let list = data["trials"].as_array().expect("trials");
         let trials: Vec<JeffcottTrial> = list.iter().map(trial).collect();
-        let asks = list.iter().map(|t| Ask::from_json(&t["predict"])).collect();
-        let trial_box = TrialBox::new(
+        let trial_box = TrialBox::exported(
+            list,
             trials.iter().map(|t| t.name.clone()).collect(),
             trials.iter().map(|t| t.note.clone()).collect(),
-            asks,
         );
         let texts = |k: &str| -> Vec<String> {
             data[k]
@@ -123,12 +122,7 @@ impl JeffcottPage {
                 .map(|s| s.as_str().unwrap_or_default().to_string())
                 .collect()
         };
-        let tips = data["tips"]
-            .as_object()
-            .expect("tips")
-            .iter()
-            .map(|(k, v)| (k.clone(), v.as_str().unwrap_or_default().to_string()))
-            .collect();
+        let tips = crate::trials::tips(&data);
         let first = trials[0].clone();
         let system = first.system();
         let mut page = Self {

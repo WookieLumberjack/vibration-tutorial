@@ -54,7 +54,7 @@ use crate::plane_body::{self, plane_free_body};
 use crate::plots::{self, broken, dots, line, still};
 use crate::present;
 use crate::rich;
-use crate::trials::{Ask, Run, TrialBox};
+use crate::trials::{Run, TrialBox};
 
 pub(crate) const DATA: &str = include_str!("../../data/rotor_builder_page.json");
 pub const TABS: [&str; 3] = ["Campbell", "Response", "Assembly"];
@@ -368,11 +368,10 @@ impl BuilderPage {
         let data: Value = serde_json::from_str(DATA).expect("native/data/rotor_builder_page.json is the export's");
         let list = data["trials"].as_array().expect("trials");
         let trials: Vec<BuilderState> = list.iter().map(trial).collect();
-        let asks = list.iter().map(|t| Ask::from_json(&t["predict"])).collect();
-        let trial_box = TrialBox::new(
+        let trial_box = TrialBox::exported(
+            list,
             trials.iter().map(|t| t.name.clone()).collect(),
             trials.iter().map(|t| t.note.clone()).collect(),
-            asks,
         );
         let strings = |v: &Value| -> HashMap<String, String> {
             v.as_object()

@@ -45,7 +45,7 @@ use crate::plots::{self, SteadyRange, dashed, dots, line, still};
 use crate::present;
 use crate::rich;
 use crate::sdof_page::{SPEEDS, grip, speed_text};
-use crate::trials::{Ask, Run, TrialBox};
+use crate::trials::{Run, TrialBox};
 
 pub const DATA: &str = include_str!("../../data/signals_page.json");
 pub const TABS: [&str; 3] = ["Windows", "Spectrogram", "Transducers"];
@@ -105,20 +105,12 @@ impl SignalsPage {
         let data: Value = serde_json::from_str(DATA).expect("native/data/signals_page.json is the export's");
         let list = data["trials"].as_array().expect("trials");
         let parsed: Vec<(SignalsState, String, String)> = list.iter().map(trial).collect();
-        let asks = list.iter().map(|t| Ask::from_json(&t["predict"])).collect();
-        let trial_box = TrialBox::new(
+        let trial_box = TrialBox::exported(
+            list,
             parsed.iter().map(|t| t.1.clone()).collect(),
             parsed.iter().map(|t| t.2.clone()).collect(),
-            asks,
         );
-        let tips = data["tips"]
-            .as_object()
-            .map(|o| {
-                o.iter()
-                    .map(|(k, v)| (k.clone(), v.as_str().unwrap_or_default().to_string()))
-                    .collect()
-            })
-            .unwrap_or_default();
+        let tips = crate::trials::tips(&data);
         let mut body = BodyView::default();
         body.name = BODY_NAME;
         body.strikes = true;

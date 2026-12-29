@@ -57,7 +57,7 @@ use crate::page::Page;
 use crate::plots::{dots, line, scrub_diamond, still};
 use crate::present;
 use crate::rich;
-use crate::trials::{Ask, Run, TrialBox};
+use crate::trials::{Run, TrialBox};
 
 pub const DATA: &str = include_str!("../../data/rotor_measurements_page.json");
 pub const TABS: [&str; 3] = ["Bode & polar", "Fit", "MAC"];
@@ -188,11 +188,10 @@ impl MeasurementsPage {
         let data: Value = serde_json::from_str(DATA).expect("native/data/rotor_measurements_page.json is the export's");
         let list = data["trials"].as_array().expect("trials");
         let trials: Vec<MeasureState> = list.iter().map(trial).collect();
-        let asks = list.iter().map(|t| Ask::from_json(&t["predict"])).collect();
-        let trial_box = TrialBox::new(
+        let trial_box = TrialBox::exported(
+            list,
             trials.iter().map(|t| t.name.clone()).collect(),
             trials.iter().map(|t| t.note.clone()).collect(),
-            asks,
         );
         let tips = data["tips"]
             .as_object()

@@ -47,7 +47,7 @@ use crate::plane_body::plane_free_body;
 use crate::plots::{self, SteadyRange, dashed, dots, line, named, scrub_diamond, still};
 use crate::present;
 use crate::rich;
-use crate::trials::{Ask, Run, TrialBox};
+use crate::trials::{Run, TrialBox};
 
 pub const TABS: [&str; 3] = ["PSDs", "Trade-off", "Half car"];
 pub const FORCES_NAME: &str = "The forces on the body";
@@ -137,20 +137,12 @@ impl QuarterCarPage {
         let data: Value = serde_json::from_str(DATA).expect("native/data/quarter_car_page.json is the export's");
         let list = data["trials"].as_array().expect("trials");
         let trials: Vec<CarState> = list.iter().map(trial).collect();
-        let asks = list.iter().map(|t| Ask::from_json(&t["predict"])).collect();
-        let trial_box = TrialBox::new(
+        let trial_box = TrialBox::exported(
+            list,
             trials.iter().map(|t| t.name.clone()).collect(),
             trials.iter().map(|t| t.note.clone()).collect(),
-            asks,
         );
-        let tips = data["tips"]
-            .as_object()
-            .map(|o| {
-                o.iter()
-                    .map(|(k, v)| (k.clone(), v.as_str().unwrap_or_default().to_string()))
-                    .collect()
-            })
-            .unwrap_or_default();
+        let tips = crate::trials::tips(&data);
         let opening = CarState::default();
         let mut page = Self {
             live: trials::live(&opening).expect("the opening car"),

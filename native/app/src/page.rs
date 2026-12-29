@@ -2,8 +2,8 @@
 //! the Python app's `transport()` and `lesson.RunButton` are. A page that simulates opens at rest and waits for
 //! Start; only the reader and the page's own trials start it.
 //!
-//! Ported so far (`PORTED`): the Single oscillator (`sdof_page`), Pendulums (`pendulum_page`), Vibration isolation
-//! (`isolation_page`), Forcing an oscillator (`forcing_page`), Deriving the equations (`deriving_page`), Coordinates & bases (`bases_page`), State-space modes (`state_page`), 3D rigid body (`rigid_body_page`), Simulation & modal analysis (`sim_page`), FRF matrix (`frf_page`), Rigid body on mounts (`mounts_page`), Modal coupling (`coupling_page`), Substructuring (`cms_page`), Numerical integration (`integration_page`), Continuous systems (`continuum_page`), Frame builder (`frame_page`), Signals & spectra (`signals_page`), Random vibration (`random_page`), the Gyroscope (`gyroscope_page`), Torsional vibration (`torsional_page`), the Jeffcott rotor (`rotor_page`), Rotor stability (`stability_page`), Bearings (`bearings_page`), the Rotor builder (`builder_page`), Machinery diagnostics (`diagnostics_page`), the Virtual modal test (`test_page`), Operational modal analysis (`oma_page`), Rotor measurements (`rotor_measurements_page`), Model updating (`updating_page`), Test planning (`planning_page`), Variability & localization (`variability_page`), Shock & earthquakes (`shock_page`), the Quarter-car (`quarter_car_page`), Fatigue (`fatigue_page`), Vibro-acoustics (`acoustics_page`), Duffing & Mathieu (`duffing_page`), Fluid–structure (`fluid_page`), Self-excited vibration (`self_excited_page`) and Active control (`active_control_page`): every page. A page not built would be an `Unported` placeholder, which has no motion and says so.
+//! Every page is built: `PAGES` lists each once, and `make` builds it. A page not built would be an `Unported`
+//! placeholder, which has no motion and says so.
 
 use std::any::Any;
 
@@ -291,92 +291,102 @@ impl Page for Unported {
     }
 }
 
-/// The pages ported, by attribute: those `make` builds.
-pub const PORTED: [&str; 39] = [
-    "sdof_page",
-    "pendulum_page",
-    "isolation_page",
-    "forcing_page",
-    "deriving_page",
-    "bases_page",
-    "state_page",
-    "rigid_body_page",
-    "stability_page",
-    "sim_page",
-    "frf_page",
-    "mounts_page",
-    "coupling_page",
-    "cms_page",
-    "integration_page",
-    "continuum_page",
-    "frame_page",
-    "signals_page",
-    "random_page",
-    "gyroscope_page",
-    "torsional_page",
-    "rotor_page",
-    "bearings_page",
-    "rotor_builder_page",
-    "diagnostics_page",
-    "test_page",
-    "oma_page",
-    "rotor_measurements_page",
-    "updating_page",
-    "planning_page",
-    "variability_page",
-    "shock_page",
-    "quarter_car_page",
-    "fatigue_page",
-    "acoustics_page",
-    "duffing_page",
-    "fluid_page",
-    "self_excited_page",
-    "active_control_page",
+/// A built page: its course attribute (`links.COURSE`'s), what makes it, its export and what asks its problems.
+pub struct Built {
+    pub attr: &'static str,
+    pub make: fn() -> Box<dyn Page>,
+    /// `native/data/<page>.json`.
+    pub data: &'static str,
+    pub ask: crate::practice::AskFn,
+}
+
+/// One entry of `PAGES`: the page's module and type, and its problems' module in vib-models.
+macro_rules! page {
+    ($attr:literal, $module:ident :: $page:ident, $problems:ident) => {
+        Built {
+            attr: $attr,
+            make: || Box::new(crate::$module::$page::new()),
+            data: crate::$module::DATA,
+            ask: |key, seed| {
+                let problem = vib_models::$problems::PROBLEMS
+                    .iter()
+                    .find(|p| p.key == key)
+                    .unwrap_or_else(|| panic!("no {} problem {key}", stringify!($problems)));
+                Box::new(problem.ask(&mut vib_models::practice::Rng::new(seed)))
+            },
+        }
+    };
+}
+
+/// Every built page, once (#950 A3-4): `make` builds one, and the Practice window asks its problems. A new page gets
+/// its line here, its `mod` in lib.rs, and its place in the course (`links.COURSE`, exported).
+pub const PAGES: &[Built] = &[
+    page!("sdof_page", sdof_page::SdofPage, sdof_problems),
+    page!("pendulum_page", pendulum_page::PendulumPage, pendulum_problems),
+    page!("isolation_page", isolation_page::IsolationPage, isolation_problems),
+    page!("forcing_page", forcing_page::ForcingPage, forcing_problems),
+    page!("deriving_page", deriving_page::DerivingPage, deriving_problems),
+    page!("bases_page", bases_page::BasesPage, bases_problems),
+    page!("state_page", state_page::StatePage, state_space_problems),
+    page!("rigid_body_page", rigid_body_page::RigidBodyPage, rigid_body_problems),
+    page!("stability_page", stability_page::StabilityPage, stability_problems),
+    page!("sim_page", sim_page::SimPage, sim_problems),
+    page!("frf_page", frf_page::FrfPage, frf_problems),
+    page!("mounts_page", mounts_page::MountsPage, mounts_problems),
+    page!("coupling_page", coupling_page::CouplingPage, coupling_problems),
+    page!("cms_page", cms_page::CmsPage, cms_problems),
+    page!(
+        "integration_page",
+        integration_page::IntegrationPage,
+        integration_problems
+    ),
+    page!("continuum_page", continuum_page::ContinuumPage, continuum_problems),
+    page!("frame_page", frame_page::FramePage, frame_problems),
+    page!("signals_page", signals_page::SignalsPage, signals_problems),
+    page!("random_page", random_page::RandomPage, random_problems),
+    page!("gyroscope_page", gyroscope_page::GyroscopePage, gyroscope_problems),
+    page!("torsional_page", torsional_page::TorsionalPage, torsional_problems),
+    page!("rotor_page", jeffcott_page::JeffcottPage, jeffcott_problems),
+    page!("bearings_page", bearings_page::BearingsPage, bearings_problems),
+    page!("rotor_builder_page", builder_page::BuilderPage, rotor_builder_problems),
+    page!(
+        "diagnostics_page",
+        diagnostics_page::DiagnosticsPage,
+        diagnostics_problems
+    ),
+    page!("test_page", test_page::ModalTestPage, modal_test_problems),
+    page!("oma_page", oma_page::OmaPage, oma_problems),
+    page!(
+        "rotor_measurements_page",
+        measurements_page::MeasurementsPage,
+        rotor_measurements_problems
+    ),
+    page!("updating_page", updating_page::UpdatingPage, updating_problems),
+    page!("planning_page", planning_page::PlanningPage, planning_problems),
+    page!(
+        "variability_page",
+        variability_page::VariabilityPage,
+        variability_problems
+    ),
+    page!("shock_page", shock_page::ShockPage, shock_problems),
+    page!(
+        "quarter_car_page",
+        quarter_car_page::QuarterCarPage,
+        quarter_car_problems
+    ),
+    page!("fatigue_page", fatigue_page::FatiguePage, fatigue_problems),
+    page!("acoustics_page", acoustics_page::AcousticsPage, acoustics_problems),
+    page!("duffing_page", duffing_page::DuffingPage, duffing_problems),
+    page!("fluid_page", fluid_page::FluidPage, fluid_problems),
+    page!("self_excited_page", self_page::SelfPage, self_problems),
+    page!("active_control_page", control_page::ControlPage, control_problems),
 ];
 
-/// The page that runs for `info`: its port, once it has one.
+/// The page `info` names, or a stand-in for one not built.
 pub fn make(info: &PageInfo) -> Box<dyn Page> {
-    match info.attr.as_str() {
-        "sdof_page" => Box::new(crate::sdof_page::SdofPage::new()),
-        "pendulum_page" => Box::new(crate::pendulum_page::PendulumPage::new()),
-        "isolation_page" => Box::new(crate::isolation_page::IsolationPage::new()),
-        "forcing_page" => Box::new(crate::forcing_page::ForcingPage::new()),
-        "deriving_page" => Box::new(crate::deriving_page::DerivingPage::new()),
-        "bases_page" => Box::new(crate::bases_page::BasesPage::new()),
-        "state_page" => Box::new(crate::state_page::StatePage::new()),
-        "rigid_body_page" => Box::new(crate::rigid_body_page::RigidBodyPage::new()),
-        "stability_page" => Box::new(crate::stability_page::StabilityPage::new()),
-        "sim_page" => Box::new(crate::sim_page::SimPage::new()),
-        "frf_page" => Box::new(crate::frf_page::FrfPage::new()),
-        "mounts_page" => Box::new(crate::mounts_page::MountsPage::new()),
-        "coupling_page" => Box::new(crate::coupling_page::CouplingPage::new()),
-        "cms_page" => Box::new(crate::cms_page::CmsPage::new()),
-        "integration_page" => Box::new(crate::integration_page::IntegrationPage::new()),
-        "continuum_page" => Box::new(crate::continuum_page::ContinuumPage::new()),
-        "frame_page" => Box::new(crate::frame_page::FramePage::new()),
-        "signals_page" => Box::new(crate::signals_page::SignalsPage::new()),
-        "random_page" => Box::new(crate::random_page::RandomPage::new()),
-        "gyroscope_page" => Box::new(crate::gyroscope_page::GyroscopePage::new()),
-        "torsional_page" => Box::new(crate::torsional_page::TorsionalPage::new()),
-        "rotor_page" => Box::new(crate::jeffcott_page::JeffcottPage::new()),
-        "bearings_page" => Box::new(crate::bearings_page::BearingsPage::new()),
-        "rotor_builder_page" => Box::new(crate::builder_page::BuilderPage::new()),
-        "diagnostics_page" => Box::new(crate::diagnostics_page::DiagnosticsPage::new()),
-        "test_page" => Box::new(crate::test_page::ModalTestPage::new()),
-        "oma_page" => Box::new(crate::oma_page::OmaPage::new()),
-        "rotor_measurements_page" => Box::new(crate::measurements_page::MeasurementsPage::new()),
-        "updating_page" => Box::new(crate::updating_page::UpdatingPage::new()),
-        "planning_page" => Box::new(crate::planning_page::PlanningPage::new()),
-        "variability_page" => Box::new(crate::variability_page::VariabilityPage::new()),
-        "shock_page" => Box::new(crate::shock_page::ShockPage::new()),
-        "quarter_car_page" => Box::new(crate::quarter_car_page::QuarterCarPage::new()),
-        "fatigue_page" => Box::new(crate::fatigue_page::FatiguePage::new()),
-        "acoustics_page" => Box::new(crate::acoustics_page::AcousticsPage::new()),
-        "duffing_page" => Box::new(crate::duffing_page::DuffingPage::new()),
-        "fluid_page" => Box::new(crate::fluid_page::FluidPage::new()),
-        "self_excited_page" => Box::new(crate::self_page::SelfPage::new()),
-        "active_control_page" => Box::new(crate::control_page::ControlPage::new()),
-        _ => Box::new(Unported { info: info.clone() }),
+    match PAGES.iter().find(|p| p.attr == info.attr) {
+        Some(built) => (built.make)(),
+        None => Box::new(Unported { info: info.clone() }),
     }
 }
 

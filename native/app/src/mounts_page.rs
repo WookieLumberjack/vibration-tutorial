@@ -44,7 +44,7 @@ use crate::plots::{self, dashed, dots, line, pieces, still};
 use crate::present;
 use crate::rich;
 use crate::sdof_page::speed_text;
-use crate::trials::{Ask, Run, TrialBox};
+use crate::trials::{Run, TrialBox};
 
 pub(crate) const DATA: &str = include_str!("../../data/mounts_page.json");
 pub const TABS: [&str; 3] = ["Frequencies", "Elastic center", "Floor force"];
@@ -122,20 +122,12 @@ impl MountsPage {
         let data: Value = serde_json::from_str(DATA).expect("native/data/mounts_page.json is the export's");
         let list = data["trials"].as_array().expect("trials");
         let trials: Vec<MountsTrial> = list.iter().map(trial).collect();
-        let asks = list.iter().map(|t| Ask::from_json(&t["predict"])).collect();
-        let trial_box = TrialBox::new(
+        let trial_box = TrialBox::exported(
+            list,
             trials.iter().map(|t| t.name.clone()).collect(),
             trials.iter().map(|t| t.note.clone()).collect(),
-            asks,
         );
-        let tips = data["tips"]
-            .as_object()
-            .map(|o| {
-                o.iter()
-                    .map(|(k, v)| (k.clone(), v.as_str().unwrap_or_default().to_string()))
-                    .collect()
-            })
-            .unwrap_or_default();
+        let tips = crate::trials::tips(&data);
         let state = MountsTrial::default();
         let mut page = Self {
             live: LiveMounts::new(state.layout(), state.drive(), lm::CAPACITY),

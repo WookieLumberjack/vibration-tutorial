@@ -70,10 +70,10 @@ it. A page not yet taken over keeps its Python as the reference.
   and checked against `tests/golden/` (`tests/golden.py`): a page's model, its state, trials and problems
   (`<page>_trials.rs`, `<page>_problems.rs`) and what it shows (`<page>_views.rs`).
 - `native/app/` (`vib-app`): the egui app. `shell.rs` is the window (the course list, the run bar, what spans the
-  pages); a page implements `page::Page` (`page_methods!` writes the methods most pages share) and `page::make`
-  returns it. It reads the course from `native/data/` (`data.rs`), which `scripts/export_native_data.py` writes
-  from `course/native_data.py`: rerun it after changing a page's trials, a theme or the keys, or
-  `tests/test_native_data.py` fails.
+  pages); a page implements `page::Page` (`page_methods!` writes the methods most pages share) and its line in
+  `page::PAGES` makes it and asks its problems. It reads the course from `native/data/` (`data.rs`), which
+  `scripts/export_native_data.py` writes from `course/native_data.py`: rerun it after changing a page's trials, a
+  theme or the keys, or `tests/test_native_data.py` fails.
 - `src/vib_tutorial/core/`: the reference models, NumPy/SciPy. `course/`: the course's content (`links`,
   `notation`, `abbreviations`, `references`, `style`, every page's `*_trials` and `*_figures`, `figures`, `maths`,
   `notes_pages`, `native_data`); it imports `core/`, `view_models/` and `course/` only.
@@ -136,7 +136,7 @@ holds it in full, with the reasons (its file names are the Python app's; the rul
 
 ## Page machinery
 
-- A page registers in `links.COURSE` and `links.NOTES_MODULES` (its course module) and in `page::make`, and gets a
+- A page registers in `links.COURSE` and `links.NOTES_MODULES` (its course module) and in `page::PAGES`, and gets a
   section in its group's `docs/<group>.md` and a line in the README's Contents (`tests/test_docs.py`). A page once
   built stays built.
 - Things to try are a `TRIALS` tuple in the page's course module, run by `trials.rs`; a trial may carry a

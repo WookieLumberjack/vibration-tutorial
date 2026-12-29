@@ -50,7 +50,7 @@ use crate::page::Page;
 use crate::plots::{SteadyRange, dashed, dots, line, scrub_diamond, still};
 use crate::present;
 use crate::rich;
-use crate::trials::{Ask, Run, TrialBox};
+use crate::trials::{Run, TrialBox};
 
 pub const DATA: &str = include_str!("../../data/oma_page.json");
 pub const TABS: [&str; 3] = ["Spectrum", "Modes", "Stabilization"];
@@ -156,20 +156,12 @@ impl OmaPage {
         let data: Value = serde_json::from_str(DATA).expect("native/data/oma_page.json is the export's");
         let list = data["trials"].as_array().expect("trials");
         let trials: Vec<OmaState> = list.iter().map(trial).collect();
-        let asks = list.iter().map(|t| Ask::from_json(&t["predict"])).collect();
-        let trial_box = TrialBox::new(
+        let trial_box = TrialBox::exported(
+            list,
             trials.iter().map(|t| t.name.clone()).collect(),
             trials.iter().map(|t| t.note.clone()).collect(),
-            asks,
         );
-        let tips = data["tips"]
-            .as_object()
-            .map(|o| {
-                o.iter()
-                    .map(|(k, v)| (k.clone(), v.as_str().unwrap_or_default().to_string()))
-                    .collect()
-            })
-            .unwrap_or_default();
+        let tips = crate::trials::tips(&data);
         let chain = opening_chain();
         let start = trials::resolve(&OmaState::default(), &chain);
         let mut chain_view = ChainView::default();
