@@ -2,8 +2,6 @@
 //! parameters and excitation (`params`, `excitation`), the points a run has landed (`Landed`). Its trials are the
 //! export's (`native/data/fluid_page.json`); a trial's prediction is the trial box's, so the state has no `predict`.
 
-use std::f64::consts::PI;
-
 use crate::added_mass::WATER;
 use crate::live_fluid::{
     AddedPoint, DwellPoint, Excitation, Kind, LiveFluid, Mode, Params, SloshPoint, added_point, dwell, slosh_point,
@@ -121,11 +119,6 @@ impl FluidState {
             force: FORCE,
             freq_hz: self.freq_hz,
         }
-    }
-
-    /// The cylinder's own mass a meter.
-    pub fn cylinder_mass(&self) -> f64 {
-        self.density * PI * RADIUS * RADIUS
     }
 }
 

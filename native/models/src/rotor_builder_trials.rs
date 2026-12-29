@@ -156,11 +156,6 @@ pub fn uniform_shaft() -> Rotor {
     pinned_ends(&rotor(shaft(1.0, 0.05)), 1e12)
 }
 
-/// Half a meter × 100 mm, nearly pinned.
-pub fn stubby() -> Rotor {
-    pinned_ends(&rotor(shaft(0.5, 0.1)), 1e12)
-}
-
 /// The pinned shaft with a 300 × 40 mm steel disk a quarter along.
 pub fn quarter_disc() -> Rotor {
     Rotor {
@@ -305,30 +300,6 @@ pub fn damped() -> Bearing {
         cxx: 1e4,
         cyy: 1e4,
         ..springs()
-    }
-}
-
-pub const HEAVY_PEDESTAL: Pedestal = Pedestal {
-    mx: 150.0,
-    my: 150.0,
-    kx: 2.5e7,
-    ky: 1.2e8,
-    cx: 1e3,
-    cy: 1e3,
-};
-
-/// The disk at 0.3 m on damped bearings in heavy pedestals.
-pub fn on_pedestals() -> Rotor {
-    Rotor {
-        discs: vec![DISC_LIBRARY[1].at(0.3)],
-        bearings: [0.0, 1.0]
-            .iter()
-            .map(|z| Bearing {
-                pedestal: Some(HEAVY_PEDESTAL),
-                ..at(damped(), *z)
-            })
-            .collect(),
-        ..free()
     }
 }
 

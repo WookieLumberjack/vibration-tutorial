@@ -175,11 +175,6 @@ fn neg(a: &Mat) -> Mat {
     a.combine(-1.0, a, 0.0)
 }
 
-/// The number of interior DOFs in each substructure for these interface masses.
-pub fn interior_counts(n: usize, interfaces: &[usize]) -> Result<Vec<usize>> {
-    Ok(partition(n, interfaces)?.1.iter().map(Vec::len).collect())
-}
-
 type Partition = (Vec<Vec<usize>>, Vec<Vec<usize>>, Vec<Vec<usize>>);
 
 /// Per substructure: its elements, interior DOFs and boundary DOFs (`_partition`).
@@ -306,25 +301,6 @@ pub fn component_mode_synthesis(
     boundary.sort_unstable();
     boundary.dedup();
     assemble(system, method, subs, boundary)
-}
-
-pub fn craig_bampton(system: &ChainSystem, interfaces: &[usize], n_kept: &[usize]) -> Result<CmsModel> {
-    component_mode_synthesis(system, interfaces, n_kept, "craig-bampton")
-}
-
-/// Free-interface modes and residual flexibility: Rubin's with the residual mass, MacNeal's without.
-pub fn free_interface(
-    system: &ChainSystem,
-    interfaces: &[usize],
-    n_kept: &[usize],
-    residual_mass: bool,
-) -> Result<CmsModel> {
-    component_mode_synthesis(
-        system,
-        interfaces,
-        n_kept,
-        if residual_mass { "rubin" } else { "macneal" },
-    )
 }
 
 /// (ω², Φ) of K and M, ascending, mass-normalized, signs fixed; coordinates whose row of M is all 0 (MacNeal's

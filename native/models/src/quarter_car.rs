@@ -320,10 +320,6 @@ pub struct Response {
 }
 
 impl Response {
-    pub fn rms_of(&self, o: Output) -> f64 {
-        self.rms[o.index()]
-    }
-
     pub fn psd_of(&self, o: Output) -> &[f64] {
         &self.psd[o.index()]
     }

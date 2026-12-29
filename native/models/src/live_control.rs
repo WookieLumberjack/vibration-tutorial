@@ -526,10 +526,6 @@ impl LiveControl {
         self.n() + 2
     }
 
-    pub fn col_phase(&self) -> usize {
-        self.n() + 3
-    }
-
     pub fn x(&self) -> &[f64] {
         &self.z[..self.n()]
     }
