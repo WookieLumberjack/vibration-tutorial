@@ -9,12 +9,7 @@ all-features = false
 # a RustSec advisory or a yanked crate fails; an unmaintained crate deep in the tree (egui's, winit's) is reported
 unmaintained = "workspace"
 yanked = "deny"
-ignore = [
-    # zbus < 6.9: a malformed D-Bus message stops it reading. Only accesskit's AT-SPI bridge uses it (egui's screen
-    # reader support on Linux), as a client of the accessibility bus: at worst a local process cuts the app off from
-    # the screen reader. accesskit_unix needs zbus 5; drop this once egui's accesskit takes zbus 6.9.
-    { id = "RUSTSEC-2026-0724", reason = "no zbus 6 in accesskit yet; a client of the a11y bus only" },
-]
+ignore = []
 
 [licenses]
 confidence-threshold = 0.9
