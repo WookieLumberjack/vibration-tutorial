@@ -50,23 +50,29 @@ course is for self-study first (with a presenter mode for two peers), so the pro
    trials. These are targets, not caps: a page over them says why (the Single oscillator took in Damping models
    whole, so it has 16 trials).
 
-7. **The view-model template.** State, trials and problems in a Qt-free module; one pure function per panel;
-   controls bound declaratively (`bindings.py`), so Defaults round-trips by construction. A page that follows the
-   chain holds it in a state inheriting `view_models/chain_state.py`'s `ChainFields`.
+7. **The plain-data template.** State, trials and problems are plain data: the course module
+   (`course/<page>_trials.py`) writes them, the export carries them to `native/data/`, and `vib-models`'
+   `<page>_trials` reads them into the page's state (serde, every field named: `deny_unknown_fields`). What each
+   panel shows is one pure function of the state (`<page>_views.rs`, mirroring `view_models/` until the page is
+   taken over, CLAUDE.md's *Where content is written*). The page binds its controls to that state, so Defaults
+   round-trips by construction (`Page::defaults`). A page that follows the chain keeps it in the state's chain
+   fields (`ChainFields` in the Python), handed on by the course.
 
 8. **Its notes meet the quality bar** (#218; the Single oscillator, #229, is the model), and are revised with the
    page, not after it. CLAUDE.md's *Notes* section lists what that takes.
 
-9. **Ready for another front end.** The course may move to a Rust/WebAssembly front end (#689), so a page keeps
-   nothing in Qt that another front end would have to rediscover:
-   - view models return plain data: arrays, numbers, strings, colors as theme roles' names;
-   - state, trials and problems survive a JSON round trip (`core/plain.py`);
-   - interaction logic (what a live change keeps, how a grip maps to m, k and c, the recorder) is in the view
-     model, not in Qt handlers: the widget forwards events and draws;
-   - live pages step through `Stepper`, with the step in `vib-kernels` (Rust) where it's hot;
-   - notes need nothing from Qt: they export as static HTML and SVG (`native/notes`, `vib-notes`).
+9. **The page's logic is in its model, not its UI code.** What a live change keeps, how a grip maps to m, k and c,
+   the recorder: these are in the page's model or view model (`vib-models`), where a test reaches them without a
+   window and another front end (a WebAssembly build) would find them. The page's UI code
+   (`native/app/src/<page>_page.rs`) forwards the reader's events and draws what the model returns:
+   - views return plain data: numbers, strings, curves, colors as theme roles' names;
+   - state, trials and problems survive a JSON round trip (serde in the app, `core/plain.py` in the Python);
+   - a live page steps exactly (FOH where linear), in `vib-models` on `vib-kernels`, never in a draw call;
+   - work that takes longer than a frame runs on a `jobs::Worker`, the last answer shown meanwhile;
+   - the notes need nothing from the app: they export as static HTML and SVG (`native/notes`, `vib-notes`).
 
-   `tests/test_readiness.py` checks it, a `tests/readiness/<page>.py` a page.
+   The page's tests (`native/app/tests/<page>_page.rs`) drive it headless; `tests/test_readiness.py` checks the
+   Python side's round trip and plain data, a `tests/readiness/<page>.py` a page.
 
 ## Live changes obey the physics
 
