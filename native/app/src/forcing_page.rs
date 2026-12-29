@@ -524,31 +524,10 @@ impl ForcingPage {
                 .tip(&tips["freq"])
                 .enabled(!tuned)
                 .show(ui);
-            let l = ui.label("f₀ = fₙ /");
-            let mut tune = s.tune as f64;
-            let r = ui
-                .add(
-                    egui::DragValue::new(&mut tune)
-                        .range(0.0..=9.0)
-                        .speed(0.05)
-                        .max_decimals(0)
-                        .custom_formatter(|v, _| if v < 0.5 { "off".into() } else { format!("{v:.0}") })
-                        .custom_parser(|t| {
-                            if t.trim() == "off" {
-                                Some(0.0)
-                            } else {
-                                t.trim().parse().ok()
-                            }
-                        }),
-                )
-                .labelled_by(l.id);
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "f₀ = fₙ /"));
-            if r.changed() {
-                s.tune = tune.round() as usize;
-                wave = true;
-            }
-            rich::tip(r, &tips["tune"]);
-            ui.end_row();
+            wave |= controls::Count::new("f₀ = fₙ /", &mut s.tune, (0, 9))
+                .zero_reads("off")
+                .tip(&tips["tune"])
+                .show(ui);
             if s.wave == Wave::Pulses {
                 wave |= controls::Number::new("Duty d:", &mut s.duty, (0.01, 0.99))
                     .digits(2)
@@ -932,20 +911,11 @@ impl ForcingPage {
         let harmonics_tip = self.tip("harmonics");
         let mut count_changed = false;
         ui.horizontal_wrapped(|ui| {
-            ui.label("Harmonics:");
-            let mut n = self.state.harmonics as f64;
-            let r = ui.add(
-                egui::DragValue::new(&mut n)
-                    .range(1.0..=50.0)
-                    .speed(0.1)
-                    .max_decimals(0),
-            );
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Harmonics shown"));
-            if r.changed() {
-                self.state.harmonics = n.round() as usize;
-                count_changed = true;
-            }
-            rich::tip(r, &harmonics_tip);
+            count_changed = controls::Count::new("Harmonics:", &mut self.state.harmonics, (1, 50))
+                .name("Harmonics shown")
+                .tip(&harmonics_tip)
+                .inline()
+                .show(ui);
             let r = ui.checkbox(&mut self.state.theory, "Show the theory");
             rich::tip(r, &theory_tip);
         });

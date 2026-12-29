@@ -598,15 +598,13 @@ impl ContinuumPage {
         ui.add_space(6.0);
         ui.strong("Mesh");
         egui::Grid::new("mesh").num_columns(2).show(ui, |ui| {
-            let l = ui.label("Elements N:");
-            let r = ui
-                .add_enabled(!plate, egui::DragValue::new(&mut s.elements).range(2..=200).speed(0.2))
-                .labelled_by(l.id);
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Elements N"));
-            if rich::tip(r, &tips["elements"]).changed() {
+            let elements = controls::Count::new("Elements N:", &mut s.elements, (2, 200))
+                .enabled(!plate)
+                .tip(&tips["elements"])
+                .show(ui);
+            if elements {
                 changes.push(("elements", s.clone()));
             }
-            ui.end_row();
             ui.label("Masses:");
             let items: Vec<(Masses, &str)> = MASSES
                 .iter()

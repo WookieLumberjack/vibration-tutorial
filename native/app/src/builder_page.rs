@@ -992,19 +992,6 @@ impl BuilderPage {
 
     // ------------------------------------------------------------- the left: the boxes
 
-    fn whole_box(ui: &mut egui::Ui, label: &str, value: &mut usize, range: (usize, usize), tip: &str) -> bool {
-        let l = ui.label(label);
-        let r = ui
-            .add(egui::DragValue::new(value).range(range.0..=range.1).speed(0.05))
-            .labelled_by(l.id);
-        let name = label.trim_end_matches(':').to_string();
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
-    }
-
     fn combo(ui: &mut egui::Ui, label: &str, value: &mut usize, items: &[String], tip: &str) -> bool {
         let l = ui.label(label);
         let before = *value;
@@ -1073,7 +1060,7 @@ impl BuilderPage {
                 new.material = MATERIALS[m];
             }
             let mut e = s.elements;
-            if Self::whole_box(ui, "Elements:", &mut e, (1, MAX_ELEMENTS), &tip("elements")) {
+            if controls::count(ui, "Elements:", &mut e, (1, MAX_ELEMENTS), &tip("elements")) {
                 new.elements = e;
             }
         });
@@ -1509,7 +1496,7 @@ impl BuilderPage {
                 &tip("top_rpm"),
             );
             let mut node = vb::probe_at(&self.state) + 1;
-            if Self::whole_box(ui, "Response at node:", &mut node, (1, nodes), &tip("probe")) {
+            if controls::count(ui, "Response at node:", &mut node, (1, nodes), &tip("probe")) {
                 self.state.probe = Some(node - 1);
                 probe = true;
             }

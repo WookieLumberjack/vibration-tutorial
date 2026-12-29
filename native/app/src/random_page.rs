@@ -383,17 +383,13 @@ impl RandomPage {
         let mut element_change: Option<(&str, f64)> = None;
         ui.strong("The chain");
         egui::Grid::new("random chain").num_columns(2).show(ui, |ui| {
-            let l = ui.label("Masses:");
             let mut count = self.followed.n();
-            let r = ui
-                .add(egui::DragValue::new(&mut count).range(1..=MAX_DOF).speed(0.05))
-                .labelled_by(l.id);
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Masses"));
-            rich::tip(r, DOF_TIP);
-            if count != self.followed.n() {
+            let resized = controls::Count::new("Masses:", &mut count, (1, MAX_DOF))
+                .tip(DOF_TIP)
+                .show(ui);
+            if resized {
                 next_chain = self.followed.resized(count).ok();
             }
-            ui.end_row();
             let names: Vec<usize> = (0..n).collect();
             Self::combo(
                 ui,

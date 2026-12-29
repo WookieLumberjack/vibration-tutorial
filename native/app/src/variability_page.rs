@@ -436,16 +436,10 @@ impl VariabilityPage {
         (low, most): (usize, usize),
         tip: &str,
     ) -> bool {
-        let l = ui.label(label);
-        let r = ui
-            .add(egui::DragValue::new(value).range(low..=most).speed(0.05))
-            .labelled_by(l.id);
-        let name = name.to_string();
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
+        controls::Count::new(label, value, (low, most))
+            .name(name)
+            .tip(tip)
+            .show(ui)
     }
 
     fn controls(&mut self, ui: &mut egui::Ui) {
@@ -488,18 +482,14 @@ impl VariabilityPage {
         roll = r.clicked() || roll;
         rich::tip(r, &t_roll);
         egui::Grid::new("variability order").num_columns(2).show(ui, |ui| {
-            let l = ui.label("Engine order:");
-            let mut eo = s.engine_order.max(0) as usize;
-            let r = ui
-                .add(egui::DragValue::new(&mut eo).range(0..=s.blades / 2).speed(0.05))
-                .labelled_by(l.id);
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Engine order"));
-            if r.changed() {
-                s.engine_order = eo as i64;
+            let mut eo = s.engine_order.max(0);
+            if controls::Count::new("Engine order:", &mut eo, (0, (s.blades / 2) as i64))
+                .tip(&t_eo)
+                .show(ui)
+            {
+                s.engine_order = eo;
                 changed = Some("engine_order");
             }
-            rich::tip(r, &t_eo);
-            ui.end_row();
         });
         ui.separator();
 
@@ -796,17 +786,13 @@ impl VariabilityPage {
         let mut next_chain = None;
         ui.strong("The chain");
         egui::Grid::new("variability chain").num_columns(2).show(ui, |ui| {
-            let l = ui.label("Masses:");
             let mut count = self.followed.n();
-            let r = ui
-                .add(egui::DragValue::new(&mut count).range(1..=MAX_DOF).speed(0.05))
-                .labelled_by(l.id);
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Masses"));
-            rich::tip(r, DOF_TIP);
-            if count != self.followed.n() {
+            let resized = controls::Count::new("Masses:", &mut count, (1, MAX_DOF))
+                .tip(DOF_TIP)
+                .show(ui);
+            if resized {
                 next_chain = self.followed.resized(count).ok();
             }
-            ui.end_row();
         });
         ui.weak(EDIT_NOTE);
         ui.strong("Scatter (CoV)");

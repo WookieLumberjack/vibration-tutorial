@@ -1335,11 +1335,13 @@ impl FramePage {
         ui.horizontal(|ui| {
             let mut shown = *node + 1;
             let name = format!("{named} node");
-            let r = ui
-                .add(egui::DragValue::new(&mut shown).range(1..=top.max(1)).speed(0.1))
-                .labelled_by(l.id);
-            r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-            if rich::tip(r, tip).changed() {
+            let picked = controls::Count::new("", &mut shown, (1, top.max(1)))
+                .name(&name)
+                .tip(tip)
+                .labelled_by(l.id)
+                .alone()
+                .show(ui);
+            if picked {
                 *node = shown - 1;
                 changed = true;
             }
@@ -1488,11 +1490,10 @@ impl FramePage {
                 }
                 let mut divide = false;
                 ui.horizontal(|ui| {
-                    let l = ui.label("Into:");
-                    let r = ui
-                        .add(egui::DragValue::new(&mut self.parts).range(2..=16).speed(0.1))
-                        .labelled_by(l.id);
-                    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Divide into parts"));
+                    controls::Count::new("Into:", &mut self.parts, (2, 16))
+                        .name("Divide into parts")
+                        .inline()
+                        .show(ui);
                     let b = ui.button("Divide");
                     divide = rich::tip(b, &self.tip("divide")).clicked();
                 });

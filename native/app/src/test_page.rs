@@ -542,17 +542,13 @@ impl ModalTestPage {
         let mut element_change: Option<(&str, f64)> = None;
         ui.strong("The chain");
         egui::Grid::new("modal chain").num_columns(2).show(ui, |ui| {
-            let l = ui.label("Masses:");
             let mut count = self.followed.n();
-            let r = ui
-                .add(egui::DragValue::new(&mut count).range(1..=MAX_DOF).speed(0.05))
-                .labelled_by(l.id);
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Masses"));
-            rich::tip(r, DOF_TIP);
-            if count != self.followed.n() {
+            let resized = controls::Count::new("Masses:", &mut count, (1, MAX_DOF))
+                .tip(DOF_TIP)
+                .show(ui);
+            if resized {
                 next_chain = self.followed.resized(count).ok();
             }
-            ui.end_row();
             let names: Vec<usize> = (0..n).collect();
             Self::combo(
                 ui,
@@ -680,16 +676,9 @@ impl ModalTestPage {
             ) {
                 what = what.or(Some(Changed::Run));
             }
-            let l = ui.label("Averages:");
-            let r = ui
-                .add(egui::DragValue::new(&mut s.averages).range(1..=50).speed(0.05))
-                .labelled_by(l.id);
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Averages"));
-            if r.changed() {
+            if controls::count(ui, "Averages:", &mut s.averages, (1, 50), &tips["averages"]) {
                 what = what.or(Some(Changed::Run));
             }
-            rich::tip(r, &tips["averages"]);
-            ui.end_row();
         });
         rich::label(ui, &view::info(&self.live), true);
         if let Some(system) = next_chain {
@@ -1144,13 +1133,14 @@ impl ModalTestPage {
                 what = Some(Changed::Method);
             }
             if s.method == Method::Lscf {
-                ui.label("Highest order:");
-                let r = ui.add(egui::DragValue::new(&mut s.order).range(4..=80).speed(0.1));
-                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Highest model order"));
-                if r.changed() {
+                let order = controls::Count::new("Highest order:", &mut s.order, (4, 80))
+                    .name("Highest model order")
+                    .tip(&tips["order"])
+                    .inline()
+                    .show(ui);
+                if order {
                     what = what.or(Some(Changed::Run));
                 }
-                rich::tip(r, &tips["order"]);
             }
             if exponential {
                 let r = ui.checkbox(&mut s.correct, "Remove the window's damping");
@@ -1198,16 +1188,11 @@ impl ModalTestPage {
         ui.columns(2, |cols| {
             let ui = &mut cols[0];
             ui.horizontal(|ui| {
-                ui.label("Shape of mode:");
-                let r = ui.add(
-                    egui::DragValue::new(&mut self.state.shape)
-                        .range(1..=self.live.n())
-                        .speed(0.05),
-                );
-                r.widget_info(|| {
-                    egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "The identified mode whose shape is drawn")
-                });
-                rich::tip(r, &tips["shape"]);
+                controls::Count::new("Shape of mode:", &mut self.state.shape, (1, self.live.n()))
+                    .name("The identified mode whose shape is drawn")
+                    .tip(&tips["shape"])
+                    .inline()
+                    .show(ui);
             });
             let sv = view::shape_view(&mv, self.state.shape);
             ui.label(egui::RichText::new(&sv.title).small());

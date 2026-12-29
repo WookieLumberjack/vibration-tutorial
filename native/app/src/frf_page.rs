@@ -451,13 +451,11 @@ impl FrfPage {
             .num_columns(2)
             .spacing([6.0, 4.0])
             .show(ui, |ui| {
-                let l = ui.label("Number of masses:");
                 let mut n = self.system.n();
-                let r = ui
-                    .add(egui::DragValue::new(&mut n).range(1..=MAX_DOF).speed(0.05))
-                    .labelled_by(l.id);
-                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Number of masses"));
-                if n != self.system.n() {
+                if controls::Count::new("Number of masses:", &mut n, (1, MAX_DOF))
+                    .inline()
+                    .show(ui)
+                {
                     next = self.system.resized(n).ok();
                 }
                 ui.end_row();

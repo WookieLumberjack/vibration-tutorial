@@ -38,6 +38,7 @@ use vib_models::substructure::METHODS;
 use vib_models::table::Row;
 
 use crate::cms_runs::{RecoveryRun, TimeRun};
+use crate::controls;
 use crate::data::ThemeData;
 use crate::look;
 use crate::page::Page;
@@ -359,13 +360,11 @@ impl CmsPage {
             .num_columns(2)
             .spacing([6.0, 4.0])
             .show(ui, |ui| {
-                let l = ui.label("Number of masses:");
                 let mut count = n;
-                let r = ui
-                    .add(egui::DragValue::new(&mut count).range(1..=MAX_DOF).speed(0.05))
-                    .labelled_by(l.id);
-                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Number of masses"));
-                if count != n {
+                if controls::Count::new("Number of masses:", &mut count, (1, MAX_DOF))
+                    .inline()
+                    .show(ui)
+                {
                     next = self.system.resized(count).ok();
                 }
                 ui.end_row();
@@ -412,19 +411,17 @@ impl CmsPage {
                     let l = rich::painted(ui, &row.label, false, paint);
                     ui.horizontal(|ui| {
                         let mut value = row.value;
-                        let r = ui
-                            .add_enabled(
-                                row.hi > row.lo,
-                                egui::DragValue::new(&mut value)
-                                    .range(row.lo..=row.hi)
-                                    .speed(0.05)
-                                    .suffix(format!(" of {}", row.hi)),
-                            )
-                            .labelled_by(l.id);
                         let name = rich::plain(&row.label).trim_end_matches(':').to_string();
-                        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-                        rich::tip(r, &row.tip);
-                        if value != row.value {
+                        let of = format!(" of {}", row.hi);
+                        let changed = controls::Count::new("", &mut value, (row.lo, row.hi))
+                            .name(&name)
+                            .suffix(&of)
+                            .enabled(row.hi > row.lo)
+                            .tip(&row.tip)
+                            .labelled_by(l.id)
+                            .alone()
+                            .show(ui);
+                        if changed {
                             kept_to = Some((s, value));
                         }
                         ui.label(egui::RichText::new(&row.info).weak());

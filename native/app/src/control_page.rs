@@ -598,16 +598,11 @@ impl ControlPage {
 
     /// A mass's box, 1-based, labelled `label`: whether it changed.
     fn mass_box(ui: &mut egui::Ui, label: &str, value: &mut i64, n: usize, on: bool, tip: &str) -> bool {
-        let l = ui.label(label);
         let mut shown = *value + 1;
-        let r = ui
-            .add_enabled(on, egui::DragValue::new(&mut shown).range(1..=n as i64).speed(0.05))
-            .labelled_by(l.id);
-        let name = label.trim_end_matches(':').to_string();
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
+        let changed = controls::Count::new(label, &mut shown, (1, n as i64))
+            .enabled(on)
+            .tip(tip)
+            .show(ui);
         *value = shown - 1;
         changed
     }
@@ -667,17 +662,13 @@ impl ControlPage {
 
         ui.strong("The loop");
         egui::Grid::new("control loop").num_columns(2).show(ui, |ui| {
-            let l = ui.label("Masses:");
             let mut count = self.followed.n();
-            let r = ui
-                .add(egui::DragValue::new(&mut count).range(1..=MAX_DOF).speed(0.05))
-                .labelled_by(l.id);
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Masses"));
-            rich::tip(r, DOF_TIP);
-            if count != self.followed.n() {
+            let resized = controls::Count::new("Masses:", &mut count, (1, MAX_DOF))
+                .tip(DOF_TIP)
+                .show(ui);
+            if resized {
                 next_chain = self.followed.resized(count).ok();
             }
-            ui.end_row();
             changed |= Self::mass_box(ui, "Sensor on mass:", &mut s.sensor, n, true, &tips["sensor"]);
             changed |= Self::mass_box(ui, "Actuator on mass:", &mut s.actuator, n, true, &tips["actuator"]);
             changed |= Self::combo(ui, "Feeds back:", &mut s.law, &LAWS, law_name, &tips["law"]);

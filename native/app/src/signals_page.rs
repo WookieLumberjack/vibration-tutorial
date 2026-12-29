@@ -417,13 +417,7 @@ impl SignalsPage {
                 &tips["window"],
             );
             analyzer |= controls::number(ui, "Overlap:", &mut s.overlap, (0.0, 75.0), 0, " %", &tips["overlap"]);
-            let l = ui.label("Averages:");
-            let r = ui
-                .add(egui::DragValue::new(&mut s.averages).range(1..=1000).speed(0.2))
-                .labelled_by(l.id);
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Averages"));
-            analyzer |= rich::tip(r, &tips["averages"]).changed();
-            ui.end_row();
+            analyzer |= controls::count(ui, "Averages:", &mut s.averages, (1, 1000), &tips["averages"]);
             analyzer |= controls::number(ui, "Noise RMS:", &mut s.noise, (0.0, 1e3), 4, " m/s²", &tips["noise"]);
             analyzer |= Self::combo(
                 ui,
