@@ -661,20 +661,26 @@ impl SignalsPage {
         let width = |i: usize| if i == wv.current { 2.5 } else { 1.0 };
         let faint = paint("faint");
         let h = (ui.available_height() - 200.0).max(200.0);
-        let response = still(ui, "kernels", h, "Offset from the tone (lines)", "Level (dB)")
-            .legend()
-            .show(ui, |p| {
-                p.set_plot_bounds_x(-SPAN..=SPAN);
-                p.set_plot_bounds_y(-120.0..=5.0);
-                for x in [-0.5, 0.5] {
-                    p.vline(VLine::new("", x).color(faint).style(LineStyle::Dotted { spacing: 3.0 }));
-                }
-                for (i, (c, w)) in wv.kernels.iter().zip(WINDOWS).enumerate() {
-                    p.line(line(w.name(), c, colors[i], width(i), lin));
-                }
-            });
+        let response = still(
+            ui,
+            "kernels",
+            present::grows(h),
+            "Offset from the tone (lines)",
+            "Level (dB)",
+        )
+        .legend()
+        .show(ui, |p| {
+            p.set_plot_bounds_x(-SPAN..=SPAN);
+            p.set_plot_bounds_y(-120.0..=5.0);
+            for x in [-0.5, 0.5] {
+                p.vline(VLine::new("", x).color(faint).style(LineStyle::Dotted { spacing: 3.0 }));
+            }
+            for (i, (c, w)) in wv.kernels.iter().zip(WINDOWS).enumerate() {
+                p.line(line(w.name(), c, colors[i], width(i), lin));
+            }
+        });
         rich::tip(response.response, &self.tip("windows"));
-        still(ui, "shapes", 110.0, "Sample / N", "w").show(ui, |p| {
+        still(ui, "shapes", present::grows(110.0), "Sample / N", "w").show(ui, |p| {
             for (i, c) in wv.shapes.iter().enumerate() {
                 p.line(line("", c, colors[i], width(i), lin));
             }
@@ -713,7 +719,7 @@ impl SignalsPage {
         let (x, _, w, top) = sg.rect;
         let nyquist = sg.nyquist;
         let picture = self.picture.as_ref().map(|p| p.texture.id());
-        let response = still(ui, "spectrogram", h, "Time (s)", "Frequency (Hz)").show(ui, move |p| {
+        let response = still(ui, "spectrogram", present::grows(h), "Time (s)", "Frequency (Hz)").show(ui, move |p| {
             if let Some(id) = picture {
                 p.set_plot_bounds_x(x..=x + w);
                 p.image(PlotImage::new(
@@ -883,7 +889,9 @@ impl Page for SignalsPage {
                 egui::ScrollArea::both()
                     .id_salt("tabs scroll")
                     .auto_shrink(false)
-                    .show(ui, |ui| self.tabs(ui, &paint, theme));
+                    .show(ui, |ui| {
+                        present::filled(ui, self.state.tab, |ui| self.tabs(ui, &paint, theme))
+                    });
             });
         present::center(ui, |ui| self.center(ui, &paint));
     }

@@ -690,7 +690,7 @@ impl DiagnosticsPage {
             let place = m.as_ref().map(|m: &MapImage| (m.rpm, m.axis));
             let strong = paint("strong");
             let mode = rv.mode_hz;
-            let response = still(ui, id, h, "Shaft speed (rpm)", axis)
+            let response = still(ui, id, present::grows(h), "Shaft speed (rpm)", axis)
                 .x_unprefixed()
                 .show(ui, move |p| {
                     if let (Some(id), Some(((r0, r1), (a0, a1)))) = (texture, place) {
@@ -719,7 +719,7 @@ impl DiagnosticsPage {
         }
         colorbar(ui);
         let lin = (false, false);
-        let response = still(ui, "orders", h, "Shaft speed (rpm)", "Amplitude (m/s²)")
+        let response = still(ui, "orders", present::grows(h), "Shaft speed (rpm)", "Amplitude (m/s²)")
             .x_unprefixed()
             .legend()
             .show(ui, |p| {
@@ -790,7 +790,7 @@ impl DiagnosticsPage {
         let v = self.state.view;
         if v == VIEW_CEPSTRUM {
             let c = Curve::new(gv.quefrency.clone(), gv.cepstrum.clone());
-            let response = still(ui, "cepstrum", h, "Quefrency (s)", "Cepstrum").show(ui, |p| {
+            let response = still(ui, "cepstrum", present::grows(h), "Quefrency (s)", "Cepstrum").show(ui, |p| {
                 p.line(line("", &c, paint("mass.0"), 1.2, lin));
                 for r in &gv.rahmonics {
                     p.vline(VLine::new("", *r).color(muted).width(1.0).style(dotted));
@@ -817,7 +817,7 @@ impl DiagnosticsPage {
             } else {
                 (0.0, TOP_HZ)
             };
-            let response = still(ui, "spectrum", h, "Frequency (Hz)", "Amplitude (m/s²)")
+            let response = still(ui, "spectrum", present::grows(h), "Frequency (Hz)", "Amplitude (m/s²)")
                 .logs(false, true)
                 .show(ui, |p| {
                     p.set_plot_bounds_x(xs.0..=xs.1);
@@ -851,7 +851,7 @@ impl DiagnosticsPage {
         }
         let env = Curve::new(gv.env_f.clone(), gv.env_a.clone());
         let side = Curve::new(gv.env_side_f.clone(), gv.env_side_a.clone());
-        let response = still(ui, "envelope", h, "Frequency (Hz)", "Envelope (m/s²)").show(ui, |p| {
+        let response = still(ui, "envelope", present::grows(h), "Frequency (Hz)", "Envelope (m/s²)").show(ui, |p| {
             p.line(line("", &env, paint("mass.0"), 1.2, lin));
             for l in &gv.defect_lines {
                 p.vline(VLine::new("", *l).color(muted).width(1.0).style(dotted));
@@ -873,7 +873,7 @@ impl DiagnosticsPage {
         ui.horizontal(|ui| {
             ui.allocate_ui(vec2(half, h), |ui| {
                 let orbit = Curve::new(sv.orbit_x.clone(), sv.orbit_y.clone());
-                let response = still(ui, "orbit", h, "x (µm)", "y (µm)")
+                let response = still(ui, "orbit", present::grows(h), "x (µm)", "y (µm)")
                     .x_unprefixed()
                     .y_unprefixed()
                     .with(|p| p.data_aspect(1.0).width(half))
@@ -890,7 +890,7 @@ impl DiagnosticsPage {
                     sv.trend_im[n.saturating_sub(1)..].to_vec(),
                 );
                 let origin = Curve::new(vec![0.0], vec![0.0]);
-                let response = still(ui, "trend", h, "1X, real (µm)", "1X, imaginary (µm)")
+                let response = still(ui, "trend", present::grows(h), "1X, real (µm)", "1X, imaginary (µm)")
                     .x_unprefixed()
                     .y_unprefixed()
                     .with(|p| p.data_aspect(1.0).width(half))
@@ -902,7 +902,7 @@ impl DiagnosticsPage {
                 rich::tip(response.response, &self.tip("trend_plot"));
             });
         });
-        let response = still(ui, "bode", h, "Shaft speed (rpm)", "Amplitude (µm)")
+        let response = still(ui, "bode", present::grows(h), "Shaft speed (rpm)", "Amplitude (µm)")
             .x_unprefixed()
             .y_unprefixed()
             .legend()
@@ -1034,7 +1034,7 @@ impl Page for DiagnosticsPage {
             .show(ui, |ui| {
                 egui::ScrollArea::both()
                     .auto_shrink(false)
-                    .show(ui, |ui| self.tabs(ui, &paint));
+                    .show(ui, |ui| present::filled(ui, self.state.tab, |ui| self.tabs(ui, &paint)));
             });
         present::center(ui, |ui| self.center(ui, &paint));
     }

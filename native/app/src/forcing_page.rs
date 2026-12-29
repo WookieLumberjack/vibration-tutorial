@@ -828,19 +828,25 @@ impl ForcingPage {
         let lin = (false, false);
         let tip = self.tip("conv");
         let h = ((ui.available_height() - 70.0) / 2.0).max(120.0);
-        let response = still(ui, "convolution", h, "τ (s)", "f(τ), and h(t − τ) scaled (N)")
-            .legend()
-            .show(ui, |p| {
-                if let Some((a, b)) = tau {
-                    p.set_plot_bounds_x(a..=b);
-                }
-                p.line(line("the force f(τ)", &v.force, paint("force"), 2.0, lin));
-                p.line(line("h(t − τ), flipped and slid", &v.h, paint("mass.0"), 2.0, lin));
-                p.points(dots("", &v.hits, paint("force"), 5.0, true, lin).shape(MarkerShape::Up));
-            });
+        let response = still(
+            ui,
+            "convolution",
+            present::grows(h),
+            "τ (s)",
+            "f(τ), and h(t − τ) scaled (N)",
+        )
+        .legend()
+        .show(ui, |p| {
+            if let Some((a, b)) = tau {
+                p.set_plot_bounds_x(a..=b);
+            }
+            p.line(line("the force f(τ)", &v.force, paint("force"), 2.0, lin));
+            p.line(line("h(t − τ), flipped and slid", &v.h, paint("mass.0"), 2.0, lin));
+            p.points(dots("", &v.hits, paint("force"), 5.0, true, lin).shape(MarkerShape::Up));
+        });
         rich::tip(response.response, &tip);
         let flat = v.product.y.iter().all(|y| *y == 0.0); // only hits: nothing to integrate
-        let response = still(ui, "product", h, "τ (s)", "f(τ) h(t − τ) (m/s)").show(ui, |p| {
+        let response = still(ui, "product", present::grows(h), "τ (s)", "f(τ) h(t − τ) (m/s)").show(ui, |p| {
             if let Some((a, b)) = tau {
                 p.set_plot_bounds_x(a..=b);
             }
@@ -874,7 +880,7 @@ impl ForcingPage {
         let lx = (true, false);
         let h = (ui.available_height() - 70.0).max(200.0);
         let tip = self.tip("pulse");
-        let response = still(ui, "pulse spectrum", h, "T / Tₙ", "Peak / static")
+        let response = still(ui, "pulse spectrum", present::grows(h), "T / Tₙ", "Peak / static")
             .logs(true, false)
             .legend()
             .show(ui, |p| {
@@ -940,7 +946,14 @@ impl ForcingPage {
                 p.line(line("", &Curve::new(x.to_vec(), y.to_vec()), paint(role), 3.0, lin));
             }
         };
-        let response = still(ui, "force harmonics", h, "Frequency (Hz)", "Force's harmonics (N)").show(ui, |p| {
+        let response = still(
+            ui,
+            "force harmonics",
+            present::grows(h),
+            "Frequency (Hz)",
+            "Force's harmonics (N)",
+        )
+        .show(ui, |p| {
             p.set_plot_bounds_x(-0.02 * top..=top);
             stem_lines(p, &v.force, "force");
             p.points(dots("", &v.force_series, paint("strong"), 3.5, false, lin));
@@ -950,7 +963,7 @@ impl ForcingPage {
         let response = still(
             ui,
             "response harmonics",
-            h,
+            present::grows(h),
             "Frequency (Hz)",
             "Response's harmonics (m)",
         )
@@ -1046,7 +1059,7 @@ impl Page for ForcingPage {
                 egui::ScrollArea::both()
                     .id_salt("tabs scroll")
                     .auto_shrink(false)
-                    .show(ui, |ui| self.tabs(ui, &paint));
+                    .show(ui, |ui| present::filled(ui, self.state.tab, |ui| self.tabs(ui, &paint)));
             });
         present::center(ui, |ui| self.center(ui, &paint));
     }

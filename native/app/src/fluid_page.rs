@@ -777,7 +777,7 @@ impl FluidPage {
         let response = still(
             ui,
             "added mass",
-            h,
+            present::grows(h),
             "Cylinder over pipe R/Rₒ",
             "Added-mass coefficient Cₐ",
         )
@@ -805,18 +805,24 @@ impl FluidPage {
         let logx = (true, false);
         let ratios = view::density_ratios();
         let (r0, r1) = (ratios[0].log10(), ratios[ratios.len() - 1].log10());
-        let response = still(ui, "wet over dry", h, "Density ratio ρs/ρf", "Wet over dry frequency")
-            .logs(true, false)
-            .show(ui, |p| {
-                p.set_plot_bounds(PlotBounds::from_min_max([r0, RATIO_SPAN.0], [r1, RATIO_SPAN.1]));
-                if let Some(c) = &v.ratio_curve {
-                    p.line(line("", c, paint("strong"), 1.5, logx));
-                }
-                let now = Curve::new(vec![v.density_now, v.density_now], vec![RATIO_SPAN.0, RATIO_SPAN.1]);
-                p.line(line("", &now, paint("mass.0"), 1.5, logx));
-                p.points(dots("", &v.ratio_other, paint("grey"), 4.5, false, logx));
-                p.points(dots("", &v.ratio, paint("force"), 4.5, true, logx));
-            });
+        let response = still(
+            ui,
+            "wet over dry",
+            present::grows(h),
+            "Density ratio ρs/ρf",
+            "Wet over dry frequency",
+        )
+        .logs(true, false)
+        .show(ui, |p| {
+            p.set_plot_bounds(PlotBounds::from_min_max([r0, RATIO_SPAN.0], [r1, RATIO_SPAN.1]));
+            if let Some(c) = &v.ratio_curve {
+                p.line(line("", c, paint("strong"), 1.5, logx));
+            }
+            let now = Curve::new(vec![v.density_now, v.density_now], vec![RATIO_SPAN.0, RATIO_SPAN.1]);
+            p.line(line("", &now, paint("mass.0"), 1.5, logx));
+            p.points(dots("", &v.ratio_other, paint("grey"), 4.5, false, logx));
+            p.points(dots("", &v.ratio, paint("force"), 4.5, true, logx));
+        });
         plots::named(&response.response, "Wet over dry frequency against Density ratio ρs/ρf");
         rich::tip(response.response, &self.tip("ratio_plot"));
         rich::label(ui, &v.note, true);
@@ -992,7 +998,7 @@ impl Page for FluidPage {
                 egui::ScrollArea::both()
                     .id_salt("tabs scroll")
                     .auto_shrink(false)
-                    .show(ui, |ui| self.tabs(ui, &paint));
+                    .show(ui, |ui| present::filled(ui, self.state.tab, |ui| self.tabs(ui, &paint)));
             });
         present::center(ui, |ui| self.center(ui, &paint));
     }

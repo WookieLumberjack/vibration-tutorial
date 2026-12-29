@@ -834,14 +834,20 @@ impl BasesPage {
         ));
         let total = ui.available_height();
         let (x0, x1) = ((end - STRIP_SECONDS).max(0.0), end.max(STRIP_SECONDS));
-        let response = still(ui, "shares", (0.3 * total).max(130.0), "Time (s)", "Energy (J)")
-            .legend()
-            .show(ui, move |p| {
-                p.set_plot_bounds_x(x0..=x1);
-                for (name, c, col, w) in &lines {
-                    p.line(line(name, c, *col, *w, lin));
-                }
-            });
+        let response = still(
+            ui,
+            "shares",
+            present::grows((0.3 * total).max(130.0)),
+            "Time (s)",
+            "Energy (J)",
+        )
+        .legend()
+        .show(ui, move |p| {
+            p.set_plot_bounds_x(x0..=x1);
+            for (name, c, col, w) in &lines {
+                p.line(line(name, c, *col, *w, lin));
+            }
+        });
         rich::tip(response.response, COUPLING_TIP);
         let sum = energy_sum(&sh);
         self.sum_plot(ui, &sum, (0.2 * total).max(110.0), paint);
@@ -998,7 +1004,7 @@ impl BasesPage {
         let (strong, grey, m0) = (paint("strong"), paint("grey"), paint("mass.0"));
         let h = (ui.available_height() - 90.0).max(200.0);
         let vv = v.clone();
-        let response = still(ui, "rail", h, "The arrow's angle (°)", "Frequency (Hz)")
+        let response = still(ui, "rail", present::grows(h), "The arrow's angle (°)", "Frequency (Hz)")
             .legend_bottom_left()
             .show(ui, move |p| {
                 p.set_plot_bounds(PlotBounds::from_min_max(
@@ -1082,7 +1088,7 @@ impl BasesPage {
             .map(|(name, y, role)| (*name, Curve::new(times.clone(), (*y).clone()), paint(role)))
             .collect();
         let h = (ui.available_height() - 160.0).max(200.0);
-        let response = still(ui, "energy", h, "Time (s)", "Energy (J)")
+        let response = still(ui, "energy", present::grows(h), "Time (s)", "Energy (J)")
             .legend()
             .show(ui, move |p| {
                 if let Some((lo, hi)) = shown {
@@ -1257,7 +1263,7 @@ impl Page for BasesPage {
                 egui::ScrollArea::both()
                     .id_salt("tabs scroll")
                     .auto_shrink(false)
-                    .show(ui, |ui| self.tabs(ui, &paint));
+                    .show(ui, |ui| present::filled(ui, self.state.tab, |ui| self.tabs(ui, &paint)));
             });
         present::center(ui, |ui| self.center(ui, &paint));
     }

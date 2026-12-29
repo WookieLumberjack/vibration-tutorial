@@ -1,13 +1,16 @@
 //! A tall window's height goes to the page (#950, after B7): each page's center leaves no band empty under its
-//! plots, which take the height that's left (`present::measured` records what's left over).
+//! plots, which take the height that's left (`present::measured` records what's left over), and so does each right
+//! pane's tab, its plots growing into it (`present::filled`, #950 U3-10).
 
 use egui_kittest::Harness;
 use vib_app::look;
 use vib_app::shell::Shell;
 use vib_app::shown;
 
-/// The empty height under each page's center (each tab) in a `w` × `h` window, worst first.
-fn gaps(w: f32, h: f32) -> Vec<(f32, String)> {
+/// The empty height under each page's center (`what`: "center"), or its right pane's tab ("right"), each tab, in a
+/// `w` × `h` window, worst first; a page without that pane left out.
+fn gaps(w: f32, h: f32, what: &str) -> Vec<(f32, String)> {
+    let key = format!("{what} gap: ");
     let mut harness = Harness::builder().with_size([w, h]).build_eframe(|cc| {
         look::install_fonts(&cc.egui_ctx);
         Shell::new(None, Box::new(|_| {}))
@@ -24,9 +27,18 @@ fn gaps(w: f32, h: f32) -> Vec<(f32, String)> {
             harness.run();
             let gap = shown::take()
                 .iter()
-                .filter_map(|t| t.strip_prefix("center gap: ")?.parse::<f32>().ok())
-                .fold(0.0_f32, f32::max);
-            out.push((gap, format!("{} tab {tab}", info.attr)));
+                .filter_map(|t| t.strip_prefix(key.as_str())?.parse::<f32>().ok())
+                .reduce(f32::max);
+            // the center's read from 0, as it always has: under it, a run past the bottom reads 0 (4–12 px on some
+            // pages at 1280 × 800, left for now)
+            let gap = if what == "center" {
+                Some(gap.unwrap_or(0.0).max(0.0))
+            } else {
+                gap
+            };
+            if let Some(gap) = gap {
+                out.push((gap, format!("{} tab {tab}", info.attr)));
+            }
         }
     }
     out.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -35,7 +47,7 @@ fn gaps(w: f32, h: f32) -> Vec<(f32, String)> {
 
 /// The pages and tabs whose empty height in a `w` × `h` window is outside `ok`.
 fn outside(w: f32, h: f32, ok: std::ops::RangeInclusive<f32>) -> Vec<String> {
-    gaps(w, h)
+    gaps(w, h, "center")
         .into_iter()
         .filter(|(g, _)| !ok.contains(g))
         .map(|(g, at)| format!("{at}: {g:.0} px"))
@@ -59,6 +71,30 @@ fn every_pages_center_fits_1280_by_800() {
     assert!(
         bad.is_empty(),
         "{} centers run past the window's bottom:\n{bad:#?}",
+        bad.len()
+    );
+}
+
+/// The right panes' tabs with nothing to grow: a table and its text (Jeffcott's Balancing, Random's Miles), the
+/// principal axes drawn square; the Simulation page's, until its rebuild (#950 B8).
+const RIGHT_FIXED: [&str; 5] = [
+    "rotor_page tab 2",
+    "random_page tab 2",
+    "rigid_body_page tab 0",
+    "sim_page tab 1",
+    "sim_page tab 2",
+];
+
+#[test]
+fn every_right_panes_tab_fills_a_tall_window() {
+    let bad: Vec<String> = gaps(1920.0, 1200.0, "right")
+        .into_iter()
+        .filter(|(g, at)| *g > 40.0 && !RIGHT_FIXED.contains(&at.as_str()))
+        .map(|(g, at)| format!("{at}: {g:.0} px"))
+        .collect();
+    assert!(
+        bad.is_empty(),
+        "{} right panes' tabs leave a band empty:\n{bad:#?}",
         bad.len()
     );
 }

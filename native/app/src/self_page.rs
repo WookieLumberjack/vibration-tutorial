@@ -908,7 +908,7 @@ impl SelfPage {
         let lin = (false, false);
         let h = ((ui.available_height() - 70.0) / 2.0).max(170.0);
         let (x0, x1) = v.x_span;
-        let response = still(ui, "amplitude", h, &axis_text(&across), up)
+        let response = still(ui, "amplitude", present::grows(h), &axis_text(&across), up)
             .x_unprefixed()
             .y_unprefixed()
             .show(ui, |p| {
@@ -934,26 +934,32 @@ impl SelfPage {
             });
         plots::named(&response.response, &format!("{up} against {}", axis_name(&across)));
         rich::tip(response.response, &amp_tip);
-        let response = still(ui, "ratio", h, &axis_text(&across), "Frequency over its own")
-            .x_unprefixed()
-            .y_unprefixed()
-            .show(ui, |p| {
-                p.set_plot_bounds(PlotBounds::from_min_max([x0, v.ratio_span.0], [x1, v.ratio_span.1]));
-                p.line(line(
-                    "",
-                    &Curve::new(vec![x0, x1], vec![1.0, 1.0]),
-                    paint("faint"),
-                    1.0,
-                    lin,
-                ));
-                if let Some(c) = &v.strouhal {
-                    p.line(line("", c, paint("grey"), 1.5, lin).style(LineStyle::Dotted { spacing: 4.0 }));
-                }
-                let now = Curve::new(vec![v.speed_now; 2], vec![v.ratio_span.0, v.ratio_span.1]);
-                p.line(line("", &now, paint("mass.0"), 1.5, lin));
-                p.points(dots("", &v.ratio_earlier, paint("grey"), 3.5, false, lin));
-                p.points(dots("", &v.ratio, paint("force"), 4.5, true, lin));
-            });
+        let response = still(
+            ui,
+            "ratio",
+            present::grows(h),
+            &axis_text(&across),
+            "Frequency over its own",
+        )
+        .x_unprefixed()
+        .y_unprefixed()
+        .show(ui, |p| {
+            p.set_plot_bounds(PlotBounds::from_min_max([x0, v.ratio_span.0], [x1, v.ratio_span.1]));
+            p.line(line(
+                "",
+                &Curve::new(vec![x0, x1], vec![1.0, 1.0]),
+                paint("faint"),
+                1.0,
+                lin,
+            ));
+            if let Some(c) = &v.strouhal {
+                p.line(line("", c, paint("grey"), 1.5, lin).style(LineStyle::Dotted { spacing: 4.0 }));
+            }
+            let now = Curve::new(vec![v.speed_now; 2], vec![v.ratio_span.0, v.ratio_span.1]);
+            p.line(line("", &now, paint("mass.0"), 1.5, lin));
+            p.points(dots("", &v.ratio_earlier, paint("grey"), 3.5, false, lin));
+            p.points(dots("", &v.ratio, paint("force"), 4.5, true, lin));
+        });
         plots::named(
             &response.response,
             &format!("Frequency over its own against {}", axis_name(&across)),
@@ -1102,7 +1108,7 @@ impl Page for SelfPage {
                 egui::ScrollArea::both()
                     .id_salt("tabs scroll")
                     .auto_shrink(false)
-                    .show(ui, |ui| self.tabs(ui, &paint));
+                    .show(ui, |ui| present::filled(ui, self.state.tab, |ui| self.tabs(ui, &paint)));
             });
         present::center(ui, |ui| self.center(ui, &paint));
     }

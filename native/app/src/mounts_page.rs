@@ -1026,7 +1026,7 @@ impl MountsPage {
             ("pitch plane", "x (fore and aft) (mm)", &v.side),
         ] {
             let r = plane.reach;
-            let response = still(ui, id, h, across, "z (mm)")
+            let response = still(ui, id, present::grows(h), across, "z (mm)")
                 .x_unprefixed()
                 .y_unprefixed()
                 .with(|p| p.data_aspect(1.0))
@@ -1216,7 +1216,7 @@ impl Page for MountsPage {
                 egui::ScrollArea::both()
                     .id_salt("tabs scroll")
                     .auto_shrink(false)
-                    .show(ui, |ui| self.tabs(ui, &paint));
+                    .show(ui, |ui| present::filled(ui, self.state.tab, |ui| self.tabs(ui, &paint)));
             });
         present::center(ui, |ui| self.center(ui, &paint));
     }

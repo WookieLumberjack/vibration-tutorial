@@ -1058,14 +1058,20 @@ impl DerivingPage {
         let lin = (false, false);
         let roles = ["force", "mass.1"];
         let h = (ui.available_height() - 70.0).max(130.0);
-        let response = still(ui, "constraint", h, "Time (s)", "Force of constraint (N)")
-            .legend()
-            .show(ui, |p| {
-                p.set_plot_bounds_x((end - CONSTRAINT_SECONDS).max(0.0)..=end.max(CONSTRAINT_SECONDS));
-                for (i, c) in v.curves.iter().enumerate() {
-                    p.line(line(&v.names[i], c, paint(roles[i]), 2.0, lin));
-                }
-            });
+        let response = still(
+            ui,
+            "constraint",
+            present::grows(h),
+            "Time (s)",
+            "Force of constraint (N)",
+        )
+        .legend()
+        .show(ui, |p| {
+            p.set_plot_bounds_x((end - CONSTRAINT_SECONDS).max(0.0)..=end.max(CONSTRAINT_SECONDS));
+            for (i, c) in v.curves.iter().enumerate() {
+                p.line(line(&v.names[i], c, paint(roles[i]), 2.0, lin));
+            }
+        });
         rich::tip(response.response, CONSTRAINT_TIP);
         rich::label(ui, &v.note, true);
     }
@@ -1118,20 +1124,22 @@ impl DerivingPage {
         }
         let shown = self.energy_shown;
         let h = (ui.available_height() - 160.0).max(200.0);
-        let response = still(ui, "energy", h, "Time (s)", "Energy (J)").legend().show(ui, |p| {
-            if let Some((lo, hi)) = shown {
-                p.set_plot_bounds_x(lo..=hi);
-            }
-            for (name, y, role) in curves {
-                p.line(line(
-                    name,
-                    &Curve::new(times.clone(), y.clone()),
-                    paint(role),
-                    2.0,
-                    (false, false),
-                ));
-            }
-        });
+        let response = still(ui, "energy", present::grows(h), "Time (s)", "Energy (J)")
+            .legend()
+            .show(ui, |p| {
+                if let Some((lo, hi)) = shown {
+                    p.set_plot_bounds_x(lo..=hi);
+                }
+                for (name, y, role) in curves {
+                    p.line(line(
+                        name,
+                        &Curve::new(times.clone(), y.clone()),
+                        paint(role),
+                        2.0,
+                        (false, false),
+                    ));
+                }
+            });
         rich::tip(response.response, ENERGY_TIP);
         let Some(e) = e else {
             ui.label("Pluck it to see where the energy goes.");
@@ -1287,7 +1295,7 @@ impl Page for DerivingPage {
                 egui::ScrollArea::both()
                     .id_salt("tabs scroll")
                     .auto_shrink(false)
-                    .show(ui, |ui| self.tabs(ui, &paint));
+                    .show(ui, |ui| present::filled(ui, self.state.tab, |ui| self.tabs(ui, &paint)));
             });
         present::center(ui, |ui| self.center(ui, &paint));
     }

@@ -710,14 +710,14 @@ impl ShockPage {
             }
         });
         ui.separator();
-        egui::ScrollArea::vertical()
-            .auto_shrink(false)
-            .show(ui, |ui| match self.state.tab {
+        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+            present::filled(ui, self.state.tab, |ui| match self.state.tab {
                 TAB_SPECTRUM => self.spectrum_tab(ui, paint),
                 TAB_BUILDING => self.building_tab(ui, paint),
                 TAB_DESIGN => self.design_tab(ui, paint),
                 _ => {}
-            });
+            })
+        });
     }
 
     fn spectrum_tab(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
@@ -731,9 +731,15 @@ impl ShockPage {
         }
         let tip = self.tip("spectrum_plot");
         let Some((_, Some(sv))) = &self.spectrum else {
-            let response = still(ui, "spectrum", 260.0, "Frequency (Hz)", "Peak acceleration (g)")
-                .logs(true, true)
-                .show(ui, |_| {});
+            let response = still(
+                ui,
+                "spectrum",
+                present::grows(260.0),
+                "Frequency (Hz)",
+                "Peak acceleration (g)",
+            )
+            .logs(true, true)
+            .show(ui, |_| {});
             named(&response.response, "Peak acceleration against Frequency");
             rich::tip(response.response, &tip);
             rich::label(ui, "Fire a shot to see its whole spectrum.", true);
@@ -754,7 +760,7 @@ impl ShockPage {
         } else {
             "Peak acceleration (g)"
         };
-        let response = still(ui, "spectrum", 260.0, "Frequency (Hz)", y_name)
+        let response = still(ui, "spectrum", present::grows(260.0), "Frequency (Hz)", y_name)
             .logs(true, true)
             .legend()
             .show(ui, |p| {
@@ -806,7 +812,7 @@ impl ShockPage {
         }
         let tip = self.tip("building_plot");
         let Some((_, Some(bv))) = &self.building_tab else {
-            let response = still(ui, "shears", 220.0, "Story", "Story shear (N)").show(ui, |_| {});
+            let response = still(ui, "shears", present::grows(220.0), "Story", "Story shear (N)").show(ui, |_| {});
             named(&response.response, "Story shear against Story");
             rich::tip(response.response, &tip);
             rich::label(ui, "Fire a shot to see the building's peaks.", true);
@@ -823,7 +829,7 @@ impl ShockPage {
         let n = bv.run.x.len() as f64;
         let top = bv.run.y.iter().chain(&bv.rule.y).fold(0.0f64, |a, v| a.max(*v)) * 1.1;
         let lin = (false, false);
-        let response = still(ui, "shears", 220.0, "Story", "Story shear (N)")
+        let response = still(ui, "shears", present::grows(220.0), "Story", "Story shear (N)")
             .legend()
             .show(ui, |p| {
                 p.set_plot_bounds_x(0.4..=(n + 0.6));
@@ -904,7 +910,7 @@ impl ShockPage {
             .chain(&dv.mean.y)
             .chain(&dv.modes.y)
             .fold(0.0f64, |a, v| a.max(*v));
-        let response = still(ui, "design", 240.0, "Period (s)", "Sa (g)")
+        let response = still(ui, "design", present::grows(240.0), "Period (s)", "Sa (g)")
             .x_unprefixed()
             .legend()
             .show(ui, |p| {

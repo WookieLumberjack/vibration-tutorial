@@ -1012,7 +1012,7 @@ impl ControlPage {
         let h = (ui.available_height() - 70.0).max(240.0);
         let lx = (true, false);
         let x_label = format!("Gain ({})", dv.unit);
-        let response = still(ui, "damping", h, &x_label, "Damping ratio ζ (%)")
+        let response = still(ui, "damping", present::grows(h), &x_label, "Damping ratio ζ (%)")
             .logs(true, false)
             .legend()
             .show(ui, |p| {
@@ -1060,7 +1060,7 @@ impl ControlPage {
         let pad_x = 0.05 * (lv.x_range.1 - lv.x_range.0);
         let pad_y = 0.02 * (lv.y_range.1 - lv.y_range.0);
         let shown = if on { lv.now.x.len() } else { 0 };
-        let response = still(ui, "locus", h, "Re λ (1/s)", "Im λ / 2π (Hz)")
+        let response = still(ui, "locus", present::grows(h), "Re λ (1/s)", "Im λ / 2π (Hz)")
             .x_unprefixed()
             .y_unprefixed()
             .show(ui, |p| {
@@ -1311,7 +1311,7 @@ impl Page for ControlPage {
                 egui::ScrollArea::both()
                     .id_salt("tabs scroll")
                     .auto_shrink(false)
-                    .show(ui, |ui| self.tabs(ui, &paint));
+                    .show(ui, |ui| present::filled(ui, self.state.tab, |ui| self.tabs(ui, &paint)));
             });
         present::center(ui, |ui| self.center(ui, &paint));
     }
