@@ -17,7 +17,9 @@
 //!   never leaves with a link to a book's site.
 //! - Only the folder: a path is the folder's file or nothing (no `..`, no absolute path, no backslash), answered
 //!   with its type by extension (`content_type`); anything else is 404, a page saying where the notes are.
-//! - `go` acts on a GET alone: a HEAD (a link previewed) moves nothing.
+//! - `go` acts on a GET alone: a HEAD (a link previewed) moves nothing. It answers 204 only for a page, trial and
+//!   problem this app has (`known`), else 404, which `notes.js` reports as a link the app didn't know (#950 N3-5: a
+//!   bookmark or a tab kept from older notes said "Opened in the app" while nothing opened).
 //! - A thread a connection, `LIMIT` at once, so a browser's idle spare connection doesn't hold up the page's files
 //!   (P-4); one request a connection (`Connection: close`), read within `DEADLINE` in all, its headers at most
 //!   `MAX_HEAD` bytes.
@@ -211,6 +213,32 @@ fn go(query: &str) -> Option<Go> {
     }
 }
 
+/// Whether this app has what `go` names: the page built, its trial (counted from 1) or its problem.
+fn known(go: &Go) -> bool {
+    use std::collections::{HashMap, HashSet};
+    use std::sync::OnceLock;
+    // each page's trials and problem keys, read from its export the first time a link asks
+    static HAS: OnceLock<HashMap<&'static str, (usize, HashSet<String>)>> = OnceLock::new();
+    let has = HAS.get_or_init(|| {
+        crate::page::PAGES
+            .iter()
+            .map(|p| {
+                let data: serde_json::Value = serde_json::from_str(p.data).unwrap_or_default();
+                let trials = data["trials"].as_array().map_or(0, Vec::len);
+                let keys = data["problems"]
+                    .as_array()
+                    .map(|l| l.iter().filter_map(|q| q["key"].as_str().map(str::to_string)).collect())
+                    .unwrap_or_default();
+                (p.attr, (trials, keys))
+            })
+            .collect()
+    });
+    match go {
+        Go::Trial { attr, trial } => has.get(attr.as_str()).is_some_and(|(n, _)| trial <= n),
+        Go::Problem { attr, key } => has.get(attr.as_str()).is_some_and(|(_, keys)| keys.contains(key)),
+    }
+}
+
 /// `path` with its `%xx` escapes decoded, if it's UTF-8.
 fn decoded(path: &str) -> Option<String> {
     percent_encoding::percent_decode_str(path)
@@ -354,11 +382,11 @@ fn answer(request: &Request, shared: &Shared<impl Fn()>) -> (Vec<u8>, Option<Go>
             }
         }
         // a HEAD (a link previewed, prefetched) moves nothing
-        Target::Go(go) => (
+        Target::Go(go) if known(&go) => (
             reply("204 No Content", &[("Cache-Control", "no-store".into())], b"", false),
             get.then_some(go),
         ),
-        Target::Missing => (not_found(get), None),
+        Target::Go(_) | Target::Missing => (not_found(get), None),
     }
 }
 
@@ -528,6 +556,28 @@ mod tests {
         for host in ["evil.example:9", "127.0.0.1:10", ""] {
             let (out, asked) = answer(&ask("GET", go, host, None), &s);
             assert!(head(&out).starts_with("HTTP/1.1 421") && asked.is_none(), "{host}");
+        }
+        // a link from older notes, to a trial, a problem or a page this app hasn't: 404, nothing moved (#950 N3-5)
+        let (out, asked) = answer(
+            &ask(
+                "GET",
+                "/abc/go?page=sdof_page&problem=natural-frequency",
+                "127.0.0.1:9",
+                None,
+            ),
+            &s,
+        );
+        assert!(
+            head(&out).starts_with("HTTP/1.1 204") && asked.is_some(),
+            "a problem it has"
+        );
+        for stale in [
+            "/abc/go?page=sdof_page&trial=99",
+            "/abc/go?page=sdof_page&problem=no-such-problem",
+            "/abc/go?page=energy_page&trial=1",
+        ] {
+            let (out, asked) = answer(&ask("GET", stale, "127.0.0.1:9", None), &s);
+            assert!(head(&out).starts_with("HTTP/1.1 404") && asked.is_none(), "{stale}");
         }
     }
 

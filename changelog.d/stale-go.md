@@ -1,0 +1,1 @@
+- A Try it or Practice it in notes kept from an older version, naming a trial or problem the app no longer has, now says the app didn't know it, instead of "Opened in the app" with nothing opened (#950).
