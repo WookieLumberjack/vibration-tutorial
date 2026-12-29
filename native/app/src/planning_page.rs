@@ -403,16 +403,11 @@ impl PlanningPage {
 
     /// A whole-number box from 1 to `most`, labelled `label` and named `name`: whether it changed.
     fn count(ui: &mut egui::Ui, label: &str, name: &str, value: &mut usize, most: usize, on: bool, tip: &str) -> bool {
-        let l = ui.label(label);
-        let r = ui
-            .add_enabled(on, egui::DragValue::new(value).range(1..=most).speed(0.05))
-            .labelled_by(l.id);
-        let name = name.to_string();
-        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, true, &name));
-        let changed = r.changed();
-        rich::tip(r, tip);
-        ui.end_row();
-        changed
+        controls::Count::new(label, value, (1, most))
+            .name(name)
+            .enabled(on)
+            .tip(tip)
+            .show(ui)
     }
 
     fn controls(&mut self, ui: &mut egui::Ui) {
@@ -441,17 +436,13 @@ impl PlanningPage {
 
         ui.strong("The sensors");
         egui::Grid::new("planning sensors").num_columns(2).show(ui, |ui| {
-            let l = ui.label("Masses:");
             let mut count = self.followed.n();
-            let r = ui
-                .add(egui::DragValue::new(&mut count).range(1..=MAX_DOF).speed(0.05))
-                .labelled_by(l.id);
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Masses"));
-            rich::tip(r, DOF_TIP);
-            if count != self.followed.n() {
+            let resized = controls::Count::new("Masses:", &mut count, (1, MAX_DOF))
+                .tip(DOF_TIP)
+                .show(ui);
+            if resized {
                 next_chain = self.followed.resized(count).ok();
             }
-            ui.end_row();
             let mut changed = Self::count(
                 ui,
                 "Target modes:",

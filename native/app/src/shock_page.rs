@@ -454,17 +454,13 @@ impl ShockPage {
 
         ui.strong("The building");
         egui::Grid::new("shock building").num_columns(2).show(ui, |ui| {
-            let l = ui.label("Floors:");
             let mut count = self.chain.n();
-            let r = ui
-                .add(egui::DragValue::new(&mut count).range(1..=MAX_DOF).speed(0.05))
-                .labelled_by(l.id);
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Floors"));
-            rich::tip(r, DOF_TIP);
-            if count != self.chain.n() {
+            let resized = controls::Count::new("Floors:", &mut count, (1, MAX_DOF))
+                .tip(DOF_TIP)
+                .show(ui);
+            if resized {
                 next_chain = self.chain.resized(count).ok();
             }
-            ui.end_row();
         });
         let r = ui.checkbox(&mut s.bearings, "On bearings");
         if r.changed() {
@@ -880,18 +876,9 @@ impl ShockPage {
                 .suffix(" %")
                 .tip(&t_zeta)
                 .show(ui);
-            let l = ui.label("Record:");
-            let mut record = s.record as usize;
-            let r = ui
-                .add(egui::DragValue::new(&mut record).range(1..=RECORDS).speed(0.05))
-                .labelled_by(l.id);
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Record"));
-            if r.changed() {
-                s.record = record as u64;
-                changed = true;
-            }
-            rich::tip(r, &t_record);
-            ui.end_row();
+            changed |= controls::Count::new("Record:", &mut s.record, (1, RECORDS as u64))
+                .tip(&t_record)
+                .show(ui);
         });
         if changed {
             self.field("design", s);

@@ -898,8 +898,10 @@ impl SdofPage {
                 });
                 accessible(&r, name);
             }
-            let r = ui.add(egui::DragValue::new(&mut self.state.sweep_points).range(3..=60));
-            accessible(&r, "Sweep points");
+            controls::Count::new("", &mut self.state.sweep_points, (3, 60))
+                .name("Sweep points")
+                .alone()
+                .show(ui);
             ui.label("points");
             if ui.button("Clear points").on_hover_text("Forget the measured points.").clicked() {
                 self.session.recorder.clear();

@@ -1,7 +1,7 @@
 //! Controls the pages share, as the Python's `lesson` draws them.
 //!
-//! *Working on it:* every page's number box is `number` (or `Number` for the variants), so a change to how a box
-//! looks or drags is made here once. A box is drawn as a framed text field: a click types a value; a drag on its
+//! *Working on it:* every page's number box is `number` (or `Number` for the variants), and every whole-number box
+//! `count` (or `Count`), so a change to how a box looks or drags is made here once. A box is drawn as a framed text field: a click types a value; a drag on its
 //! label (a resize cursor shows it), or on the field with Ctrl (Cmd on a Mac) held, changes it; Shift makes a drag
 //! slow. Its tooltip is also its AccessKit description (`rich::tip`). `tests/controls.rs` checks it.
 
@@ -202,6 +202,191 @@ impl<'a> Number<'a> {
         }
         changed
     }
+}
+
+/// A whole-number box, drawn and handled as `Number` is (#950 A3-1): its label (rich text) in a two-column grid, then
+/// the framed field, then the row ended; whether the value changed. A drag on the label steps it, a point at a time
+/// over a few points of travel, whatever the value.
+pub struct Count<'a, T: egui::emath::Numeric> {
+    label: &'a str,
+    name: Option<&'a str>,
+    value: &'a mut T,
+    range: (T, T),
+    suffix: &'a str,
+    tip: &'a str,
+    enabled: bool,
+    labelled: Option<egui::Id>,
+    zero: Option<&'a str>,
+    label_cell: bool,
+    row: bool,
+}
+
+/// How far (points) a drag on a whole-number box's label goes for each step.
+const COUNT_STEP_PX: f32 = 12.0;
+
+impl<'a, T: egui::emath::Numeric> Count<'a, T> {
+    /// A box labelled `label` (rich text; "" for no label) for `value`, kept in `range`.
+    pub fn new(label: &'a str, value: &'a mut T, range: (T, T)) -> Self {
+        Self {
+            label,
+            name: None,
+            value,
+            range,
+            suffix: "",
+            tip: "",
+            enabled: true,
+            labelled: None,
+            zero: None,
+            label_cell: true,
+            row: true,
+        }
+    }
+
+    pub fn suffix(mut self, suffix: &'a str) -> Self {
+        self.suffix = suffix;
+        self
+    }
+
+    pub fn tip(mut self, tip: &'a str) -> Self {
+        self.tip = tip;
+        self
+    }
+
+    /// Its name for a screen reader, where that isn't its label without the colon.
+    pub fn name(mut self, name: &'a str) -> Self {
+        self.name = Some(name);
+        self
+    }
+
+    pub fn enabled(mut self, enabled: bool) -> Self {
+        self.enabled = enabled;
+        self
+    }
+
+    /// Labelled for a screen reader by a label drawn apart (`alone`'s).
+    pub fn labelled_by(mut self, id: egui::Id) -> Self {
+        self.labelled = Some(id);
+        self
+    }
+
+    /// Zero shows as `text` (with no suffix), and `text` types zero ("off", "none").
+    pub fn zero_reads(mut self, text: &'a str) -> Self {
+        self.zero = Some(text);
+        self
+    }
+
+    /// In a row of its own making (a horizontal layout): the label then the box, the row not ended.
+    pub fn inline(mut self) -> Self {
+        self.row = false;
+        self
+    }
+
+    /// Only the box: no label and the row not ended (it needs a `name`).
+    pub fn alone(mut self) -> Self {
+        self.label_cell = false;
+        self.row = false;
+        self
+    }
+
+    pub fn show(self, ui: &mut egui::Ui) -> bool {
+        let Self {
+            label,
+            name,
+            value,
+            range,
+            suffix,
+            tip,
+            enabled,
+            labelled,
+            zero,
+            label_cell,
+            row,
+        } = self;
+        let (low, high) = (range.0.to_f64(), range.1.to_f64());
+        let before = value.to_f64();
+        let mut shown = before.clamp(low, high);
+        let label_response = (label_cell && !label.is_empty()).then(|| {
+            let v = ui.visuals();
+            let job = rich::job(label, v.text_color(), v.strong_text_color(), f32::INFINITY);
+            let r = ui.add_enabled(enabled, egui::Label::new(job).extend().sense(egui::Sense::DRAG));
+            if r.hovered() || r.dragged() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+            }
+            // the travel not yet a whole step is kept between frames, under the label's id
+            if r.drag_started() {
+                ui.data_mut(|d| d.insert_temp(r.id, 0.0f32));
+            }
+            if r.dragged() {
+                let d = r.drag_delta();
+                let slow = if ui.input(|i| i.modifiers.shift) { 0.25 } else { 1.0 };
+                let travel = ui.data(|d| d.get_temp::<f32>(r.id).unwrap_or(0.0)) + (d.x - d.y) * slow;
+                let steps = (travel / COUNT_STEP_PX).trunc();
+                ui.data_mut(|d| d.insert_temp(r.id, travel - steps * COUNT_STEP_PX));
+                shown = (shown + f64::from(steps)).clamp(low, high);
+            }
+            r
+        });
+        let held = shown;
+        let at_zero = zero.is_some() && shown == 0.0;
+        let zero_text = zero.unwrap_or_default().to_string();
+        let zero_typed = zero_text.clone();
+        let field = egui::DragValue::new(&mut shown)
+            .range(low..=high)
+            .speed(0.05)
+            .custom_formatter(move |v, _| {
+                if zero.is_some() && v.round() == 0.0 {
+                    zero_text.clone()
+                } else {
+                    format!("{v:.0}")
+                }
+            })
+            .custom_parser(move |t| {
+                if !zero_typed.is_empty() && t.trim() == zero_typed {
+                    Some(0.0)
+                } else {
+                    box_number(t)
+                }
+            })
+            .suffix(if at_zero { "" } else { suffix })
+            .min_size(egui::vec2(COUNT_PX, ui.spacing().interact_size.y));
+        let r = ui.scope(|ui| {
+            framed(ui);
+            ui.add_enabled(enabled, field)
+        });
+        let mut r = r.inner;
+        // As `Number`: a drag on the field without Ctrl leaves it be.
+        let command = ui.input(|i| i.modifiers.command);
+        if r.dragged() && !command {
+            shown = held;
+            ui.data_mut(|d| d.remove::<f64>(r.id));
+        }
+        if r.hovered() && !command && !r.dragged() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Text);
+        }
+        if let Some(id) = label_response.as_ref().map(|l| l.id).or(labelled) {
+            r = r.labelled_by(id);
+        }
+        let name = name.map_or_else(|| rich::plain(label).trim_end_matches(':').to_string(), str::to_string);
+        r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::SpinButton, enabled, &name));
+        if let Some(l) = label_response {
+            rich::tip(l, tip);
+        }
+        rich::tip(r, tip);
+        if row {
+            ui.end_row();
+        }
+        let shown = shown.round();
+        *value = T::from_f64(shown);
+        shown != before
+    }
+}
+
+/// A whole-number box's least width: room for a few digits and a short suffix.
+const COUNT_PX: f32 = 48.0;
+
+/// A whole-number box (`Count`, the row ended): whether it changed.
+pub fn count<T: egui::emath::Numeric>(ui: &mut egui::Ui, label: &str, value: &mut T, range: (T, T), tip: &str) -> bool {
+    Count::new(label, value, range).tip(tip).show(ui)
 }
 
 /// A box's least width: a field to type in, not a button the size of its text.

@@ -493,17 +493,13 @@ impl UpdatingPage {
 
         ui.strong("The test");
         egui::Grid::new("updating test").num_columns(2).show(ui, |ui| {
-            let l = ui.label("Masses:");
             let mut count = self.followed.n();
-            let r = ui
-                .add(egui::DragValue::new(&mut count).range(1..=MAX_DOF).speed(0.05))
-                .labelled_by(l.id);
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Masses"));
-            rich::tip(r, DOF_TIP);
-            if count != self.followed.n() {
+            let resized = controls::Count::new("Masses:", &mut count, (1, MAX_DOF))
+                .tip(DOF_TIP)
+                .show(ui);
+            if resized {
                 next_chain = self.followed.resized(count).ok();
             }
-            ui.end_row();
             ui.label("Measured by:");
             if Self::pick(
                 ui,
@@ -543,19 +539,13 @@ impl UpdatingPage {
                 .labelled_by(l.id);
             rich::tip(r, &tips["sensors"]);
             ui.end_row();
-            let l = ui.label("Driven at test mode:");
             let most = self.live.test.modes.len().max(1);
             let mut mode = self.state.mode.clamp(1, most);
-            let r = ui
-                .add(egui::DragValue::new(&mut mode).range(1..=most).speed(0.05))
-                .labelled_by(l.id);
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Driven at test mode"));
-            rich::tip(r, &tips["mode"]);
+            controls::count(ui, "Driven at test mode:", &mut mode, (1, most), &tips["mode"]);
             if mode != self.state.mode {
                 self.state.mode = mode;
                 what = Some(Changed::Run);
             }
-            ui.end_row();
         });
         rich::label(ui, &view::info(&self.live).unwrap_or_default(), true);
         ui.separator();

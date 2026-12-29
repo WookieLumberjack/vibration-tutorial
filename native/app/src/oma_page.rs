@@ -609,17 +609,13 @@ impl OmaPage {
         let mut element_change: Option<(&str, f64)> = None;
         ui.strong("The chain");
         egui::Grid::new("oma chain").num_columns(2).show(ui, |ui| {
-            let l = ui.label("Masses:");
             let mut count = self.followed.n();
-            let r = ui
-                .add(egui::DragValue::new(&mut count).range(1..=MAX_DOF).speed(0.05))
-                .labelled_by(l.id);
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Masses"));
-            rich::tip(r, DOF_TIP);
-            if count != self.followed.n() {
+            let resized = controls::Count::new("Masses:", &mut count, (1, MAX_DOF))
+                .tip(DOF_TIP)
+                .show(ui);
+            if resized {
                 next_chain = self.followed.resized(count).ok();
             }
-            ui.end_row();
             ui.label("Element:");
             let names: Vec<usize> = (0..n).collect();
             Self::pick(
@@ -1106,16 +1102,11 @@ impl OmaPage {
         rich::label(ui, &mv.note, true);
         let mode_tip = self.tip("mode");
         ui.horizontal(|ui| {
-            ui.label("EFDD of peak:");
-            let r = ui.add(
-                egui::DragValue::new(&mut self.state.mode)
-                    .range(1..=mv.count.max(1))
-                    .speed(0.05),
-            );
-            r.widget_info(|| {
-                egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "The peak whose EFDD fit is drawn")
-            });
-            rich::tip(r, &mode_tip);
+            controls::Count::new("EFDD of peak:", &mut self.state.mode, (1, mv.count.max(1)))
+                .name("The peak whose EFDD fit is drawn")
+                .tip(&mode_tip)
+                .inline()
+                .show(ui);
         });
         let ev = view::efdd_view(&a, self.state.mode);
         let role = paint(&ev.role);

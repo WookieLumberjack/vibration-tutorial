@@ -34,6 +34,7 @@ use vib_models::plot::Curve;
 use vib_models::table::Row;
 use vib_models::text::{entry, number};
 
+use crate::controls;
 use crate::data::ThemeData;
 use crate::look;
 use crate::page::Page;
@@ -276,13 +277,11 @@ impl CouplingPage {
             .num_columns(2)
             .spacing([6.0, 4.0])
             .show(ui, |ui| {
-                let l = ui.label("Number of masses:");
                 let mut count = n;
-                let r = ui
-                    .add(egui::DragValue::new(&mut count).range(1..=MAX_DOF).speed(0.05))
-                    .labelled_by(l.id);
-                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Number of masses"));
-                if count != n {
+                if controls::Count::new("Number of masses:", &mut count, (1, MAX_DOF))
+                    .inline()
+                    .show(ui)
+                {
                     next = self.system.resized(count).ok();
                 }
                 ui.end_row();

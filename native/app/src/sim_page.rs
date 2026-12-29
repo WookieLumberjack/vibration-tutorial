@@ -727,13 +727,11 @@ impl SimPage {
         let system = self.system().clone();
         let mut next: Option<ChainSystem> = None;
         ui.horizontal_wrapped(|ui| {
-            let l = ui.label("Number of masses:");
             let mut n = system.n();
-            let r = ui
-                .add(egui::DragValue::new(&mut n).range(1..=MAX_DOF).speed(0.05))
-                .labelled_by(l.id);
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Number of masses"));
-            if n != system.n() {
+            if controls::Count::new("Number of masses:", &mut n, (1, MAX_DOF))
+                .inline()
+                .show(ui)
+            {
                 next = system.resized(n).ok();
             }
             if ui
@@ -1053,10 +1051,12 @@ impl SimPage {
             ui.label("Fit window:");
             ui.horizontal(|ui| {
                 let mut cycles = self.cycles;
-                let r = ui.add(egui::DragValue::new(&mut cycles).range(1..=200).suffix(" cycles"));
-                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Fit window cycles"));
-                let changed = r.changed();
-                rich::tip(r, &fit_tip);
+                let changed = controls::Count::new("", &mut cycles, (1, 200))
+                    .name("Fit window cycles")
+                    .suffix(" cycles")
+                    .tip(&fit_tip)
+                    .alone()
+                    .show(ui);
                 if changed {
                     self.cycles = cycles;
                     fit = self.fit_mode.clone();
