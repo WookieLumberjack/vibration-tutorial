@@ -23,6 +23,7 @@ mod forcing_page;
 mod frame_budget;
 mod frame_page;
 mod frf_page;
+mod glyphs;
 mod grip;
 mod gyroscope_page;
 mod helpers;

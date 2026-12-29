@@ -1038,7 +1038,7 @@ impl Page for DiagnosticsPage {
             .default_size(460.0)
             .size_range(320.0..=680.0)
             .show(ui, |ui| {
-                egui::ScrollArea::vertical()
+                egui::ScrollArea::both()
                     .auto_shrink(false)
                     .show(ui, |ui| self.tabs(ui, &paint));
             });

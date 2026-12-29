@@ -114,3 +114,111 @@ fn every_page_and_tab_fits_1280_by_800_with_the_course_list_open() {
     assert!(unnamed.is_empty(), "plots or drawings with no name: {unnamed:?}");
     assert!(over.is_empty(), "{} past the edge:\n{}", over.len(), over.join("\n"));
 }
+
+/// The narrowest a page's center may be at the smallest window, inside its frame's margins: no page's canvas or table
+/// squeezed to a strip (the Frame builder's was 180 px before the side panes gave way, `present::CENTER_MIN`).
+const NARROWEST_CENTER: f32 = 240.0;
+
+/// Every named control on every page and tab in a window `size` big, with the course list open or not: the ones
+/// past its bottom or right edge that scrolling into view (`ScrollIntoView`, as a screen reader or Tab would) can't
+/// bring inside it, which no reader can reach; and a center squeezed under `present::CENTER_MIN`, whose controls
+/// hide under the side panes.
+fn unreachable_at(size: [f32; 2], list: bool) -> (Vec<String>, usize) {
+    let mut h = Harness::builder().with_size(size).build_eframe(|cc| {
+        look::install_fonts(&cc.egui_ctx);
+        Shell::new(None, Box::new(|_| {}))
+    });
+    h.run_steps(3);
+    h.state_mut().set_list(list);
+    h.run_steps(2);
+    let (w, ht) = (f64::from(size[0]) + 0.5, f64::from(size[1]) + 0.5);
+    let past = |r: &egui::accesskit::Rect| r.x1 - r.x0 > 0.0 && r.y1 - r.y0 > 0.0 && (r.x1 > w || r.y1 > ht);
+    let mut stuck = Vec::new();
+    let mut seen = 0;
+    for info in h.state().order().to_vec() {
+        h.state_mut().show(&info.attr);
+        let tabs = h.state_mut().page_mut().tab_names().len().max(1);
+        for tab in 0..tabs {
+            h.state_mut().page_mut().set_tab(tab);
+            h.run_steps(3);
+            vib_app::shown::start();
+            h.run_steps(1);
+            let narrowest = vib_app::shown::take()
+                .iter()
+                .filter_map(|t| t.strip_prefix("center width: ")?.parse::<f32>().ok())
+                .fold(f32::INFINITY, f32::min);
+            // the side panes give way down to their own least, which leaves some pages' centers under CENTER_MIN
+            if narrowest < NARROWEST_CENTER {
+                stuck.push(format!("{} tab {tab}: the center {narrowest:.0} px wide", info.attr));
+            }
+            let mut tried = std::collections::HashSet::new();
+            // a scroll at a time, at the lowest control still out of the window: one that comes in brings the rest
+            // of its scroll area with it, one that doesn't is out of reach
+            for _ in 0..60 {
+                let mut out = Vec::new();
+                for node in h.query_all(egui_kittest::kittest::by().predicate(|n| n.label().is_some())) {
+                    let n = node.accesskit_node();
+                    let Some(r) = n.bounding_box() else { continue };
+                    seen += 1;
+                    if past(&r) && !tried.contains(&n.id()) {
+                        out.push((n.id(), r.y1.max(r.x1), n.label().unwrap_or_default()));
+                    }
+                }
+                let Some((id, _, label)) = out.into_iter().max_by(|a, b| a.1.total_cmp(&b.1)) else {
+                    break;
+                };
+                tried.insert(id);
+                if let Some(node) = h
+                    .query_all(egui_kittest::kittest::by().predicate(move |n| n.id() == id))
+                    .next()
+                {
+                    node.scroll_to_me();
+                }
+                h.run_steps(8); // a scroll animates
+                let place = |h: &Harness<'_, Shell>| {
+                    h.query_all(egui_kittest::kittest::by().predicate(move |n| n.id() == id))
+                        .next()
+                        .and_then(|n| n.accesskit_node().bounding_box())
+                };
+                // in a scroll area inside another (a table's in a scrolled pane) only the inner one answers it, as
+                // egui's do: the wheel over the pane, as a reader with a mouse would, brings the outer one round
+                if let Some(r) = place(&h).filter(|r| past(r)) {
+                    let at = egui::pos2(
+                        ((r.x0 + r.x1) / 2.0).clamp(1.0, w - 2.0) as f32,
+                        (ht / 2.0) as f32, // over the pane, clear of the scroll area inside it
+                    );
+                    h.hover_at(at);
+                    for _ in 0..8 {
+                        h.event(egui::Event::MouseWheel {
+                            unit: egui::MouseWheelUnit::Point,
+                            delta: egui::vec2(0.0, -1000.0),
+                            phase: egui::TouchPhase::Move,
+                            modifiers: egui::Modifiers::NONE,
+                            source: egui::MouseWheelSource::Wheel,
+                        });
+                        h.run_steps(6); // the wheel's smoothed over frames
+                    }
+                }
+                // brought in, or (one wider or taller than its pane: a plot, a table) its start brought in, the rest
+                // scrolled to from there
+                let reached = |r: &egui::accesskit::Rect| !past(r) || (r.x0 < w - 8.0 && r.y0 < ht - 8.0);
+                if let Some(r) = place(&h).filter(|r| !reached(r)) {
+                    stuck.push(format!(
+                        "{} tab {tab}: {label:?} at x {:.0}–{:.0}, y {:.0}–{:.0}",
+                        info.attr, r.x0, r.x1, r.y0, r.y1
+                    ));
+                }
+            }
+        }
+    }
+    (stuck, seen)
+}
+
+#[test]
+fn every_control_can_be_reached_in_the_smallest_window() {
+    // #950 U3-7: at the 960 × 600 minimum (main.rs' MIN_SIZE), the course list folded, every page and tab: a control
+    // past the bottom or the right edge scrolls into view, as one in a pane's scroll area does
+    let (stuck, seen) = unreachable_at([960.0, 600.0], false);
+    assert!(seen > 5000, "only {seen} named controls seen");
+    assert!(stuck.is_empty(), "{} out of reach:\n{}", stuck.len(), stuck.join("\n"));
+}
