@@ -1,4 +1,4 @@
-"""Test planning's course content (#478 Phase 5): its Things to try, practice problems, tips and notes, without Qt.
+"""Test planning's course content (#478 Phase 5): its Things to try, practice problems, tips and notes.
 
 The trials and problems are `view_models/planning.PlanningState`s on the trials' chain (eight 1 kg masses on
 1000 N/m springs with 1 N·s/m dampers), except the opening, which leaves the chain to the page. A trial sets the

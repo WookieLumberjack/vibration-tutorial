@@ -26,7 +26,7 @@ MODULES = [f"vib_tutorial.view_models.{m.name}" for m in pkgutil.iter_modules(vi
 
 
 def test_view_models_load_no_qt():
-    """Each module, imported alone in a fresh interpreter, loads neither Qt, pyqtgraph nor gui/."""
+    """Each module, imported alone in a fresh interpreter, loads neither Qt nor pyqtgraph."""
     assert "vib_tutorial.view_models.isolation" in MODULES
     code = (
         "import sys, importlib\n"

@@ -47,7 +47,7 @@ states after q and q' in the state z = [q, q', x_c], so the modes come from the 
 
 Working on it
 -------------
-`core/rotor_builder.py` (the *Rotor builder* page, `gui/rotor_builder.py`, after the Jeffcott rotor; its own
+`core/rotor_builder.py` (the *Rotor builder* page, `native/app/src/builder_page.rs`, after the Jeffcott rotor; its own
 model, not the chain or `core/rotor.py`'s): a frozen `Rotor` of `Section`s and parts (`Disc`, `Bearing`, `Seal`)
 at absolute z; editing returns a new rotor (`split`, `resized`, `without_section` move the parts past the change
 with it), so the page's undo is a list of rotors. `assemble` gives the speed-free matrices and each element's

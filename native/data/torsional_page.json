@@ -1,5 +1,5 @@
 {
-  "about": "Torsional vibration's Things to try, tips and practice problems' names (course/torsional_trials.py; the boxes' tips view_models/torsional.py's), for the port. Written by scripts/export_native_data.py.",
+  "about": "Torsional vibration's Things to try, tips and practice problems' names (course/torsional_trials.py; the boxes' tips view_models/torsional.py's), for the app. Written by scripts/export_native_data.py.",
   "trials": [
     {
       "name": "Twist it by hand",

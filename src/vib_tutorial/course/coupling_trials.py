@@ -81,7 +81,7 @@ FRF_POINT_TIP = (
 )
 FRF_POINT_NAMES = {"interface": "A's tip (the interface)", "free": "B's tip (the free end)"}
 
-# The page's tooltips and its tables' headers, read by gui/modal_coupling.py and exported for the port
+# The page's tooltips and its tables' headers, read by native/app/src/coupling_page.rs and exported for the port
 TIPS = {
     "trials": "<p>Each loads a chain into the Simulation page and splits and couples it to show one idea from the "
     "notes.</p>",

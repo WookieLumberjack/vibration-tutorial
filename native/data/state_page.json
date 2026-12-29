@@ -1,5 +1,5 @@
 {
-  "about": "State-space modes' Things to try, tips and practice problems' names (course/state_space_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "about": "State-space modes' Things to try, tips and practice problems' names (course/state_space_trials.py), for the app. Written by scripts/export_native_data.py.",
   "trials": [
     {
       "name": "Each mass's own coordinates",

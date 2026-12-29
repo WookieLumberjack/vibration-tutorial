@@ -1,9 +1,10 @@
-"""Self-excited vibration's Things to try, practice problems, tips and notes, without Qt (#478, page standard item 7).
+"""Self-excited vibration's Things to try, practice problems, tips and notes (#478, page standard item 7).
 
-Its state is `view_models/self_excited.py`'s `SelfTrial`; `gui/self_excited.py` binds the page's controls to it and
-runs it live (`view_models/live_self.py`). A trial is a setup to go back to: it sets the body, lets it go from a
-little off rest (a tap) and runs, and says what to look for. Its prediction is asked only once the reader has
-handled the page (`lesson.TrialBox(ask_after_play=True)`), about a case they haven't tried.
+Its state is `view_models/self_excited.py`'s `SelfTrial`; the app's page (`native/app/src/self_page.rs`) binds its
+controls to the Rust mirror of it and runs it live (`view_models/live_self.py`). A trial is a setup to go back to: it
+sets the body, lets it go from a little off rest (a tap) and runs, and says what to look for. Its prediction is asked
+only once the reader has handled the page (the app's `TrialBox`, `native/app/src/trials.rs`), about a case they haven't
+tried.
 
 Working on it: `tests/test_self_view.py` checks the trials' numbers against runs, `tests/test_practice.py` the
 problems.
@@ -44,7 +45,7 @@ TIPS = {
     "theory": "<p>Draw the theory under the points: the linearized ζ and frequencies against the speed, the onset, "
     "galloping's averaged steady swings, the wake's own frequency.</p>",
 }
-# The page's plots' tips (`gui/self_excited.py`'s, here so the port's export carries them).
+# The page's plots' tips (`native/app/src/self_page.rs`'s, here so the port's export carries them).
 STRIP_TIP = (
     "<p>The body's displacement, the last 20 s (the block's from the wall's spring at rest, a section's up, the "
     "wing's plunge down). A dashed line marks a change: the motion carries on through it. Paused, drag the line at "

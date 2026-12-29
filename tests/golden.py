@@ -14506,7 +14506,7 @@ def live_self() -> dict:
 
 def self_views() -> dict:
     """`view_models/self_excited.py`'s panels: `info`, `strip_label` and `speed_label` on six states; scripted live
-    runs, points landed as the page lands them (`gui/self_excited.py`'s `_measure`: every 0.2 s of run, a tap's onset
+    runs, points landed as the page lands them (`native/app/src/self_page.rs`'s `_measure`: every 0.2 s of run, a tap's onset
     once it has rung and the swing once it's steady, once a change each), looked at in 0.1 s steps: the belt tapped
     into stick-slip, sped up to rest, with the theory, then heavier; the square section tapped below and above its
     onset with the theory; the cylinder locked in, then faster with the theory; the wing tapped at two speeds with the

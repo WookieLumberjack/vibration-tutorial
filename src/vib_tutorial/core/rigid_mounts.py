@@ -30,7 +30,7 @@ and lateral and roll decouple again: with u = tan β, h u² − t(1 − ρ)u + h
 
 Working on it
 -------------
-`core/rigid_mounts.py` (the *Rigid body on mounts* page, `gui/rigid_mounts.py`, in Modes after
+`core/rigid_mounts.py` (the *Rigid body on mounts* page, `native/app/src/mounts_page.rs`, in Modes after
 Complex modes; its own model, not the chain): a uniform box (`Body`, principal axes along x, y, z) on `Mount`s,
 each K_m = k_s I + (k_a − k_s) a aᵀ at r from the center of mass, its end moving T q = u + θ × r: K = Σ Tᵀ K_m
 T, M = diag(m, m, m, I), `modes` by `eigh`, each mode's kinetic energy split among the six coordinates

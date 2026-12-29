@@ -1,10 +1,9 @@
-"""3D rigid body's Things to try, practice problems, tips and notes, without Qt (#478 Phase 4, page standard
-item 7).
+"""3D rigid body's Things to try, practice problems, tips and notes (#478 Phase 4, page standard item 7).
 
-Its state is `view_models/rigid_body.py`'s `RigidTrial`; `gui/rigid_body.py` binds the page's controls to it and
-runs it live. A trial is a setup to go back to: it sets the body, lets it go spinning as it says (kicking it too,
-with `kicked`), and says what to look for. Its prediction is asked only once the reader has handled the body
-(`lesson.TrialBox(ask_after_play=True)`).
+Its state is `view_models/rigid_body.py`'s `RigidTrial`; the app's page (`native/app/src/rigid_body_page.rs`) binds its
+controls to the Rust mirror of it and runs it live. A trial is a setup to go back to: it sets the body, lets it go
+spinning as it says (kicking it too, with `kicked`), and says what to look for. Its prediction is asked only once the
+reader has handled the body (the app's `TrialBox`, `native/app/src/trials.rs`).
 
 Working on it: `tests/numbers/test_numbers_rigid_body.py` checks the trials' numbers, `tests/test_practice.py` the problems.
 """

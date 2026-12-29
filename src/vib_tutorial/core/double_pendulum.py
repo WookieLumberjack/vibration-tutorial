@@ -34,7 +34,7 @@ ghost is `linear_system`, stepped exactly; `momenta` and `speeds` carry ∂T/∂
 Working on it
 -------------
 Its second system (*System*, `deriving_text.CAR`/`PENDULUM`: the page's tabs, systems and Show items live
-there, shared with `gui/deriving_pendulum.py`, which holds the pendulum's derivations, drawing and problems)
+there, shared with `native/app/src/deriving_page.rs`, which holds the pendulum's derivations, drawing and problems)
 is `core/double_pendulum.py`: the whole equations (`accelerations`; a test checks them against L by finite
 differences), small-swing M and K in the rods' angles or the elbow's bend, `newton`'s free-body rows (`mix`
 makes them Lagrange's), `swing` by `solve_ivp` (DOP853, tight: the energy holds to ~1e-10) beside the linear

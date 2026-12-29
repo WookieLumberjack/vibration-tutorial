@@ -1,9 +1,9 @@
-"""Pendulums' Things to try, practice problems, tips and notes, without Qt (#478 Phase 4, page standard item 7).
+"""Pendulums' Things to try, practice problems, tips and notes (#478 Phase 4, page standard item 7).
 
-Its state is `view_models/pendulum.py`'s `PendulumTrial`; `gui/pendulum.py` binds the page's controls to it and
-runs it live. A trial is a setup to go back to: it sets the pendulum, plucks it from `angle` (or leaves it at
-rest), and says what to look for. Its prediction is asked only once the reader has handled the pendulum
-(`lesson.TrialBox(ask_after_play=True)`), about a case they haven't tried.
+Its state is `view_models/pendulum.py`'s `PendulumTrial`; the app's page (`native/app/src/pendulum_page.rs`) binds its
+controls to the Rust mirror of it and runs it live. A trial is a setup to go back to: it sets the pendulum, plucks it
+from `angle` (or leaves it at rest), and says what to look for. Its prediction is asked only once the reader has handled
+the pendulum (the app's `TrialBox`, `native/app/src/trials.rs`), about a case they haven't tried.
 
 Working on it: `tests/numbers/test_numbers_pendulum.py` checks the trials' numbers, `tests/test_practice.py` the problems.
 """

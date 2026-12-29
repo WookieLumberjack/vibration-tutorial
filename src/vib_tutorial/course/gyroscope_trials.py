@@ -30,7 +30,7 @@ PLAYBACK = (0.02, 0.05, 0.1, 0.25, 0.5, 1.0, 2.0)
 REAL_TIME = PLAYBACK.index(1.0)
 
 
-# the page's tips (gui/gyroscope.py, gui/gyroscope_view.py), here for the port's page too (course/native_data.py)
+# the page's tips (native/app/src/gyroscope_page.rs, native/app/src/gyroscope_drawn.rs), here for the port's page too (course/native_data.py)
 TIPS = {
     "setting": "<p>The disk (or square) with its tip held in a cup (it can turn there but not slide), the same on a "
     "round tip that slides and rolls on a table, or a tippe top (a ball weighted low) on a table. Changing it lets "

@@ -40,7 +40,7 @@ the cut-off and are wrong by tens of percent.
 
 Working on it
 -------------
-`core/continuum.py` (the *Continuous systems* page, `gui/continuum.py`, its own model, not the chain): a
+`core/continuum.py` (the *Continuous systems* page, `native/app/src/continuum_page.rs`, its own model, not the chain): a
 string, a bar or an Euler–Bernoulli beam, cut into N equal elements (linear, or Hermite for the beam) with
 lumped, consistent or mixed mass. A lumped beam's slopes have no mass and are condensed out exactly
 (`_condense`). The exact modes are in closed form (the beam's from a scaled 4 × 4 determinant, `_beam_roots`).

@@ -1,5 +1,5 @@
 {
-  "about": "Coordinates & bases' Things to try, tips and practice problems' names (course/bases_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "about": "Coordinates & bases' Things to try, tips and practice problems' names (course/bases_trials.py), for the app. Written by scripts/export_native_data.py.",
   "trials": [
     {
       "name": "Pluck one mass",

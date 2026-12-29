@@ -149,13 +149,6 @@ def test_the_notes_are_searched_by_their_plain_text():
     assert search("craig-bampton")[0]["id"] == "natural"
 
 
-def test_the_notes_keys_leave_the_python_apps_out():
-    """#950 A10 (N-5): the notes' keys are `keys.json`'s, without the Python app's own, which its About box kept."""
-    keys = json.loads((PACKAGE.parent.parent / "native" / "data" / "keys.json").read_text(encoding="utf-8"))
-    assert not any(k["what"].endswith(links.PYTHON_ONLY) for k in keys["keys"])
-    assert links.PYTHON_ONLY in links.keys_html(python=True)
-
-
 def test_the_python_and_the_rust_read_an_equation_alike():
     """`maths.SYMBOLS` and `native/notes`' `maths.rs` give each LaTeX command the same character, so an equation's
     plain text (its name until KaTeX typesets it, and the search's) is the same from either."""

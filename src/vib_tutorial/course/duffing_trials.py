@@ -1,10 +1,10 @@
-"""Duffing & Mathieu's Things to try, practice problems, tips and notes, without Qt (#478, page standard item 7).
+"""Duffing & Mathieu's Things to try, practice problems, tips and notes (#478, page standard item 7).
 
-Its state is `view_models/duffing.py`'s `DuffingTrial`; `gui/duffing.py` binds the page's controls to it and runs it
-live (`view_models/live_duffing.py`). A trial is a setup to go back to: it sets the spring and what acts on it, then
-starts the run its way (a sweep, a pluck, a hand putting the mass on the upper branch, or from rest), and says what
-to look for. Its prediction is asked only once the reader has handled the oscillator
-(`lesson.TrialBox(ask_after_play=True)`), about a case they haven't tried.
+Its state is `view_models/duffing.py`'s `DuffingTrial`; `native/app/src/duffing_page.rs` binds the page's controls to it
+and runs it live (`view_models/live_duffing.py`). A trial is a setup to go back to: it sets the spring and what acts on
+it, then starts the run its way (a sweep, a pluck, a hand putting the mass on the upper branch, or from rest), and says
+what to look for. Its prediction is asked only once the reader has handled the oscillator (the app's `TrialBox`,
+`native/app/src/trials.rs`), about a case they haven't tried.
 
 Working on it: `tests/test_duffing_view.py` checks the trials' numbers against runs, `tests/test_practice.py` the
 problems.

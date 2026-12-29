@@ -31,7 +31,7 @@ ratio large and noisy.
 
 Working on it
 -------------
-`core/test_planning.py` (the *Test planning* page, `gui/test_planning.py`, `planning_page`, after Model
+`core/test_planning.py` (the *Test planning* page, `native/app/src/planning_page.rs`, `planning_page`, after Model
 updating; follows the chain): sensor placement for the lowest `targets` undamped modes (`ChainSystem.modes`,
 mass-normalized): `effective_independence` (Kammer: drop the least E_i = [Φ(ΦᵀΦ)⁻¹Φᵀ]_ii, worked out again
 after each drop; × DPR_i for EfI-DPR; every step kept for the Placement tab), `evenly_spaced`, or by hand

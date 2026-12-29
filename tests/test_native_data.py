@@ -42,9 +42,7 @@ def test_it_holds_every_page_theme_and_key():
             assert value == style.role(role, t)
     assert themes["Light"]["window"] is None
     assert themes["Dark"]["block_tints"]["b|i"] == style.THEMES["Dark"].block_tints["b", "i"]
-    egui_keys = [k for k, what in links.KEYS if not what.endswith(links.PYTHON_ONLY)]
-    assert [k["keys"] for k in data["keys.json"]["keys"]] == egui_keys  # the Python app's own left out
-    assert "Ctrl+F1" not in egui_keys and "F1" in egui_keys
+    assert [k["keys"] for k in data["keys.json"]["keys"]] == [k for k, _ in links.KEYS]
 
 
 def test_the_script_writes_them(tmp_path):

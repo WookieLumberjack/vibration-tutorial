@@ -1,7 +1,7 @@
-"""What the egui port's shell reads from the Python course (#689 item 14), written as JSON into `native/data/`.
+"""What the app reads from the Python course (#689 item 14), written as JSON into `native/data/`.
 
-The Python app stays the reference while the port catches up, so the shell takes what both must agree on from here
-rather than a copy kept by hand:
+The course's content is written in Python (#950 decision 10), so the app takes it from here rather than a copy kept
+by hand:
 
 - `course.json`: the groups and their pages in the course's order (`links.COURSE`): each page's attribute, its
   tab title, what it's about, the earlier pages it builds on (`links.builds_on`) and its goals (`links.goals_of`:
@@ -12,18 +12,18 @@ rather than a copy kept by hand:
   list, `energy` a mapping, `block_tints` keyed `"b|i"`, and `null` where the Light theme keeps the platform's own
   widget colors; and `method`, the roles the theme works out for the methods of component mode synthesis
   (`Theme.method`). A view model names a color by its role (`style.role`: "force", "mass.0", "energy.kinetic"), and
-  the port looks it up the same way.
+  the app looks it up the same way.
 - `notes.json` and `figures/`: what the Rust exporter of the notes (`native/notes`) takes from the Python
   (`notes`): each page's notes file and the parts its module fills in, the symbols and references; and every
   figure, frozen as the exported notes show it, its colors the theme's CSS variables (`figures`).
 - `keys.json`: the app's keys (`links.KEYS`) and how macOS writes them (`links.MAC_KEYS`).
-- `<page>.json`, a page the port runs (`PORTED`): its Things to try (each trial's state as `core/plain.py` writes
+- `<page>.json`, a page the app runs (`PORTED`): its Things to try (each trial's state as `core/plain.py` writes
   it, its prediction's choices in the order they show, `Prediction.shown_order`, or `placement` marking a `Placement`), its controls' tips, and its practice problems' keys, titles, hints and
-  figures (the port makes their questions itself). The texts
-  stay rich text (`<m>`, `<sub>`, …), which the port lays out itself.
+  figures (the app makes their questions itself). The texts
+  stay rich text (`<m>`, `<sub>`, …), which the app lays out itself.
 
 `scripts/export_native_data.py` writes them; `tests/test_native_data.py` fails while the files in the repo differ
-from what this makes, so a change to the course, a theme or the keys reaches the port in the same PR.
+from what this makes, so a change to the course, a theme or the keys reaches the app in the same PR.
 
 Working on it: keep it Qt-free (it's a `course` module) and the JSON stable (sorted where Python's order means
 nothing), so a regenerated file differs only where the data did.
@@ -88,9 +88,9 @@ def themes() -> dict[str, Any]:
 
 def keys() -> dict[str, Any]:
     return {
-        "about": "The app's keys (links.KEYS, but the Python app's own), and macOS's spelling, applied last to first (links.MAC_KEYS). Written "
+        "about": "The app's keys (links.KEYS), and macOS's spelling, applied last to first (links.MAC_KEYS). Written "
         "by scripts/export_native_data.py.",
-        "keys": [{"keys": k, "what": what} for k, what in links.KEYS if not what.endswith(links.PYTHON_ONLY)],
+        "keys": [{"keys": k, "what": what} for k, what in links.KEYS],
         "mac": [{"pc": pc, "mac": mac} for pc, mac in links.MAC_KEYS],
     }
 
@@ -107,7 +107,7 @@ def _trial(trial: Any) -> dict[str, Any]:
 
 
 def _problem(problem) -> dict[str, str]:
-    """A practice problem's names, for the port's Practice window: its questions the port makes itself
+    """A practice problem's names, for the app's Practice window: its questions the app makes itself
     (`native/models`' `<page>_problems`, checked against the Python's in `tests/golden/<page>_problems.json`)."""
     return {"key": problem.key, "title": problem.title, "hint": problem.hint, "figure": problem.figure}
 
@@ -116,7 +116,7 @@ def sdof_page() -> dict[str, Any]:
     from . import sdof_trials
 
     return {
-        "about": "The Single oscillator's Things to try, tips and practice problems' names (course/sdof_trials.py), for the port. Written by "
+        "about": "The Single oscillator's Things to try, tips and practice problems' names (course/sdof_trials.py), for the app. Written by "
         "scripts/export_native_data.py.",
         "trials": [_trial(t) for t in sdof_trials.TRIALS],
         "tips": sdof_trials.TIPS,
@@ -140,7 +140,7 @@ def rotor_page() -> dict[str, Any]:
 
     return {
         "about": "The Jeffcott rotor's Things to try, tips and practice problems' names (course/jeffcott_trials.py), "
-        "for the port. Written by scripts/export_native_data.py.",
+        "for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in jt.TRIALS],
         "tips": jt.TIPS
         | {
@@ -184,7 +184,7 @@ def rotor_builder_page() -> dict[str, Any]:
 
     return {
         "about": "Rotor builder's Things to try, tips, tools' hints and practice problems' names "
-        "(course/rotor_builder_trials.py), for the port. Written by scripts/export_native_data.py.",
+        "(course/rotor_builder_trials.py), for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in rt.TRIALS],
         "opening": _trial(rt.OPENING),
         "tips": rt.TIPS
@@ -219,7 +219,7 @@ def isolation_page() -> dict[str, Any]:
 
     return {
         "about": "Vibration isolation's Things to try, tips and practice problems' names (course/isolation_trials.py), "
-        "for the port. Written by scripts/export_native_data.py.",
+        "for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in isolation_trials.TRIALS],
         "tips": isolation_trials.TIPS,
         "problems": [_problem(p) for p in isolation_trials.PROBLEMS],
@@ -231,7 +231,7 @@ def forcing_page() -> dict[str, Any]:
 
     return {
         "about": "Forcing an oscillator's Things to try, tips and practice problems' names (course/forcing_trials.py), "
-        "for the port. Written by scripts/export_native_data.py.",
+        "for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in forcing_trials.TRIALS],
         "tips": forcing_trials.TIPS
         | {
@@ -250,7 +250,7 @@ def deriving_page() -> dict[str, Any]:
 
     return {
         "about": "Deriving the equations' Things to try, tips and practice problems' names "
-        "(course/deriving_trials.py), for the port. Written by scripts/export_native_data.py.",
+        "(course/deriving_trials.py), for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in deriving_trials.TRIALS],
         "tips": deriving_trials.TIPS,
         "problems": [_problem(p) for p in deriving_trials.PROBLEMS],
@@ -262,7 +262,7 @@ def bases_page() -> dict[str, Any]:
 
     return {
         "about": "Coordinates & bases' Things to try, tips and practice problems' names (course/bases_trials.py), "
-        "for the port. Written by scripts/export_native_data.py.",
+        "for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in bases_trials.TRIALS],
         "tips": bases_trials.TIPS,
         "problems": [_problem(p) for p in bases_trials.PROBLEMS],
@@ -274,7 +274,7 @@ def state_page() -> dict[str, Any]:
 
     return {
         "about": "State-space modes' Things to try, tips and practice problems' names (course/state_space_trials.py), "
-        "for the port. Written by scripts/export_native_data.py.",
+        "for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in state_space_trials.TRIALS],
         "tips": state_space_trials.TIPS,
         "problems": [_problem(p) for p in state_space_trials.PROBLEMS],
@@ -286,7 +286,7 @@ def rigid_body_page() -> dict[str, Any]:
 
     return {
         "about": "3D rigid body's Things to try, tips and practice problems' names (course/rigid_body_trials.py), "
-        "for the port. Written by scripts/export_native_data.py.",
+        "for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in rigid_body_trials.TRIALS],
         "tips": rigid_body_trials.TIPS,
         "problems": [_problem(p) for p in rigid_body_trials.PROBLEMS],
@@ -298,7 +298,7 @@ def sim_page() -> dict[str, Any]:
 
     return {
         "about": "Simulation & modal analysis's Things to try, tips and practice problems' names "
-        "(course/sim_trials.py), for the port. Written by scripts/export_native_data.py.",
+        "(course/sim_trials.py), for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in sim_trials.TRIALS],
         "tips": sim_trials.TIPS,
         "problems": [_problem(p) for p in sim_trials.PROBLEMS],
@@ -309,7 +309,7 @@ def frf_page() -> dict[str, Any]:
     from . import frf_trials
 
     return {
-        "about": "FRF matrix's Things to try, tips and practice problems' names (course/frf_trials.py), for the port. "
+        "about": "FRF matrix's Things to try, tips and practice problems' names (course/frf_trials.py), for the app. "
         "Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in frf_trials.TRIALS],
         "tips": frf_trials.TIPS,
@@ -322,7 +322,7 @@ def mounts_page() -> dict[str, Any]:
 
     return {
         "about": "Rigid body on mounts' Things to try, tips and practice problems' names (course/mounts_trials.py), "
-        "for the port. Written by scripts/export_native_data.py.",
+        "for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in mounts_trials.TRIALS],
         "tips": mounts_trials.TIPS
         | {
@@ -343,7 +343,7 @@ def coupling_page() -> dict[str, Any]:
 
     return {
         "about": "Modal coupling's Things to try, tips, tables' headers and practice problems' names "
-        "(course/coupling_trials.py), for the port. Written by scripts/export_native_data.py.",
+        "(course/coupling_trials.py), for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in coupling_trials.TRIALS],
         "tips": coupling_trials.TIPS,
         "headers": coupling_trials.HEADERS,
@@ -359,7 +359,7 @@ def cms_page() -> dict[str, Any]:
 
     return {
         "about": "Substructuring's Things to try, tips, method names and practice problems' names "
-        "(course/cms_trials.py), for the port. Written by scripts/export_native_data.py.",
+        "(course/cms_trials.py), for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in cms_trials.TRIALS],
         "tips": cms_trials.TIPS,
         "methods": list(cms_trials.METHOD_ITEMS),
@@ -372,7 +372,7 @@ def integration_page() -> dict[str, Any]:
 
     return {
         "about": "Numerical integration's Things to try, tips and practice problems' names "
-        "(course/integration_trials.py), for the port. Written by scripts/export_native_data.py.",
+        "(course/integration_trials.py), for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in it.TRIALS],
         "tips": it.TIPS
         | {
@@ -391,7 +391,7 @@ def continuum_page() -> dict[str, Any]:
 
     return {
         "about": "Continuous systems' Things to try, tips and practice problems' names "
-        "(course/continuum_trials.py), for the port. Written by scripts/export_native_data.py.",
+        "(course/continuum_trials.py), for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in ct.TRIALS],
         "tips": ct.TIPS
         | {
@@ -411,7 +411,7 @@ def frame_page() -> dict[str, Any]:
 
     return {
         "about": "Frame builder's Things to try, tips, tools' hints and practice problems' names "
-        "(course/frame_builder_trials.py), for the port. Written by scripts/export_native_data.py.",
+        "(course/frame_builder_trials.py), for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in ft.TRIALS],
         "tips": ft.TIPS
         | {"canvas": ft.CANVAS_TIP, "table": ft.TABLE_TIP, "forms": ft.FORMS_TIP, "assembly": ft.ASSEMBLY_TIP},
@@ -425,7 +425,7 @@ def signals_page() -> dict[str, Any]:
 
     return {
         "about": "Signals & spectra's Things to try, tips and practice problems' names "
-        "(course/signals_trials.py), for the port. Written by scripts/export_native_data.py.",
+        "(course/signals_trials.py), for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in st.TRIALS],
         "tips": st.TIPS
         | {
@@ -445,7 +445,7 @@ def random_page() -> dict[str, Any]:
 
     return {
         "about": "Random vibration's Things to try, tips and practice problems' names (course/random_trials.py), "
-        "for the port. Written by scripts/export_native_data.py.",
+        "for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in rt.TRIALS],
         "tips": rt.TIPS
         | {
@@ -493,7 +493,7 @@ def torsional_page() -> dict[str, Any]:
 
     return {
         "about": "Torsional vibration's Things to try, tips and practice problems' names (course/torsional_trials.py; "
-        "the boxes' tips view_models/torsional.py's), for the port. Written by scripts/export_native_data.py.",
+        "the boxes' tips view_models/torsional.py's), for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in tt.TRIALS],
         "tips": tt.TIPS
         | tv.TIPS
@@ -514,7 +514,7 @@ def diagnostics_page() -> dict[str, Any]:
 
     return {
         "about": "Machinery diagnostics' Things to try, tips and practice problems' names (course/diagnostics_trials.py), "
-        "for the port. Written by scripts/export_native_data.py.",
+        "for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in dt.TRIALS],
         "tips": dt.TIPS
         | {
@@ -540,7 +540,7 @@ def test_page() -> dict[str, Any]:
 
     return {
         "about": "The Virtual modal test's Things to try, tips and practice problems' names "
-        "(course/modal_test_trials.py), for the port. Written by scripts/export_native_data.py.",
+        "(course/modal_test_trials.py), for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in mt.TRIALS],
         "tips": mt.TIPS
         | {f"method_{m.name.lower()}": tip for m, tip in mt.METHOD_TIPS.items()}
@@ -560,7 +560,7 @@ def oma_page() -> dict[str, Any]:
 
     return {
         "about": "Operational modal analysis's Things to try, tips and practice problems' names "
-        "(course/oma_trials.py), for the port. Written by scripts/export_native_data.py.",
+        "(course/oma_trials.py), for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in ot.TRIALS],
         "tips": ot.TIPS
         | {
@@ -581,7 +581,7 @@ def updating_page() -> dict[str, Any]:
 
     return {
         "about": "Model updating's Things to try, tips and practice problems' names (course/updating_trials.py), "
-        "for the port. Written by scripts/export_native_data.py.",
+        "for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in ut.TRIALS],
         "tips": ut.TIPS
         | {
@@ -608,7 +608,7 @@ def planning_page() -> dict[str, Any]:
 
     return {
         "about": "Test planning's Things to try, tips and practice problems' names (course/planning_trials.py), "
-        "for the port. Written by scripts/export_native_data.py.",
+        "for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in pt.TRIALS],
         "tips": pt.TIPS
         | {
@@ -633,7 +633,7 @@ def variability_page() -> dict[str, Any]:
 
     return {
         "about": "Variability's Things to try, tips and practice problems' names (course/variability_trials.py), "
-        "for the port. Written by scripts/export_native_data.py.",
+        "for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in vt.TRIALS],
         "tips": vt.TIPS
         | {
@@ -656,7 +656,7 @@ def shock_page() -> dict[str, Any]:
 
     return {
         "about": "Shock and earthquakes' Things to try, tips and practice problems' names (course/shock_trials.py), "
-        "for the port. Written by scripts/export_native_data.py.",
+        "for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in st.TRIALS],
         "tips": st.TIPS
         | {
@@ -677,7 +677,7 @@ def quarter_car_page() -> dict[str, Any]:
 
     return {
         "about": "The Quarter-car's Things to try, tips and practice problems' names (course/quarter_car_trials.py), "
-        "for the port. Written by scripts/export_native_data.py.",
+        "for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in qt.TRIALS],
         "tips": qt.TIPS
         | {
@@ -719,7 +719,7 @@ def fatigue_page() -> dict[str, Any]:
     from . import fatigue_trials as ft
 
     return {
-        "about": "Fatigue's Things to try, tips and practice problems' names (course/fatigue_trials.py), for the port. "
+        "about": "Fatigue's Things to try, tips and practice problems' names (course/fatigue_trials.py), for the app. "
         "Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in ft.TRIALS],
         "tips": ft.TIPS
@@ -780,7 +780,7 @@ def self_excited_page() -> dict[str, Any]:
 
     return {
         "about": "Self-excited vibration's Things to try, tips and practice problems' names "
-        "(course/self_excited_trials.py), for the port. Written by scripts/export_native_data.py.",
+        "(course/self_excited_trials.py), for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in st.TRIALS],
         "tips": st.TIPS
         | {
@@ -801,7 +801,7 @@ def active_control_page() -> dict[str, Any]:
 
     return {
         "about": "Active control's Things to try, tips and practice problems' names (course/active_control_trials.py), "
-        "for the port. Written by scripts/export_native_data.py.",
+        "for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in at.TRIALS],
         "tips": at.TIPS
         | {
@@ -821,7 +821,7 @@ def rotor_measurements_page() -> dict[str, Any]:
 
     return {
         "about": "Rotor measurements' Things to try, tips and practice problems' names "
-        "(course/rotor_measurements_trials.py), for the port. Written by scripts/export_native_data.py.",
+        "(course/rotor_measurements_trials.py), for the app. Written by scripts/export_native_data.py.",
         "trials": [_trial(t) for t in rt.TRIALS],
         "tips": rt.TIPS
         | {
@@ -890,7 +890,7 @@ PORTED = {
     "fluid_page.json": fluid_page,
     "self_excited_page.json": self_excited_page,
     "active_control_page.json": active_control_page,
-}  # the pages the port runs, by file
+}  # the pages the app runs, by file
 
 
 NOTES_PARTS = ("trials", "presets")  # the part a page's notes list its Things to try in, which the Rust writes

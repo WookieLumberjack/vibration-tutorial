@@ -18,7 +18,7 @@ it for the app.
 uv sync                                        # .venv and the dependencies
 cd native && cargo run -p vib-notes -- ../notes   # the notes, for the app's F1
 VIB_NOTES=../notes cargo run --release -p vib-app
-uvx pre-commit install                         # ruff and mypy before each commit
+uvx pre-commit install                         # ruff, mypy, vulture, rustfmt and clippy before each commit
 ```
 
 The Python app that drew the pages with PySide6 was retired after v0.3.0 (#950 A12): the Python package holds the

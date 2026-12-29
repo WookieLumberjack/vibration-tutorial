@@ -1,7 +1,7 @@
 """Rotor stability's session (#689 item 10): what the page does with its run, with no Qt, so another front end (the
 Rust/WASM spike's, the asymmetric shaft its heavy case) runs the same session the widget does.
 
-The widget (`gui/stability.py`) binds its controls to a `StabilityTrial` and calls these; it draws what they return.
+The widget (`native/app/src/stability_page.rs`) binds its controls to a `StabilityTrial` and calls these; it draws what they return.
 The session holds the rotor (`system`, as changed), the setup it came from (`loaded`: its fields no box shows) and the
 live run (`live_rotor.LiveRotor`, its waterfall fed and its trip set at `stability_trials.TRIP`), and keeps to these
 rules:

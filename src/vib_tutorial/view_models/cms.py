@@ -18,7 +18,7 @@ tab showing, and what a trial does there (a force on the Time response or Back e
 
 Colors are theme roles' names (`course/style.py`'s `role`); a text's colored words are `text.tint`ed, which the page
 paints (`style.paint`). The step-by-step matrices are `course/cms_matrices.py`'s (theme-colored HTML); the Time
-response and Back expansion tabs are live runs of their own (`gui/cms_time.py`, `gui/cms_recovery.py`).
+response and Back expansion tabs are live runs of their own (`native/app/src/cms_runs.rs`).
 
 Working on it: Qt-free (the package's docstring); `tests/test_cms_view.py` checks the panels against the core, and
 `tests/test_readiness.py` that they're plain.

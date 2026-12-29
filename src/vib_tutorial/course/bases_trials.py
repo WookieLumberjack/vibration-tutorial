@@ -1,10 +1,9 @@
-"""Coordinates & bases' Things to try, practice problems, tips and notes, without Qt (#478 Phase 4, page standard
-item 7).
+"""Coordinates & bases' Things to try, practice problems, tips and notes (#478 Phase 4, page standard item 7).
 
-Its state is `view_models/bases.py`'s `BasesTrial`; `gui/bases.py` binds the page's controls to it and runs it live.
-A trial is a setup to go back to: it sets the masses, springs and arrows, plucks the masses from `pluck` (or
-leaves them at rest), and says what to look for. Its prediction is asked only once the reader has handled the
-masses (`lesson.TrialBox(ask_after_play=True)`), about a case they haven't tried.
+Its state is `view_models/bases.py`'s `BasesTrial`; the app's page (`native/app/src/bases_page.rs`) binds its controls
+to the Rust mirror of it and runs it live. A trial is a setup to go back to: it sets the masses, springs and arrows,
+plucks the masses from `pluck` (or leaves them at rest), and says what to look for. Its prediction is asked only once
+the reader has handled the masses (the app's `TrialBox`, `native/app/src/trials.rs`), about a case they haven't tried.
 
 Working on it: `tests/numbers/test_numbers_bases.py` checks the trials' numbers, `tests/test_practice.py` the problems.
 """

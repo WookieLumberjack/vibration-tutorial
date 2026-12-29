@@ -1,5 +1,5 @@
 {
-  "about": "FRF matrix's Things to try, tips and practice problems' names (course/frf_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "about": "FRF matrix's Things to try, tips and practice problems' names (course/frf_trials.py), for the app. Written by scripts/export_native_data.py.",
   "trials": [
     {
       "name": "A driving point (H22)",

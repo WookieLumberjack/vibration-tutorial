@@ -1,4 +1,4 @@
-"""Active control's course content (#478 Phase 5): its Things to try, practice problems, tips and notes, without Qt.
+"""Active control's course content (#478 Phase 5): its Things to try, practice problems, tips and notes.
 
 The trials and problems are `view_models/active_control.ControlState`s, on the uniform chain (four 1 kg masses on
 400 N/m springs with 2 N·s/m dampers) but for the skyhook's, a machine on a mount (one 1 kg mass on 400 N/m), and

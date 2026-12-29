@@ -1,9 +1,9 @@
-"""Continuous systems' Things to try, practice problems, tips and notes, without Qt (#478 item 7).
+"""Continuous systems' Things to try, practice problems, tips and notes (#478 item 7).
 
-Its state is `view_models/continuum.py`'s `ContinuumState`; `gui/continuum.py` binds the page's controls to it and
-runs it live. A trial is a setup to go back to: the medium and its mesh, plucked, tapped or shaken from t = 0, and
-what to look for. Its prediction is asked only once the reader has handled the run
-(`lesson.TrialBox(ask_after_play=True)`), about a case they haven't tried.
+Its state is `view_models/continuum.py`'s `ContinuumState`; the app's page (`native/app/src/continuum_page.rs`) binds
+its controls to the Rust mirror of it and runs it live. A trial is a setup to go back to: the medium and its mesh,
+plucked, tapped or shaken from t = 0, and what to look for. Its prediction is asked only once the reader has handled the
+run (the app's `TrialBox`, `native/app/src/trials.rs`), about a case they haven't tried.
 
 Working on it: `tests/numbers/test_numbers_continuum.py` checks the trials' numbers, `tests/test_practice.py` the problems.
 """

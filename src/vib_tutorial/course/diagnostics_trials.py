@@ -38,7 +38,7 @@ RAMP = 1000.0  # rpm/s: the speed box's ramp
 TRIP = 0.5e-3  # m: the disk's whirl past which the run trips, as a machine's protection would stop it
 
 
-# The page's tips (`gui/diagnostics.py`, `gui/machine_view.py`), here so the port's export carries them.
+# The page's tips (`native/app/src/diagnostics_page.rs`, `native/app/src/diagnostics_drawn.rs`), here so the port's export carries them.
 TIPS = {
     "rpm": "<p>The speed the shaft heads for; the pinion and the bearing's inner race turn with it.</p>",
     "teeth": "<p>The pinion's teeth: the mesh is at teeth × the shaft's speed.</p>",

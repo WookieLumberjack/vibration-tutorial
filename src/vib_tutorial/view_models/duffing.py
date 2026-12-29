@@ -1,5 +1,5 @@
 """Duffing & Mathieu's view model (#478): what the page draws and prints, from its state and its live run
-(`gui/duffing.py` binds it; the run is `live_duffing.LiveDuffing`).
+(`native/app/src/duffing_page.rs` binds it; the run is `live_duffing.LiveDuffing`).
 
 The page's state is a `DuffingTrial` (its trials, its problems' setups and Defaults share it): the mass on its spring
 (m, k, k₃, c), what acts on it (free, a drive F or a pump μ, at f), a sweep, the theory shown or not, the tab. Each

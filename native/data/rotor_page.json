@@ -1,5 +1,5 @@
 {
-  "about": "The Jeffcott rotor's Things to try, tips and practice problems' names (course/jeffcott_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "about": "The Jeffcott rotor's Things to try, tips and practice problems' names (course/jeffcott_trials.py), for the app. Written by scripts/export_native_data.py.",
   "trials": [
     {
       "preset": "Classic Jeffcott rotor",

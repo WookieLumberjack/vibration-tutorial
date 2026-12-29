@@ -1,5 +1,5 @@
 """Self-excited vibration's view model (#478): what the page draws and prints, from its state and its live run
-(`gui/self_excited.py` binds it; the run is `live_self.LiveSelf`).
+(`native/app/src/self_page.rs` binds it; the run is `live_self.LiveSelf`).
 
 The page's state is a `SelfTrial` (its trials, its problems' setups and Defaults share it): the body (a block on a
 belt, a square section in wind, a cylinder in a current, a wing section), the speed that feeds it (the belt's, the

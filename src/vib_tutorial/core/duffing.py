@@ -50,7 +50,7 @@ largest amplitude in reach.
 
 Working on it
 -------------
-`core/duffing.py` (the *Duffing & Mathieu* page, `gui/duffing.py`, its own single-DOF model, not the chain):
+`core/duffing.py` (the *Duffing & Mathieu* page, `native/app/src/duffing_page.rs`, its own single-DOF model, not the chain):
 harmonic balance traced by amplitude (`response_curve`: the two roots in Ω² at each a, joined at the tip, so
 the unstable branch is one curve with the rest), stability by the sign of dG/ds, folds refined by `brentq`.
 `DuffingSimulator` keeps the exact FOH update for the linear part and puts the cubic's force in as the input,

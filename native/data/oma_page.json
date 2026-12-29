@@ -1,5 +1,5 @@
 {
-  "about": "Operational modal analysis's Things to try, tips and practice problems' names (course/oma_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "about": "Operational modal analysis's Things to try, tips and practice problems' names (course/oma_trials.py), for the app. Written by scripts/export_native_data.py.",
   "trials": [
     {
       "masses": [],

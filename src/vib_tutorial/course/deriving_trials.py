@@ -1,11 +1,10 @@
-"""Deriving the equations' Things to try, practice problems, tips and notes, without Qt (#478 Phase 4, page
-standard item 7).
+"""Deriving the equations' Things to try, practice problems, tips and notes (#478 Phase 4, page standard item 7).
 
-Its state is `view_models/deriving.py`'s `DerivingTrial`; `gui/deriving.py` binds the page's controls to it and
-runs the system it picks live. A trial is a setup to go back to: it sets the system, pulls it to `pull1`, `pull2`
+Its state is `view_models/deriving.py`'s `DerivingTrial`; `native/app/src/deriving_page.rs` binds the page's controls to
+it and runs the system it picks live. A trial is a setup to go back to: it sets the system, pulls it to `pull1`, `pull2`
 (the block's x and the disc's s in mm, or the rods' angles in degrees) and lets go, and says what to look for. Its
-prediction is asked only once the reader has handled the system (`lesson.TrialBox(ask_after_play=True)`), about a
-case they haven't tried.
+prediction is asked only once the reader has handled the system (the app's `TrialBox`, `native/app/src/trials.rs`),
+about a case they haven't tried.
 
 Working on it: `tests/numbers/test_numbers_deriving.py` checks the trials' numbers, `tests/test_practice.py` the problems.
 """

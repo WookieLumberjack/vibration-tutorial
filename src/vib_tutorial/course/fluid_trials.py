@@ -1,9 +1,9 @@
-"""Fluid–structure's Things to try, practice problems, tips and notes, without Qt (#478, page standard item 7).
+"""Fluid–structure's Things to try, practice problems, tips and notes (#478, page standard item 7).
 
-Its state is `view_models/fluid.py`'s `FluidTrial`; `gui/fluid_structure.py` binds the page's controls to it and runs
-it live (`view_models/live_fluid.py`). A trial is a setup to go back to: it sets the body, then starts the run its
-way (a pluck, a tap on the water, or the drive from rest), and says what to look for. Its prediction is asked only
-once the reader has handled the page (`lesson.TrialBox(ask_after_play=True)`), about a case they haven't tried.
+Its state is `view_models/fluid.py`'s `FluidTrial`; `native/app/src/fluid_page.rs` binds the page's controls to it and
+runs it live (`view_models/live_fluid.py`). A trial is a setup to go back to: it sets the body, then starts the run its
+way (a pluck, a tap on the water, or the drive from rest), and says what to look for. Its prediction is asked only once
+the reader has handled the page (the app's `TrialBox`, `native/app/src/trials.rs`), about a case they haven't tried.
 
 Working on it: `tests/test_fluid_view.py` checks the trials' numbers against runs, `tests/test_practice.py` the
 problems.

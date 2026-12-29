@@ -195,7 +195,7 @@ fn the_pages_are_the_courses_in_order() {
     h.get_by_label(vib_app::control_page::CHAIN_NAME);
     h.get_by_label("Push u against Time (s)");
     assert!(
-        h.query_by_label_contains("Not ported yet").is_none(),
+        h.query_by_label_contains("isn't in this build").is_none(),
         "every page ported"
     );
 }

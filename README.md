@@ -46,8 +46,8 @@ aren't code-signed, so the system warns the first time you open one:
 
 The app is written in Rust, with an [egui](https://www.egui.rs/) interface, in `native/`. To build it you need the
 [Rust toolchain](https://rustup.rs/) (on macOS, also Xcode's command-line tools: `xcode-select --install`; on Linux,
-the usual desktop libraries). The notes and the course's content are exported by the Python package, which needs
-[uv](https://docs.astral.sh/uv/):
+the usual desktop libraries). The course's content and its notes come ready in `native/data/`; only changing them
+needs the Python package and [uv](https://docs.astral.sh/uv/) (see [CONTRIBUTING](CONTRIBUTING.md)):
 
 ```bash
 cd native && cargo run -p vib-notes -- ../notes              # the notes, once

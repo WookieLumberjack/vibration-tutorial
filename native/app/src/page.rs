@@ -3,7 +3,7 @@
 //! Start; only the reader and the page's own trials start it.
 //!
 //! Ported so far (`PORTED`): the Single oscillator (`sdof_page`), Pendulums (`pendulum_page`), Vibration isolation
-//! (`isolation_page`), Forcing an oscillator (`forcing_page`), Deriving the equations (`deriving_page`), Coordinates & bases (`bases_page`), State-space modes (`state_page`), 3D rigid body (`rigid_body_page`), Simulation & modal analysis (`sim_page`), FRF matrix (`frf_page`), Rigid body on mounts (`mounts_page`), Modal coupling (`coupling_page`), Substructuring (`cms_page`), Numerical integration (`integration_page`), Continuous systems (`continuum_page`), Frame builder (`frame_page`), Signals & spectra (`signals_page`), Random vibration (`random_page`), the Gyroscope (`gyroscope_page`), Torsional vibration (`torsional_page`), the Jeffcott rotor (`rotor_page`), Rotor stability (`stability_page`), Bearings (`bearings_page`), the Rotor builder (`builder_page`), Machinery diagnostics (`diagnostics_page`), the Virtual modal test (`test_page`), Operational modal analysis (`oma_page`), Rotor measurements (`rotor_measurements_page`), Model updating (`updating_page`), Test planning (`planning_page`), Variability & localization (`variability_page`), Shock & earthquakes (`shock_page`), the Quarter-car (`quarter_car_page`), Fatigue (`fatigue_page`), Vibro-acoustics (`acoustics_page`), Duffing & Mathieu (`duffing_page`), Fluid–structure (`fluid_page`), Self-excited vibration (`self_excited_page`) and Active control (`active_control_page`): every page. A page not ported would be an `Unported` placeholder, which has no motion and points to the Python app.
+//! (`isolation_page`), Forcing an oscillator (`forcing_page`), Deriving the equations (`deriving_page`), Coordinates & bases (`bases_page`), State-space modes (`state_page`), 3D rigid body (`rigid_body_page`), Simulation & modal analysis (`sim_page`), FRF matrix (`frf_page`), Rigid body on mounts (`mounts_page`), Modal coupling (`coupling_page`), Substructuring (`cms_page`), Numerical integration (`integration_page`), Continuous systems (`continuum_page`), Frame builder (`frame_page`), Signals & spectra (`signals_page`), Random vibration (`random_page`), the Gyroscope (`gyroscope_page`), Torsional vibration (`torsional_page`), the Jeffcott rotor (`rotor_page`), Rotor stability (`stability_page`), Bearings (`bearings_page`), the Rotor builder (`builder_page`), Machinery diagnostics (`diagnostics_page`), the Virtual modal test (`test_page`), Operational modal analysis (`oma_page`), Rotor measurements (`rotor_measurements_page`), Model updating (`updating_page`), Test planning (`planning_page`), Variability & localization (`variability_page`), Shock & earthquakes (`shock_page`), the Quarter-car (`quarter_car_page`), Fatigue (`fatigue_page`), Vibro-acoustics (`acoustics_page`), Duffing & Mathieu (`duffing_page`), Fluid–structure (`fluid_page`), Self-excited vibration (`self_excited_page`) and Active control (`active_control_page`): every page. A page not built would be an `Unported` placeholder, which has no motion and says so.
 
 use std::any::Any;
 
@@ -277,7 +277,7 @@ macro_rules! page_methods {
     };
 }
 
-/// A page not ported yet: its title, what it's about, and where it runs now.
+/// A page the course lists that `make` doesn't build (none now): its title and what it's about.
 pub struct Unported {
     pub info: PageInfo,
 }
@@ -287,7 +287,7 @@ impl Page for Unported {
         ui.heading(&self.info.title);
         ui.label(capitalized(&self.info.about));
         ui.add_space(12.0);
-        ui.label(egui::RichText::new("Not ported yet: this page runs in the Python app (uv run vib-tutorial).").weak());
+        ui.label(egui::RichText::new("This page isn't in this build of the app yet.").weak());
     }
 }
 

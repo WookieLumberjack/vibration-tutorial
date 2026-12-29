@@ -1,11 +1,11 @@
-"""Signals & spectra's Things to try, practice problems, tips and notes, without Qt (#478 item 7).
+"""Signals & spectra's Things to try, practice problems, tips and notes (#478 item 7).
 
-The page's state is `view_models/signals.py`'s `SignalsState`; `gui/signals.py` binds the page's controls to it and
-runs it live. A trial is a setup to go back to: the body, its accelerometer, the force and the acquisition, then
-the run from rest (`start=RUN`) or the tones' steady state (`start=SETTLED`), so its first block holds no start.
-Its prediction is asked only once the reader has handled the system (`lesson.TrialBox(ask_after_play=True)`),
-about a case they haven't tried. One channel throughout: the two channels' ratio (an FRF, coherence) is the
-Virtual modal test's, later.
+The page's state is `view_models/signals.py`'s `SignalsState`; the app's page (`native/app/src/signals_page.rs`) binds
+its controls to the Rust mirror of it and runs it live. A trial is a setup to go back to: the body, its accelerometer,
+the force and the acquisition, then the run from rest (`start=RUN`) or the tones' steady state (`start=SETTLED`), so its
+first block holds no start. Its prediction is asked only once the reader has handled the system (the app's `TrialBox`,
+`native/app/src/trials.rs`), about a case they haven't tried. One channel throughout: the two channels' ratio (an FRF,
+coherence) is the Virtual modal test's, later.
 
 Working on it: `tests/numbers/test_numbers_signals.py` checks the trials' numbers on the live run, `tests/test_practice.py`
 the problems.

@@ -500,8 +500,8 @@ fn the_equations_carry_their_latex_for_the_katex_beside_them() {
     );
     assert!(goals.contains("href=\"go?page=isolation_page&amp;problem="));
     assert!(
-        !page("sdof_page.html").contains(" (the Python app)"),
-        "the egui app's keys only"
+        !page("sdof_page.html").contains(" (the Python app)") && !page("sdof_page.html").contains(" (the egui app)"),
+        "the app's keys, with no word of the retired one"
     );
 }
 

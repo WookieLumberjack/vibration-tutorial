@@ -1,5 +1,5 @@
 {
-  "about": "Frame builder's Things to try, tips, tools' hints and practice problems' names (course/frame_builder_trials.py), for the port. Written by scripts/export_native_data.py.",
+  "about": "Frame builder's Things to try, tips, tools' hints and practice problems' names (course/frame_builder_trials.py), for the app. Written by scripts/export_native_data.py.",
   "trials": [
     {
       "name": "A cantilever in four beams",

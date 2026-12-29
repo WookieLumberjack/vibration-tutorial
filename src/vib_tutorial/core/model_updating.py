@@ -29,7 +29,7 @@ Correlation
 
 Working on it
 -------------
-`core/model_updating.py` (the *Model updating* page, `gui/model_updating.py`, which follows the chain): the
+`core/model_updating.py` (the *Model updating* page, `native/app/src/updating_page.rs`, which follows the chain): the
 Simulation page's chain is the structure tested; the page's model is the structure with `Errors` (factors on
 each mass, spring and damper), so it follows the structure's changes. `measure` takes the structure's modes
 from `oma.hammer_modes` (the virtual modal test's chain, at the test page's sample rate) or the exact modes

@@ -1,5 +1,4 @@
-"""Numbers as the pages print them, in one place (#316 D8; `gui/lesson.py` re-exports `fmt` and `db` for the pages
-without a view model).
+"""Numbers as the pages print them, in one place (#316 D8; `vib-models`' `text` mirrors them for the app).
 
 One rule for trailing zeros: a number is printed to its significant figures with the trailing zeros dropped
 (`f"{v:.3g}"`: 2.5, not 2.50), unless `zeros=True` keeps them where the notes quote a figure's precision

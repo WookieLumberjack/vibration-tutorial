@@ -30,7 +30,7 @@ order at each speed is one complex solve, (K − ω²M + iωC) Θ = T (`forced_r
 
 Working on it
 -------------
-`core/torsional.py` (the *Torsional vibration* page, `gui/torsional.py`, its own model, not the chain): a
+`core/torsional.py` (the *Torsional vibration* page, `native/app/src/torsional_page.rs`, its own model, not the chain): a
 `DriveTrain` of `Disc`s joined by `Shaft`s or `Mesh`es, each angle in its own shaft's direction, so a mesh is
 a spring on r_in θ_in − r_out θ_out − e (both gears keep their inertias; e the transmission error at
 tooth-pass). `referred()` (× s², a mesh k_m (r s)²) has the same frequencies exactly and `rigid_gears()`
