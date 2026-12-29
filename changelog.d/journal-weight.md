@@ -1,0 +1,1 @@
+- Bearings' free-body diagram calls the journal's own weight "journal weight" instead of "mg", which read like the rotor's (#950).
