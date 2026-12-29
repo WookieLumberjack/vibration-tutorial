@@ -455,3 +455,43 @@ impl FilmSteps {
         self.bound.as_ref().map(|t| t.taken.clone())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_films_force_turns_with_the_journal() {
+        // the bearing is round: turn the journal's place and speed by θ, and the force turns by θ too
+        let (k, c, omega) = (2.0e-3, 1.0e-4, 300.0);
+        let (x, y, vx, vy) = (3.0e-5, -2.0e-5, 1.0e-3, 2.0e-3);
+        let f = pi_film(k, c, x, y, vx, vy, omega);
+        let th = 1.1f64;
+        let turn = |a: f64, b: f64| (a * th.cos() - b * th.sin(), a * th.sin() + b * th.cos());
+        let ((xt, yt), (vxt, vyt)) = (turn(x, y), turn(vx, vy));
+        let g = pi_film(k, c, xt, yt, vxt, vyt, omega);
+        let (fx, fy) = turn(f.0, f.1);
+        let size = f.0.hypot(f.1);
+        assert!(size > 0.0);
+        assert!(
+            (g.0 - fx).abs() < 1e-9 * size && (g.1 - fy).abs() < 1e-9 * size,
+            "{g:?} against ({fx}, {fy})"
+        );
+        assert!(
+            (g.9 - f.9).abs() < 1e-9 * f.9.abs().max(1e-30),
+            "its dissipation the same"
+        );
+    }
+
+    #[test]
+    fn the_whole_films_damping_is_symmetric_and_positive() {
+        // a damping matrix: c_xx, c_yy > 0 and its determinant too, at the centre and near the wall
+        for (x, y) in [(0.0, 0.0), (3.0e-5, 4.0e-5), (0.0, -9.9e-5)] {
+            let (cxx, cxy, cyy) = full_film_damping(2.0e-3, 1.0e-4, x, y);
+            assert!(cxx > 0.0 && cyy > 0.0 && cxx * cyy - cxy * cxy > 0.0, "at ({x}, {y})");
+        }
+        // centred, it's the same every way
+        let (cxx, cxy, cyy) = full_film_damping(2.0e-3, 1.0e-4, 0.0, 0.0);
+        assert!((cxx - cyy).abs() < 1e-12 * cxx && cxy == 0.0);
+    }
+}
