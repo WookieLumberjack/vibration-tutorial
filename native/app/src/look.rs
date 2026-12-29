@@ -104,6 +104,10 @@ pub fn visuals(theme: &ThemeData) -> egui::Visuals {
     if let Some(c) = role("muted") {
         v.weak_text_color = Some(c);
     }
+    // A control at rest (a button, a box, a check box, a combo) has an edge at 3:1 or more on the panel: its fill
+    // alone is about 1.2:1 there, so it barely showed (#950 U3-8, `tests/contrast.rs`). The muted gray, as the
+    // number boxes' frame (`controls::framed`).
+    v.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, v.weak_text_color());
     v
 }
 

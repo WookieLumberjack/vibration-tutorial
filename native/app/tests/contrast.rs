@@ -1,6 +1,6 @@
 //! The themes read (#950 A7, in place of the Python app's Qt-only check): every curve the reader meets
-//! first at 3:1 or more on its plot's background, and the text the egui app draws at 4.5:1 or more on every
-//! ground it draws it on (WCAG 2's ratios, `style.contrast`).
+//! first at 3:1 or more on its plot's background, a control's edge at 3:1 or more on the panel (#950 U3-8), and the
+//! text the app draws at 4.5:1 or more on every ground it draws it on (WCAG 2's ratios, `style.contrast`).
 
 use eframe::egui::Color32;
 use vib_app::data;
@@ -57,6 +57,20 @@ fn the_first_curves_read_on_the_background() {
                     contrast(c, ground)
                 );
             }
+        }
+    }
+}
+
+#[test]
+fn a_controls_edge_reads_on_the_panel() {
+    // WCAG 2.1's 1.4.11: a control's boundary at 3:1 against what's beside it (#950 U3-8)
+    for theme in data::themes() {
+        let v = look::visuals(&theme);
+        let edge = v.widgets.inactive.bg_stroke;
+        assert!(edge.width >= 1.0, "{}: a control at rest has an edge", theme.name);
+        for (ground, g) in [("panel", v.panel_fill), ("window", v.window_fill)] {
+            let r = contrast(edge.color, g);
+            assert!(r >= 3.0, "{}: a control's edge on the {ground}: {r:.2}", theme.name);
         }
     }
 }
