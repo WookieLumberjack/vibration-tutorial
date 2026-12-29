@@ -95,7 +95,7 @@ fn every_control_is_named_and_it_opens_at_rest_with_the_model_stiff() {
     assert!(page.live.z.iter().all(|z| *z == 0.0), "at rest");
     assert_eq!(page.trials.len(), 8, "all of the Python's trials");
     assert_eq!(page.live.errors.stiffness, vec![1.0, 1.0, 1.3, 1.0]);
-    assert!(shown(&h, "k3 × 1.3"), "the model's note says what's wrong");
+    assert!(!shown(&h, "k3 × 1.3"), "what's wrong with the model, hidden until it's updated");
     let s = page.practice_state().unwrap().downcast_ref::<UpdatingState>().unwrap();
     assert_eq!(
         (
@@ -130,6 +130,8 @@ fn the_model_settles_ahead_of_the_structure_and_update_brings_it_into_step() {
     h.state_mut().step(100.0);
     h.run();
     assert!(shown(&h, "less behind than the structure"), "the stiff model leads");
+    // what the model's off by shows once it's been updated, not before (#950 A11)
+    assert!(!shown(&h, "Against the structure"), "hidden before any update");
     h.state_mut().set_tab(TAB_UPDATING);
     for _ in 0..3 {
         h.get_by_label("Update").click();
@@ -140,6 +142,10 @@ fn the_model_settles_ahead_of_the_structure_and_update_brings_it_into_step() {
     let page = h.state();
     assert_eq!(page.live.history.len(), 4, "the start and three steps");
     assert!(shown(&h, "3 steps"), "the updating's note");
+    assert!(
+        shown(&h, "Against the structure"),
+        "and what the model's off by, once updated"
+    );
     let k3 = page.live.errors.stiffness[2];
     assert!((k3 - 1.0).abs() < 0.03, "k3 near the structure's: {k3}");
     assert_eq!(page.state.spring_factors[2], k3, "the state has it");
