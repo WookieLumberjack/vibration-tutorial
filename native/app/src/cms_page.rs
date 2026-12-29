@@ -937,7 +937,7 @@ fn basis_ui(ui: &mut egui::Ui, view: &BasisView, paint: &dyn Fn(&str) -> Color32
 }
 
 impl Page for CmsPage {
-    crate::page_methods!(trial_box, trial_names, step_trial, tab_names, defaults);
+    crate::page_methods!(trial_box, trial_names, step_trial, pick_trial, tab_names, defaults);
 
     fn chain(&self) -> Option<&ChainSystem> {
         Some(&self.system)

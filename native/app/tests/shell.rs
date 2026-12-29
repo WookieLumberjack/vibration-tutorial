@@ -746,3 +746,42 @@ fn a_running_page_asks_for_its_next_frame_a_sixtieth_of_a_second_on() {
     }
     assert!(uncapped.is_empty(), "{uncapped:?}");
 }
+
+#[test]
+fn a_goals_try_it_asks_its_prediction_as_picking_the_trial_does() {
+    // #950 C3-1: Try it ran the trial past its question. A page whose first goal's trial predicts, on its first show.
+    let mut h = harness(None, quiet());
+    let order = h.state().order().to_vec();
+    let (attr, i) = order
+        .iter()
+        .find_map(|p| {
+            let i = p.goals.first()?.trial - 1;
+            h.state_mut().show(&p.attr);
+            let asks = h.state_mut().page_mut().trial_box()?.asks[i].is_some();
+            asks.then(|| (p.attr.clone(), i))
+        })
+        .expect("a first goal's trial predicts");
+    h.state_mut().show(&attr);
+    h.run();
+    assert!(h.state().strip_showing());
+
+    // After play: asked first, not run.
+    h.state_mut().page_mut().trial_box().unwrap().played = true;
+    h.get_by_label("Try it").click();
+    h.run_steps(3);
+    let b = h.state_mut().page_mut().trial_box().unwrap();
+    assert_eq!(b.asking, Some(i), "the prediction is asked");
+    assert!(!b.tried.contains(&i), "not run before it's answered");
+
+    // Before play: run, and asked once the reader has played, as picking it there is.
+    let b = h.state_mut().page_mut().trial_box().unwrap();
+    b.unpick();
+    b.played = false;
+    b.tried.clear();
+    let mut box_ = vib_app::trials::TrialBox::new(b.names.clone(), b.notes.clone(), b.asks.clone());
+    let picked = box_.pick(i);
+    h.state_mut().page_mut().pick_trial(i);
+    let b = h.state_mut().page_mut().trial_box().unwrap();
+    assert_eq!(picked, Some(vib_app::trials::Run::Trial(i)));
+    assert!(b.tried.contains(&i) && b.early.contains(&i) && b.asking.is_none());
+}

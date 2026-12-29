@@ -886,16 +886,14 @@ impl Shell {
         ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
     }
 
-    /// Set up the page showing's trial `i` (from 0), tried as if picked in Things to try.
+    /// The page showing's trial `i` (from 0) picked as if in Things to try: its prediction asked first when
+    /// picking it there would ask (#950 C3-1), else set up and run.
     fn try_trial(&mut self, i: usize) {
         let page = self.page();
         if i >= page.trial_names().len() {
             return;
         }
-        page.load_trial(i);
-        if let Some(b) = page.trial_box() {
-            b.ran(i);
-        }
+        page.pick_trial(i);
     }
 
     fn open_notes(&mut self) {
