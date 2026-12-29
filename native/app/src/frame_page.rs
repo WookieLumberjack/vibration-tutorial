@@ -1244,8 +1244,12 @@ impl FramePage {
 
     pub fn clock(&self) -> String {
         match self.scrubbed() {
-            Some(s) => format!("t = {} s (paused at {} s)", number(s, 4), number(self.live.t, 4)),
-            None => format!("t = {} s", number(self.live.t, 4)),
+            Some(s) => format!(
+                "t = {} (paused at {})",
+                crate::controls::clock(s),
+                crate::controls::clock(self.live.t)
+            ),
+            None => format!("t = {}", crate::controls::clock(self.live.t)),
         }
     }
 

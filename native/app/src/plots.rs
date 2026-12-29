@@ -236,17 +236,18 @@ impl<'a> Still<'a> {
             });
         } else if self.logs.0 && self.decades {
             plot = plot.x_grid_spacer(Box::new(decade_spacer));
-            x_axis = x_axis.formatter(decade_ticks);
+            x_axis = x_axis.formatter(move |m, r| short_of_the_end(m, r, decade_ticks));
         } else if self.logs.0 {
             let fives = Rc::new(Cell::new(true));
             let decided = fives.clone();
             plot = plot.x_grid_spacer(Box::new(move |i| log_spacer(i, Axis::X, &decided)));
-            x_axis = x_axis.formatter(move |m, r| log_ticks(m, r, fives.get()));
+            x_axis = x_axis.formatter(move |m, r| short_of_the_end(m, r, |m, r| log_ticks(m, r, fives.get())));
         } else {
             let (scale, labeled) = (x.1, Rc::new(Cell::new(Labeled::new(Axis::X))));
             let decided = labeled.clone();
             plot = plot.x_grid_spacer(Box::new(move |i| pyqtgraph_ticks(i, Axis::X, scale, &decided)));
-            x_axis = x_axis.formatter(move |m, r| labeled_tick(m, r, scale, labeled.get()));
+            x_axis =
+                x_axis.formatter(move |m, r| short_of_the_end(m, r, |m, r| labeled_tick(m, r, scale, labeled.get())));
         }
         if let Some(values) = self.y_ticks {
             let (scale, labeled) = (y.1, Rc::new(Cell::new(Labeled::new(Axis::Y))));
@@ -566,6 +567,23 @@ fn keep(name: &str, points: &[[f64; 2]], line: bool, color: Color32) {
             kept.push(held(WHOLE.get()));
         }
     });
+}
+
+/// How near the right edge of an x axis, as a share of its span, a tick goes unlabeled: its number, centered on it,
+/// would run past the plot and be clipped ("10,00" for 10,000; #950 A11).
+const END_ROOM: f64 = 0.03;
+
+/// An x tick's label by `label`, or none where it sits within `END_ROOM` of the axis' right edge.
+fn short_of_the_end(
+    mark: GridMark,
+    range: &std::ops::RangeInclusive<f64>,
+    label: impl Fn(GridMark, &std::ops::RangeInclusive<f64>) -> String,
+) -> String {
+    let (lo, hi) = (*range.start(), *range.end());
+    if hi > lo && hi - mark.value < END_ROOM * (hi - lo) {
+        return String::new();
+    }
+    label(mark, range)
 }
 
 /// "Name (unit)" as its name and unit.

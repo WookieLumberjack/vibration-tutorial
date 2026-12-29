@@ -32,7 +32,7 @@ use vib_models::live_forcing::{self as lf, F, Harmonics, LiveForcing, PulsePeak,
 use vib_models::periodic::{WAVES, Wave};
 use vib_models::plot::Curve;
 use vib_models::stepping::Budget;
-use vib_models::text::{fmt, number};
+use vib_models::text::number;
 use vib_models::transient::{KINDS, PulseKind};
 
 use crate::controls;
@@ -607,12 +607,7 @@ impl ForcingPage {
             || self.labels.len() != fb.arrows.len() + 1
             || t < self.labels_at
         {
-            self.labels = fb
-                .arrows
-                .iter()
-                .chain([&fb.net])
-                .map(|a| fmt(a.value.abs(), "N"))
-                .collect();
+            self.labels = crate::plane_body::rounded(fb.arrows.iter().chain([&fb.net]).map(|a| a.value), "N");
             self.labels_at = t;
         }
         let height = (ui.available_height() * 0.32).clamp(150.0, 260.0);

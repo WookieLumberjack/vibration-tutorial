@@ -303,6 +303,8 @@ impl TrialBox {
             let combo = egui::ComboBox::from_id_salt("trials")
                 .selected_text(shown)
                 .width((ui.available_width() - buttons).max(60.0))
+                // a long name cut with "…", not widening the box: its pane kept the width, Defaults too (#950 A11)
+                .truncate()
                 .show_ui(ui, |ui| {
                     for (i, name) in self.names.iter().enumerate() {
                         let mark = if self.tried.contains(&i) { "✓ " } else { "" };

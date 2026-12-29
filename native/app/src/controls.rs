@@ -11,6 +11,12 @@ use vib_models::text::{box_number, box_text};
 
 use crate::rich;
 
+/// A run's clock, "t = …", with an SI prefix below a second ("24.27 ms"), for a page whose run lasts milliseconds
+/// (#950 A11: "t = 0.02427 s").
+pub fn clock(t: f64) -> String {
+    vib_models::text::fmt_with(t, "s", 4, "", "m", false)
+}
+
 /// A group's heading, in the controls or atop a tab ("Oscillator", "Things to try"): bold, a point larger than a
 /// label, in the strong text color, so a group reads apart from its boxes (#950 U3-10).
 pub fn heading(ui: &mut egui::Ui, text: impl Into<String>) -> egui::Response {
