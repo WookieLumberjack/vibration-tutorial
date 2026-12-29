@@ -319,3 +319,21 @@ fn paused_the_trace_scrubs_the_frame_back() {
     assert_eq!(h.state().scrub, None, "running: back to now");
     assert_eq!(h.state_mut().canvas_view().q.len(), shape_now.len());
 }
+
+#[test]
+fn ctrl_z_undoes_and_ctrl_shift_z_redoes() {
+    // #950 U3-2: Ctrl+Z's shortcut matched Ctrl+Shift+Z too, so redo undid again.
+    let mut h = harness();
+    let page = h.state_mut();
+    page.set_tool(Tool::Mass);
+    page.click([1.0, 0.0]);
+    let built = page.built().clone();
+    h.run();
+    h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Z);
+    h.run();
+    assert_ne!(h.state().built(), &built, "undone");
+    assert!(h.state().can_redo());
+    h.key_press_modifiers(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::Z);
+    h.run();
+    assert_eq!(h.state().built(), &built, "redone");
+}

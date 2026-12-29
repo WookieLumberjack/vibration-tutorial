@@ -2242,13 +2242,14 @@ impl FramePage {
         if ui.ctx().egui_wants_keyboard_input() {
             return;
         }
-        let (undo, redo, redo_y, escape, delete) = ui.input_mut(|i| {
+        let (redo, undo, redo_y, escape, delete) = ui.input_mut(|i| {
             (
-                i.consume_shortcut(&egui::KeyboardShortcut::new(Modifiers::COMMAND, Key::Z)),
+                // Ctrl+Shift+Z first: Ctrl+Z's shortcut matches it too, as egui ignores an extra Shift (#950 U3-2)
                 i.consume_shortcut(&egui::KeyboardShortcut::new(
                     Modifiers::COMMAND | Modifiers::SHIFT,
                     Key::Z,
                 )),
+                i.consume_shortcut(&egui::KeyboardShortcut::new(Modifiers::COMMAND, Key::Z)),
                 i.consume_shortcut(&egui::KeyboardShortcut::new(Modifiers::COMMAND, Key::Y)),
                 i.key_pressed(Key::Escape),
                 i.key_pressed(Key::Delete),
