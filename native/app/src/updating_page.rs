@@ -573,7 +573,10 @@ impl UpdatingPage {
                 }
             }
         });
-        rich::label(ui, &self.factors_text(), true);
+        if !self.live.history.is_empty() {
+            // the model against the structure means something once it's been updated: until then, hidden (#950 A11)
+            rich::label(ui, &self.factors_text(), true);
+        }
         ui.separator();
 
         crate::controls::heading(ui, "The updating");
