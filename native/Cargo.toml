@@ -27,7 +27,10 @@ version = "0.5.0"
 [profile.release]
 codegen-units = 1
 lto = "fat"
-# no symbols in what ships: 41 MB unstripped, about a quarter less stripped (#950 A5)
+# no symbols in what ships (#950 A5). Stripped, the Linux app is 44.7 MB (2026-12-29, P3-9): about 1.4 MB of it the
+# course's data and fonts (`include_str!`), the rest code, wgpu's backends, egui and faer's generics among it.
+# panic = "abort" would save the unwinding tables, but a panic in a worker thread would then close the app rather
+# than end that thread; opt-level "s" outside the numerics would slow egui's paint, unmeasured on a Mac.
 strip = true
 
 # The tests run the dev profile: faer's eigensolvers and the kernels' and models' steps unoptimized take the
