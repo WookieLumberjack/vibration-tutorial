@@ -1,0 +1,1 @@
+- In the notes, Tab stops at a symbol's first use in each section rather than at every use (1,411 stops over the notes, down from 3,420); every symbol still shows its popover under the pointer or a tap (#950).
