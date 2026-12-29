@@ -1,0 +1,20 @@
+# Dependency updates (#950 T3-8): the workflows' actions and the Rust crates, once a month, each ecosystem's in one
+# grouped pull request, which the Tests and Lint workflows check (cargo deny among them) before anyone merges it.
+# The Rust toolchain is rust-toolchain.toml's, bumped by hand; the Python lock (uv.lock) is updated by hand too.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: cargo
+    directory: /native
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      crates:
+        patterns: ["*"]
