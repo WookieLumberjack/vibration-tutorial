@@ -11,6 +11,14 @@ in [`docs/code-layout.md`](docs/code-layout.md#the-pages-module-by-module).
 git history. The Python stays as content and reference, with no Qt: the package, the notes' export and the tests must
 not need it. New pages and features are written in the egui app.
 
+**Where content is written (#950 decision 10):** a page's content stays in Python and is exported
+(`course/<page>_trials.py` → `scripts/export_native_data.py` → `native/data/`): its trials, its controls' tips, its
+problems, its notes (`theory/`) and figures. When a page's model changes on purpose (B8), Rust takes that page over
+in the same PR: its model, readouts and problems become the Rust's, its tests and its notes' `quoted()` ties move to
+Rust, and the Python copy is deleted. Python then keeps only what the export ships: the trials' text, the tips, and
+the problems' keys, titles and hints. The Simulation rebuild is the pilot and sets the recipe for the pages after
+it. A page not yet taken over keeps its Python as the reference.
+
 ## Running, testing, style
 
 - Run: `cd native && VIB_NOTES=../notes cargo run --release -p vib-app`, after `cargo run -p vib-notes -- ../notes`
