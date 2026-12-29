@@ -1,0 +1,1 @@
+- A notes heading's link is made of its words (`#how-an-oil-film-holds-a-journal`), not its place (`#section-2`), so a saved link still lands there after the notes change (#950).
