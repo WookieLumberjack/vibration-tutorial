@@ -98,7 +98,7 @@ fn motor(v: &Value) -> Motor {
 fn state(v: &Value) -> TorsionalState {
     TorsionalState {
         name: v["name"].as_str().unwrap().into(),
-        note: v["note"].as_str().unwrap().into(),
+        note: v["note"].as_str().unwrap_or_default().into(), // a fixture leaves a trial's note out (#950 decision 12)
         preset: v["preset"].as_str().unwrap().into(),
         train: (!v["train"].is_null()).then(|| train(&v["train"])),
         motor: MotorKind::from_name(v["motor"].as_str().unwrap()).unwrap(),

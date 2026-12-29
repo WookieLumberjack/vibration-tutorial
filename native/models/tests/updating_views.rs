@@ -47,7 +47,7 @@ fn state(v: &Value) -> UpdatingState {
     let list = |k: &str| -> Vec<f64> { v[k].as_array().unwrap().iter().map(number).collect() };
     UpdatingState {
         name: v["name"].as_str().unwrap().into(),
-        note: v["note"].as_str().unwrap().into(),
+        note: v["note"].as_str().unwrap_or_default().into(), // a fixture leaves a trial's note out (#950 decision 12)
         masses: list("masses"),
         springs: list("springs"),
         dampers: list("dampers"),

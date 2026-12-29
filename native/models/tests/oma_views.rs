@@ -48,7 +48,7 @@ fn state(v: &Value) -> OmaState {
     };
     OmaState {
         name: v["name"].as_str().unwrap().into(),
-        note: v["note"].as_str().unwrap().into(),
+        note: v["note"].as_str().unwrap_or_default().into(), // a fixture leaves a trial's note out (#950 decision 12)
         masses: list("masses"),
         springs: list("springs"),
         dampers: list("dampers"),

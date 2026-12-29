@@ -36,7 +36,7 @@ fn trial(v: &Value) -> DiagnosticsTrial {
     let s = |k: &str| v[k].as_str().unwrap().to_string();
     DiagnosticsTrial {
         name: s("name"),
-        note: s("note"),
+        note: v["note"].as_str().unwrap_or_default().into(), // a fixture leaves a trial's note out (#950 decision 12)
         rpm: f("rpm"),
         teeth: f("teeth") as u32,
         gear: match v["gear"].as_str().unwrap() {

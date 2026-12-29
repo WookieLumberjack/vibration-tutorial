@@ -629,7 +629,7 @@ fn setup(v: &Value) -> vib_models::stability_trials::StabilityTrial {
     let o = |k: &str| opt(&v[k]).map(number);
     vib_models::stability_trials::StabilityTrial {
         name: v["name"].as_str().unwrap().into(),
-        note: v["note"].as_str().unwrap().into(),
+        note: v["note"].as_str().unwrap_or_default().into(), // a fixture leaves a trial's note out (#950 decision 12)
         preset: v["preset"].as_str().unwrap().into(),
         length: o("length"),
         diameter: o("diameter"),
@@ -1306,7 +1306,7 @@ fn jeffcott_trial(v: &Value) -> vib_models::jeffcott_trials::JeffcottTrial {
     let text = |k: &str| v[k].as_str().unwrap().to_string();
     vib_models::jeffcott_trials::JeffcottTrial {
         name: text("name"),
-        note: text("note"),
+        note: v["note"].as_str().unwrap_or_default().into(), // a fixture leaves a trial's note out (#950 decision 12)
         preset: text("preset"),
         length: o("length"),
         diameter: o("diameter"),
@@ -1932,7 +1932,7 @@ fn bearings_trial(v: &Value) -> vib_models::bearings_trials::BearingsTrial {
     let of = |k: &str| opt(&v[k]).map(number);
     vib_models::bearings_trials::BearingsTrial {
         name: v["name"].as_str().unwrap().into(),
-        note: v["note"].as_str().unwrap().into(),
+        note: v["note"].as_str().unwrap_or_default().into(), // a fixture leaves a trial's note out (#950 decision 12)
         preset: v["preset"].as_str().unwrap().into(),
         length: of("length"),
         diameter: of("diameter"),

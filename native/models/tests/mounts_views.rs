@@ -41,7 +41,7 @@ pub fn state(v: &Value) -> MountsTrial {
     let excitation = v["excitation"].as_str().unwrap();
     MountsTrial {
         name: v["name"].as_str().unwrap().into(),
-        note: v["note"].as_str().unwrap().into(),
+        note: v["note"].as_str().unwrap_or_default().into(), // a fixture leaves a trial's note out (#950 decision 12)
         mass: number(&v["mass"]),
         length: number(&v["length"]),
         width: number(&v["width"]),

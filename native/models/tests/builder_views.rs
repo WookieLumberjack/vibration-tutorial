@@ -28,7 +28,7 @@ fn selection(v: &Value) -> Option<(&'static str, usize)> {
 fn state(v: &Value) -> BuilderState {
     BuilderState {
         name: v["name"].as_str().unwrap().into(),
-        note: v["note"].as_str().unwrap().into(),
+        note: v["note"].as_str().unwrap_or_default().into(), // a fixture leaves a trial's note out (#950 decision 12)
         rotor: rotor(&v["rotor"]),
         rpm: number(&v["rpm"]),
         ramp: number(&v["ramp"]),

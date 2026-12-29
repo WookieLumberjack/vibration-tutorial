@@ -46,7 +46,7 @@ fn isolator(v: &Value) -> Isolator {
 fn state(v: &Value) -> IsolationTrial {
     IsolationTrial {
         name: v["name"].as_str().unwrap().into(),
-        note: v["note"].as_str().unwrap().into(),
+        note: v["note"].as_str().unwrap_or_default().into(), // a fixture leaves a trial's note out (#950 decision 12)
         deflection_mm: number(&v["deflection_mm"]),
         zeta: number(&v["zeta"]),
         mount: Mount::from_name(v["mount"].as_str().unwrap()).unwrap(),

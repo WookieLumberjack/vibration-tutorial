@@ -43,6 +43,10 @@ not need it. New pages and features are written in the egui app.
   where they moved (its tests compare through `helpers::fixture` and `near`), marks the fixture the Rust's (which
   `test_golden.py` then skips), and `scripts/golden_diff.py` lists what changed. A fixture records the machine that
   wrote it (`"written"`). Moving the rest in batches is an option for later.
+- A fixture the Python still owns is rewritten from the Python with `VIB_WRITE_GOLDEN=1 uv run pytest
+  tests/test_golden.py` (`-k <name>` for one), after a change that moves its numbers on purpose: review it with
+  `scripts/golden_diff.py` and say why in the commit. The fixtures leave the trials' notes out and key a trial by its
+  name (`golden.without_trial_notes`, #950 decision 12), so rewriting a note moves no fixture.
 - The Python app's GUI tests weren't ported; the content tests (notes, numbers, problems, links) move with the content.
 
 ## Architecture

@@ -16,7 +16,7 @@ pub fn text(v: &Value) -> &str {
 pub fn state(s: &Value) -> MeasureState {
     MeasureState {
         name: text(&s["name"]).into(),
-        note: text(&s["note"]).into(),
+        note: s["note"].as_str().unwrap_or_default().into(), // a fixture leaves a trial's note out (#950 decision 12)
         system: System::from_key(text(&s["system"])).unwrap(),
         fn_: number(&s["fn"]),
         zeta: number(&s["zeta"]),

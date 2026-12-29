@@ -11,7 +11,19 @@ import os
 import sys
 
 import pytest
-from golden import FIXTURES, FLOORS, GOLDEN, LINUX_ONLY, LOOSE, RTOL, compare, machine, rust_owned
+from golden import (
+    FIXTURES,
+    FLOORS,
+    GOLDEN,
+    LINUX_ONLY,
+    LOOSE,
+    RTOL,
+    compare,
+    machine,
+    rust_owned,
+    trial_notes,
+    without_trial_notes,
+)
 
 
 @pytest.mark.parametrize("name", sorted(FIXTURES))
@@ -21,7 +33,7 @@ def test_the_python_still_matches_its_golden_fixture(name):
     path = GOLDEN / f"{name}.json"
     if path.exists() and rust_owned(json.loads(path.read_text(encoding="utf-8"))):
         pytest.skip("blessed by the Rust: its model moved on purpose, and the Rust owns the fixture")
-    built = FIXTURES[name]()
+    built = without_trial_notes(json.loads(json.dumps(FIXTURES[name](), allow_nan=False)), trial_notes())
     if os.environ.get("VIB_WRITE_GOLDEN") == "1":
         GOLDEN.mkdir(exist_ok=True)
         written = {"written": machine(), **built} if isinstance(built, dict) else built
@@ -29,9 +41,7 @@ def test_the_python_still_matches_its_golden_fixture(name):
     kept = json.loads(path.read_text(encoding="utf-8"))
     if isinstance(kept, dict):
         kept.pop("written", None)
-    differences = compare(
-        json.loads(json.dumps(built, allow_nan=False)), kept, floors=FLOORS.get(name), rtol=LOOSE.get(name, RTOL)
-    )
+    differences = compare(built, kept, floors=FLOORS.get(name), rtol=LOOSE.get(name, RTOL))
     assert not differences, "\n".join(differences[:20])
 
 
@@ -40,6 +50,14 @@ def test_a_fixture_says_who_wrote_it_and_a_blessed_one_is_the_rusts():
     assert m["by"] == "python" and m["os"] in ("linux", "macos", "windows") and m["arch"]
     assert rust_owned({"written": {"by": "rust"}, "cases": {}})
     assert not rust_owned({"written": m}) and not rust_owned({"cases": {}}) and not rust_owned([1])
+
+
+def test_a_fixture_leaves_the_trials_notes_out():
+    notes = trial_notes()
+    assert len(notes) > 300, "every page's trials"
+    note = next(iter(notes))
+    data = {"state": {"name": "A trial", "note": note}, "views": [{"note": "a view's own note"}]}
+    assert without_trial_notes(data, notes) == {"state": {"name": "A trial"}, "views": [{"note": "a view's own note"}]}
 
 
 def test_compare_holds_to_the_tolerances():

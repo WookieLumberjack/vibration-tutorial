@@ -91,8 +91,11 @@ shape (`shapes` in a `whirl_modes` case) is compared by its MAC with the fixture
 frequency is simple: in a repeated one any basis of the pair is as right. `ARBITRARY` names the fields not
 compared at all, and why (the whirl cases start at 100 rpm for the same reason).
 
+A trial's note (its text, which the notes and B8 rewrite) is left out wherever a fixture would hold it
+(`without_trial_notes`, #950 decision 12): its case is keyed by the trial's name.
+
 Regenerate after a change that moves the numbers on purpose: `VIB_WRITE_GOLDEN=1 uv run pytest
-tests/test_golden.py`, and say why in the commit. Each fixture written records the machine that wrote it
+tests/test_golden.py` (`-k <name>` for one fixture), and say why in the commit. Each fixture written records the machine that wrote it
 (`"written"`: by, os, arch, cpu; `machine()`), which `compare` leaves out.
 
 A fixture the Rust has blessed (#950 B4, decision 5: `VIB_BLESS=1 cargo test -p vib-models <page>` after its model
@@ -140,6 +143,28 @@ def machine() -> dict[str, str]:
         sys.platform, "linux" if sys.platform.startswith("linux") else sys.platform
     )
     return {"arch": arch, "by": "python", "cpu": cpu, "os": os_name}
+
+
+def trial_notes() -> frozenset[str]:
+    """Every page's trials' notes (`links.trials_of`), which the fixtures leave out (`without_trial_notes`)."""
+    from vib_tutorial.course import links
+
+    return frozenset(note for attr in links.order() for t in links.trials_of(attr) if (note := getattr(t, "note", "")))
+
+
+def without_trial_notes(data: Any, notes: frozenset[str]) -> Any:
+    """`data` with each `"note"` that is one of a trial's `notes` left out (#950 decision 12): a fixture keys a
+    trial by its name, so B8's rewrites of the notes don't churn the fixtures, and a reordered trial still can't
+    pair with the wrong entry."""
+    if isinstance(data, dict):
+        return {
+            k: without_trial_notes(v, notes)
+            for k, v in data.items()
+            if not (k == "note" and isinstance(v, str) and v in notes)
+        }
+    if isinstance(data, list):
+        return [without_trial_notes(v, notes) for v in data]
+    return data
 
 
 def rust_owned(kept: dict) -> bool:
