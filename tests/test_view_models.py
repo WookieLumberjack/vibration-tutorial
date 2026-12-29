@@ -1,14 +1,11 @@
-"""The view models (src/vib_tutorial/view_models/): free of Qt, and what each page prints, as printed.
+"""The view models (src/vib_tutorial/view_models/): what each page prints, as printed; and that nothing needs Qt.
 
 None of these tests builds a QApplication: a view model is plain functions from a page's settings to what it
 shows, so its readouts are checked here against the numbers its notes and trials quote.
 """
 
 import math
-import pkgutil
 import re
-import subprocess
-import sys
 
 import numpy as np
 import pytest
@@ -22,20 +19,28 @@ from vib_tutorial.view_models.isolation import IsolationTrial, isolator
 from vib_tutorial.view_models.live_isolation import FLOOR, MACHINE, by_speed
 from vib_tutorial.view_models.recorder import Point
 
-MODULES = [f"vib_tutorial.view_models.{m.name}" for m in pkgutil.iter_modules(view_models.__path__)]
 
+def test_nothing_needs_qt():
+    """The Python is content and reference, with no Qt (#950 A12): Qt isn't installed, so a test that imports a module
+    and looks for PySide6 in sys.modules can't fail. What can: a module that imports it (which would fail only where
+    it runs), or a dependency that brings it back."""
+    import ast
+    from pathlib import Path
 
-def test_view_models_load_no_qt():
-    """Each module, imported alone in a fresh interpreter, loads neither Qt nor pyqtgraph."""
-    assert "vib_tutorial.view_models.isolation" in MODULES
-    code = (
-        "import sys, importlib\n"
-        f"for name in {MODULES!r}: importlib.import_module(name)\n"
-        "print(' '.join(m for m in sys.modules if m.split('.')[0] in ('PySide6', 'pyqtgraph', 'shiboken6')"
-        " or m.startswith('vib_tutorial.gui')))\n"
-    )
-    loaded = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout
-    assert loaded.strip() == ""
+    qt = ("PySide6", "shiboken6", "pyqtgraph", "PyQt5", "PyQt6")
+    root = Path(view_models.__file__).parents[1]
+    importing = []
+    for path in sorted(root.rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            names = [a.name for a in node.names] if isinstance(node, ast.Import) else []
+            if isinstance(node, ast.ImportFrom) and node.module:
+                names = [node.module]
+            importing += [f"{path.relative_to(root)}: {n}" for n in names if n.split(".")[0] in qt]
+    assert importing == []
+    repo = root.parents[1]
+    for name in ("pyproject.toml", "uv.lock"):
+        text = (repo / name).read_text(encoding="utf-8").lower()
+        assert not [q for q in qt if f'"{q.lower()}' in text], f"{name} names a Qt package"
 
 
 def test_view_models_leave_the_numerics_to_core():

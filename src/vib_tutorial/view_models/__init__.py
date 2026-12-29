@@ -11,8 +11,8 @@ somewhere else (a practice problem's "read the plot", a handout).
 
 Working on it:
 
-- No Qt here, nor pyqtgraph (`tests/test_view_models.py` imports every module
-  in a fresh interpreter and checks none of them is loaded).
+- No Qt here, nor pyqtgraph (`tests/test_view_models.py`'s `test_nothing_needs_qt` checks no module in the
+  package imports either).
 - One function per panel or tab, so a page still works out only what shows (the start-up's run, say).
 - A view holds what's drawn, not how: no pens or colors (those are the theme's, at draw time).
 - A page that runs keeps what the run measured in a plain object here too (`duffing.Record`), which the simulator's
