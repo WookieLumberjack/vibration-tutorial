@@ -650,7 +650,7 @@ impl BasesPage {
                             ]),
                         )
                         .fill_color(mass[i])
-                        .stroke(Stroke::new(1.0, mass[i])),
+                        .stroke(crate::look::stroke(1.0, mass[i])),
                     );
                     pu.points(crate::plots::drawn_dots(seg(vec![[tx, ty]]), background, 5.0, true));
                     pu.points(crate::plots::drawn_dots(seg(vec![[tx, ty]]), mass[i], 5.0, false));
@@ -913,7 +913,7 @@ impl BasesPage {
                         p.polygon(
                             Polygon::new("", PlotPoints::from(pts))
                                 .fill_color(c)
-                                .stroke(Stroke::new(1.0, background)),
+                                .stroke(crate::look::stroke(1.0, background)),
                         );
                     }
                 }
@@ -963,15 +963,18 @@ impl BasesPage {
         let far = 10.0 * tri.span.max(r);
         for (i, d) in tri.lines.iter().enumerate() {
             let ends = [to([-far * d[0], -far * d[1]]), to([far * d[0], far * d[1]])];
-            dotted(&painter, ends, Stroke::new(1.0, mass[i]));
+            dotted(&painter, ends, crate::look::stroke(1.0, mass[i]));
         }
         if [a[0], a[1], b[0], b[1]].iter().all(|v| v.is_finite()) {
-            painter.line_segment([to([0.0, 0.0]), to(a)], Stroke::new(3.0, mass[0]));
-            painter.line_segment([to(a), to([a[0] + b[0], a[1] + b[1]])], Stroke::new(3.0, mass[1]));
+            painter.line_segment([to([0.0, 0.0]), to(a)], crate::look::stroke(3.0, mass[0]));
+            painter.line_segment(
+                [to(a), to([a[0] + b[0], a[1] + b[1]])],
+                crate::look::stroke(3.0, mass[1]),
+            );
             dashed(
                 &painter,
                 [to([0.0, 0.0]), to([a[0] + b[0], a[1] + b[1]])],
-                Stroke::new(1.5, paint("strong")),
+                crate::look::stroke(1.5, paint("strong")),
             );
         }
         let text = match tri.apart {

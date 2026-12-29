@@ -930,7 +930,7 @@ impl SdofPage {
                             PlotPoints::from(vec![[a, ly.0], [b, ly.0], [b, ly.1], [a, ly.1]]),
                         )
                         .fill_color(paint("fit").gamma_multiply(0.18))
-                        .stroke(egui::Stroke::new(1.0, paint("fit"))),
+                        .stroke(crate::look::stroke(1.0, paint("fit"))),
                     );
                 }
                 p.vline(

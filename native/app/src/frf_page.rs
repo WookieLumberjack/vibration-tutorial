@@ -968,18 +968,23 @@ fn grid_ui(
             for (role, values) in view.terms.iter().flatten() {
                 let color = paint(role);
                 for run in runs(xs.iter().zip(values).map(|(x, v)| at(rect, *x, v[j][k]))) {
-                    clip.add(egui::Shape::line(run, Stroke::new(1.0, color)));
+                    clip.add(egui::Shape::line(run, crate::look::stroke(1.0, color)));
                 }
             }
             for run in runs(xs.iter().zip(&view.full).map(|(x, v)| at(rect, *x, v[j][k]))) {
-                clip.add(egui::Shape::line(run, Stroke::new(1.0, strong)));
+                clip.add(egui::Shape::line(run, crate::look::stroke(1.0, strong)));
             }
             for run in runs(xs.iter().zip(&view.total).map(|(x, v)| at(rect, *x, v[j][k]))) {
-                clip.extend(egui::Shape::dashed_line(&run, Stroke::new(1.0, force), 5.0, 3.0));
+                clip.extend(egui::Shape::dashed_line(
+                    &run,
+                    crate::look::stroke(1.0, force),
+                    5.0,
+                    3.0,
+                ));
             }
             let picked_here = j == output && inputs.contains(&k);
             let stroke = if picked_here {
-                Stroke::new(3.0, force)
+                crate::look::stroke(3.0, force)
             } else {
                 Stroke::new(1.0, border)
             };

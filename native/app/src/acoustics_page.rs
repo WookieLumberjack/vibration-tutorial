@@ -25,7 +25,7 @@
 use std::collections::HashMap;
 use std::time::Instant;
 
-use eframe::egui::{self, Color32, Pos2, Stroke};
+use eframe::egui::{self, Color32, Pos2};
 use egui_plot::{LineStyle, MarkerShape, PlotPoint, PlotTransform, VLine};
 use faer::c64;
 use serde_json::Value;
@@ -946,7 +946,7 @@ fn paint_panel(
         |i, j| u(i, j) / size,
         (paint("mode.1"), paint("background"), paint("mode.0")),
     );
-    let stroke = Stroke::new(1.5, paint("strong"));
+    let stroke = crate::look::stroke(1.5, paint("strong"));
     let cross = |a: (f64, f64, f64), b: (f64, f64, f64)| -> (f64, f64) {
         let t = a.2 / (a.2 - b.2);
         (a.0 + t * (b.0 - a.0), a.1 + t * (b.1 - a.1))
@@ -976,10 +976,10 @@ fn paint_panel(
         }
     }
     let outline = vec![at(0.0, 0.0), at(d.a, 0.0), at(d.a, d.b), at(0.0, d.b), at(0.0, 0.0)];
-    painter.add(egui::Shape::line(outline, Stroke::new(2.0, paint("structure"))));
+    painter.add(egui::Shape::line(outline, crate::look::stroke(2.0, paint("structure"))));
     if let Some((x, y)) = d.shaker {
         let p = at(x, y);
-        painter.circle(p, 8.0, paint("force"), Stroke::new(1.5, paint("background")));
+        painter.circle(p, 8.0, paint("force"), crate::look::stroke(1.5, paint("background")));
     }
 }
 
@@ -1006,7 +1006,7 @@ fn paint_slice(
             (paint("mode.0"), paint("background"), paint("force")),
         );
     }
-    let wall = Stroke::new(4.0, paint("structure"));
+    let wall = crate::look::stroke(4.0, paint("structure"));
     painter.line_segment([at(x0 - dx, 0.0), at(0.0, 0.0)], wall);
     painter.line_segment([at(d.a, 0.0), at(x1 + dx, 0.0)], wall);
     let depth = 0.06 * d.a; // the panel's largest deflection, drawn
@@ -1017,7 +1017,7 @@ fn paint_slice(
         .zip(&d.section.y)
         .map(|(x, y)| at(*x, depth * y / bend))
         .collect();
-    painter.add(egui::Shape::line(section, Stroke::new(3.0, paint("mass.0"))));
+    painter.add(egui::Shape::line(section, crate::look::stroke(3.0, paint("mass.0"))));
     if let Some(angle) = d.incoming {
         // the wave's way, toward the panel's middle from behind, at its angle from the normal
         let (s, c) = (angle.sin(), angle.cos());
@@ -1027,7 +1027,7 @@ fn paint_slice(
         let head = 0.05 * d.a;
         let left = (tip.0 - head * (angle + 0.4).sin(), tip.1 - head * (angle + 0.4).cos());
         let right = (tip.0 - head * (angle - 0.4).sin(), tip.1 - head * (angle - 0.4).cos());
-        let stroke = Stroke::new(2.0, paint("force"));
+        let stroke = crate::look::stroke(2.0, paint("force"));
         let points: Vec<Pos2> = [tail, tip, left, tip, right].iter().map(|(x, y)| at(*x, *y)).collect();
         painter.add(egui::Shape::line(points, stroke));
     }

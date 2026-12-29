@@ -22,7 +22,7 @@
 use std::collections::HashMap;
 use std::time::Instant;
 
-use eframe::egui::{self, Color32, Stroke};
+use eframe::egui::{self, Color32};
 use egui_plot::{LineStyle, PlotPoint, PlotTransform, VLine};
 use serde_json::Value;
 use vib_models::duffing::Sweep;
@@ -1027,7 +1027,7 @@ impl DuffingPage {
                 let pts: Vec<_> = piece.x.iter().zip(&piece.y).map(|(x, y)| at(*x, *y)).collect();
                 painter.add(egui::Shape::dashed_line(
                     &pts,
-                    Stroke::new(1.5, paint("strong")),
+                    crate::look::stroke(1.5, paint("strong")),
                     6.0,
                     4.0,
                 ));
@@ -1036,9 +1036,14 @@ impl DuffingPage {
                 for (x, y) in curve.x.iter().zip(&curve.y) {
                     let p = at(*x, *y);
                     if filled {
-                        painter.circle(p, radius, paint("strong"), Stroke::new(1.0, paint("background")));
+                        painter.circle(
+                            p,
+                            radius,
+                            paint("strong"),
+                            crate::look::stroke(1.0, paint("background")),
+                        );
                     } else {
-                        painter.circle_stroke(p, radius, Stroke::new(1.5, paint("strong")));
+                        painter.circle_stroke(p, radius, crate::look::stroke(1.5, paint("strong")));
                     }
                 }
             }
@@ -1095,7 +1100,7 @@ fn paint_chart(
         let t = a.2 / (a.2 - b.2);
         at(a.0 + t * (b.0 - a.0), a.1 + t * (b.1 - a.1))
     };
-    let stroke = Stroke::new(1.5, hot);
+    let stroke = crate::look::stroke(1.5, hot);
     for i in 0..ratios.len() - 1 {
         for j in 0..depths.len() - 1 {
             let corners = [

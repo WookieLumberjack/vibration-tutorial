@@ -35,6 +35,7 @@ mod narrow;
 mod oma_page;
 mod pendulum_page;
 mod planning_page;
+mod plot_series;
 mod pluck;
 mod practice;
 mod quarter_car_page;

@@ -19,7 +19,7 @@
 
 use std::collections::HashMap;
 
-use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Stroke, Vec2};
+use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Vec2};
 use egui_plot::{HLine, LineStyle, MarkerShape, Text, VLine};
 use serde_json::Value;
 use vib_models::chain::ChainSystem;
@@ -591,15 +591,18 @@ fn schematic_ui(ui: &mut egui::Ui, view: &SchematicView, paint: &dyn Fn(&str) ->
     let structure = paint("structure");
     let font = FontId::proportional(look::TEXT_PX);
     let wall = |x: f64, y: f64| {
-        painter.line_segment([at(x, y - 0.3), at(x, y + 0.3)], Stroke::new(4.0, structure));
+        painter.line_segment([at(x, y - 0.3), at(x, y + 0.3)], crate::look::stroke(4.0, structure));
         for k in 0..6 {
             let yy = y - 0.25 + 0.55 * k as f64 / 5.0;
-            painter.line_segment([at(x, yy), at(x - 0.08, yy - 0.08)], Stroke::new(2.0, structure));
+            painter.line_segment(
+                [at(x, yy), at(x - 0.08, yy - 0.08)],
+                crate::look::stroke(2.0, structure),
+            );
         }
     };
     let spring = |a: f64, b: f64, y: f64, color: Color32| {
         let pts: Vec<Pos2> = spring_path(a, b, y).into_iter().map(|(x, y)| at(x, y)).collect();
-        painter.line(pts, Stroke::new(2.0, color));
+        painter.line(pts, crate::look::stroke(2.0, color));
     };
     let text = |s: &str, x: f64, y: f64, color: Color32, align: Align2| {
         let job = rich::job(s, color, color, f32::INFINITY);
@@ -611,7 +614,7 @@ fn schematic_ui(ui: &mut egui::Ui, view: &SchematicView, paint: &dyn Fn(&str) ->
     let mass = |xc: f64, y: f64, fill: Color32, label: &str, w: f64| {
         let r = Rect::from_two_pos(at(xc - w / 2.0, y - 0.2), at(xc + w / 2.0, y + 0.2));
         painter.rect_filled(r, 0.0, fill);
-        painter.rect_stroke(r, 0.0, Stroke::new(1.0, structure), egui::StrokeKind::Inside);
+        painter.rect_stroke(r, 0.0, crate::look::stroke(1.0, structure), egui::StrokeKind::Inside);
         text(label, xc, y, crate::controls::text_on(fill), Align2::CENTER_CENTER);
     };
     let _ = &font;

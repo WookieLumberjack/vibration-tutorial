@@ -17,7 +17,7 @@
 use std::collections::HashMap;
 use std::time::Instant;
 
-use eframe::egui::{self, Align2, Color32, Stroke};
+use eframe::egui::{self, Align2, Color32};
 use egui_plot::{PlotBounds, PlotPoint, PlotPoints, Polygon, Text, VLine};
 use serde_json::Value;
 use vib_models::bases::TwoMass;
@@ -130,7 +130,7 @@ fn arrow(pu: &mut egui_plot::PlotUi, tip: [f64; 2], len: f64, color: Color32, wi
                 ]),
             )
             .fill_color(color)
-            .stroke(Stroke::new(1.0, color)),
+            .stroke(crate::look::stroke(1.0, color)),
         );
     }
 }

@@ -19,7 +19,7 @@
 use std::collections::HashMap;
 use std::time::Instant;
 
-use eframe::egui::{self, Align2, Color32, Pos2, Stroke};
+use eframe::egui::{self, Align2, Color32, Pos2};
 use egui_plot::{HLine, LineStyle, MarkerShape, PlotBounds, PlotPoint, PlotPoints, PlotTransform, Text, VLine};
 use serde_json::Value;
 use vib_models::continuum::{End, Kind, ends};
@@ -1139,7 +1139,7 @@ impl ContinuumPage {
         if let At::Point(x, y) = view::pluck_at(&self.state) {
             // where the time strip follows
             let at = response.transform.position_from_point(&PlotPoint::new(x, y));
-            painter.circle_stroke(at, 4.0, egui::Stroke::new(1.5, paint("strong")));
+            painter.circle_stroke(at, 4.0, crate::look::stroke(1.5, paint("strong")));
         }
         rich::tip(response.response.clone(), &self.tip("plate"));
         plots::named(&response.response, PLATE_NAME);
@@ -1209,7 +1209,7 @@ impl ContinuumPage {
             }
         }
         // the nodal lines: u = 0 by marching squares over the grid's cells
-        let stroke = Stroke::new(2.0, paint("strong"));
+        let stroke = crate::look::stroke(2.0, paint("strong"));
         let cross = |a: (f64, f64, f64), b: (f64, f64, f64)| -> (f64, f64) {
             let t = a.2 / (a.2 - b.2);
             (a.0 + t * (b.0 - a.0), a.1 + t * (b.1 - a.1))
@@ -1246,11 +1246,11 @@ impl ContinuumPage {
         } else {
             vec![at(0.0, 0.0), at(pv.a, 0.0), at(pv.a, pv.b), at(0.0, pv.b), at(0.0, 0.0)]
         };
-        painter.add(egui::Shape::line(outline, Stroke::new(1.5, paint("muted"))));
+        painter.add(egui::Shape::line(outline, crate::look::stroke(1.5, paint("muted"))));
         let force = paint("force");
         if let Some((x, y)) = pv.drive {
             let p = at(x, y);
-            let s = Stroke::new(2.5, force);
+            let s = crate::look::stroke(2.5, force);
             painter.line_segment([p - egui::vec2(8.0, 0.0), p + egui::vec2(8.0, 0.0)], s);
             painter.line_segment([p - egui::vec2(0.0, 8.0), p + egui::vec2(0.0, 8.0)], s);
         }

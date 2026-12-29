@@ -1020,7 +1020,7 @@ impl MeasurementsPage {
         };
         painter.add(egui::Shape::line(
             ring(1.25 * r_, (0.0, 0.0), 96),
-            Stroke::new(2.0, structure),
+            crate::look::stroke(2.0, structure),
         ));
         let unit = |deg: f64| {
             let a = deg.to_radians();
@@ -1030,7 +1030,7 @@ impl MeasurementsPage {
             let n = unit(*p);
             painter.line_segment(
                 [at(1.25 * r_ * n.0, 1.25 * r_ * n.1), at(1.6 * r_ * n.0, 1.6 * r_ * n.1)],
-                Stroke::new(4.0, strong),
+                crate::look::stroke(4.0, strong),
             );
             painter.text(
                 at(1.85 * r_ * n.0, 1.85 * r_ * n.1),
@@ -1047,7 +1047,7 @@ impl MeasurementsPage {
                 at(1.25 * r_ * k.0, 1.25 * r_ * k.1),
                 at(1.45 * r_ * k.0, 1.45 * r_ * k.1),
             ],
-            Stroke::new(5.0, muted),
+            crate::look::stroke(5.0, muted),
         );
         painter.text(
             at(1.66 * r_ * k.0, 1.66 * r_ * k.1 - 0.08 * r_),
@@ -1058,23 +1058,23 @@ impl MeasurementsPage {
         );
         let orbit: Vec<Pos2> = e.orbit.iter().map(|p| at(p[0], p[1])).collect();
         if orbit.len() > 1 {
-            painter.add(egui::Shape::line(orbit.clone(), Stroke::new(1.5, m0)));
+            painter.add(egui::Shape::line(orbit.clone(), crate::look::stroke(1.5, m0)));
         }
         let c = e.orbit.last().map_or((0.0, 0.0), |p| (p[0], p[1]));
         painter.circle_filled(at(c.0, c.1), 4.0, m0);
         let rho = SHAFT * r_;
-        painter.add(egui::Shape::line(ring(rho, c, 48), Stroke::new(2.0, structure)));
+        painter.add(egui::Shape::line(ring(rho, c, 48), crate::look::stroke(2.0, structure)));
         let cut = (e.mark.cos(), e.mark.sin());
         painter.line_segment(
             [
                 at(c.0 + 0.7 * rho * cut.0, c.1 + 0.7 * rho * cut.1),
                 at(c.0 + rho * cut.0, c.1 + rho * cut.1),
             ],
-            Stroke::new(4.0, strong),
+            crate::look::stroke(4.0, strong),
         );
         let on_rim = |a: f64| at(c.0 + rho * a.cos(), c.1 + rho * a.sin());
         if let Some(h) = e.high {
-            painter.circle_stroke(on_rim(h), 6.0, Stroke::new(2.5, m0));
+            painter.circle_stroke(on_rim(h), 6.0, crate::look::stroke(2.5, m0));
         }
         if let Some(h) = e.heavy {
             painter.circle_filled(on_rim(h), 5.0, force);
@@ -1102,13 +1102,13 @@ impl MeasurementsPage {
             let p = Pos2::new(x, y);
             match shape {
                 0 => {
-                    painter.line_segment([p - vec2(6.0, 0.0), p + vec2(6.0, 0.0)], Stroke::new(4.0, *col));
+                    painter.line_segment([p - vec2(6.0, 0.0), p + vec2(6.0, 0.0)], crate::look::stroke(4.0, *col));
                 }
                 1 => {
                     painter.circle_filled(p, 4.0, *col);
                 }
                 2 => {
-                    painter.circle_stroke(p, 5.0, Stroke::new(2.0, *col));
+                    painter.circle_stroke(p, 5.0, crate::look::stroke(2.0, *col));
                 }
                 _ => {
                     painter.add(egui::Shape::convex_polygon(

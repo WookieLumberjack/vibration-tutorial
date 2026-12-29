@@ -18,7 +18,7 @@
 use std::collections::HashMap;
 use std::time::Instant;
 
-use eframe::egui::{self, Align2, Color32, FontId, Sense, Stroke, pos2, vec2};
+use eframe::egui::{self, Align2, Color32, FontId, Sense, pos2, vec2};
 use egui_plot::VLine;
 use serde_json::Value;
 use vib_models::deriving_trials::{
@@ -1189,7 +1189,7 @@ fn matrices_ui(ui: &mut egui::Ui, named: &[(&'static str, M2)]) {
                 painter.text(pos2(rect.left(), mid), Align2::LEFT_CENTER, &label, font.clone(), color);
                 let (left, right) = (rect.left() + lw + 2.0, rect.right() - 4.0);
                 let (top, bottom) = (rect.top() + 1.0, rect.bottom() - 1.0);
-                let stroke = Stroke::new(1.2, color);
+                let stroke = crate::look::stroke(1.2, color);
                 for (x, tick) in [(left, 4.0), (right, -4.0)] {
                     painter.line_segment([pos2(x, top), pos2(x, bottom)], stroke);
                     painter.line_segment([pos2(x, top), pos2(x + tick, top)], stroke);

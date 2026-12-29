@@ -660,7 +660,7 @@ fn schematic_ui(ui: &mut egui::Ui, view: &SchematicView, paint: &dyn Fn(&str) ->
         crate::shown::record("label", &rich::plain(s));
         painter.galley(pos, galley, color);
     };
-    painter.line_segment([at(0.0, -0.35), at(0.0, 0.35)], Stroke::new(4.0, structure));
+    painter.line_segment([at(0.0, -0.35), at(0.0, 0.35)], crate::look::stroke(4.0, structure));
     for band in &view.bands {
         let color = paint(&band.role);
         let r = Rect::from_two_pos(at(band.x0, band.y0), at(band.x1, band.y1));
@@ -672,7 +672,12 @@ fn schematic_ui(ui: &mut egui::Ui, view: &SchematicView, paint: &dyn Fn(&str) ->
             r.left_bottom(),
             r.left_top(),
         ];
-        painter.extend(egui::Shape::dashed_line(&corners, Stroke::new(1.5, color), 6.0, 4.0));
+        painter.extend(egui::Shape::dashed_line(
+            &corners,
+            crate::look::stroke(1.5, color),
+            6.0,
+            4.0,
+        ));
         if band.above {
             text(&band.label, band.x0, band.y1, color, Align2::LEFT_BOTTOM);
         } else {
@@ -686,7 +691,7 @@ fn schematic_ui(ui: &mut egui::Ui, view: &SchematicView, paint: &dyn Fn(&str) ->
             .into_iter()
             .map(|(x, y)| at(x, y))
             .collect();
-        painter.line(pts, Stroke::new(2.0, paint(&view.springs[i])));
+        painter.line(pts, crate::look::stroke(2.0, paint(&view.springs[i])));
         right_prev = xc + MASS_WIDTH / 2.0;
         let master = view.boundary.contains(&i);
         let fill = paint(&format!("mass.{i}"));
@@ -695,7 +700,7 @@ fn schematic_ui(ui: &mut egui::Ui, view: &SchematicView, paint: &dyn Fn(&str) ->
         painter.rect_stroke(
             r,
             0.0,
-            Stroke::new(if master { 4.0 } else { 1.0 }, structure),
+            crate::look::stroke(if master { 4.0 } else { 1.0 }, structure),
             egui::StrokeKind::Middle,
         );
         text(
@@ -714,7 +719,7 @@ fn schematic_ui(ui: &mut egui::Ui, view: &SchematicView, paint: &dyn Fn(&str) ->
     let force = paint("force");
     let y = 0.28;
     let (a, b) = (at(n + MASS_WIDTH / 2.0, y), at(n + 0.6, y));
-    painter.line_segment([a, Pos2::new(b.x - 10.0, b.y)], Stroke::new(3.0, force));
+    painter.line_segment([a, Pos2::new(b.x - 10.0, b.y)], crate::look::stroke(3.0, force));
     painter.add(egui::Shape::convex_polygon(
         vec![b, Pos2::new(b.x - 12.0, b.y - 5.0), Pos2::new(b.x - 12.0, b.y + 5.0)],
         force,
