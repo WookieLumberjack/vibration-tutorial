@@ -49,7 +49,7 @@ def test_the_log_is_cut_by_its_marks_and_summarized(tmp_path):
     assert failed == ["failed Rotor stability: full rub: no trial 'Full rub'"]
     rows = egui_timings.table(egui_timings.scenarios(["rub"]), frames)
     assert rows[2] == (
-        "| Rotor stability: partial rub | 62.5 | 3.0 / 4.8 | 1.0 / 1.9 | 1.2 / 1.6 | 2.0 / 3.8 | 0% | 0.75× of 1× |"
+        "| Rotor stability: partial rub | 62.5 | 3.0 / 4.8 | 1.0 / 1.9 | 1.2 / 1.6 | 2.0 / 3.8 | 11.0 / 11.0 | 0% | 0.75× of 1× |"
     )
     assert rows[3].startswith("| Rotor stability: full rub | 0 frames")
 
