@@ -2,9 +2,10 @@
 //! what it holds): each state's setup, its modes, table and note both ways, the Frequency response tab and
 //! friction's curves, the strip chart's curves and rows, the energy, a release, the stride and the clock; and the
 //! Damping tab through landed values, a changed chain and the curves. Texts exactly; numbers to RTOL of the largest
-//! in their array (a lone number, of itself or 1).
+//! in their array (a lone number, of itself or 1), through `helpers::near` on the fixture's own nodes, so
+//! `VIB_BLESS=1 cargo test -p vib-models sim_views` rewrites what moved (#950 decision 11).
 
-use crate::helpers::golden;
+use crate::helpers::{fixture, near};
 use faer::c64;
 use serde_json::{Value, json};
 use vib_models::chain::ChainSystem;
@@ -58,24 +59,20 @@ fn same_number(f: f64, w: f64, scale: f64) -> bool {
     }
 }
 
+/// `found` against the fixture's node `want`: its numbers through `near` (an array to RTOL of its largest, a lone
+/// number of itself or 1), so a bless can write them; the rest exactly, key by key of `want`.
 fn same(found: &Value, want: &Value, path: &str) {
     let (mut fw, mut ww) = (Vec::new(), Vec::new());
     if matches!(want, Value::Array(_)) && leaves(want, &mut ww) {
         assert!(leaves(found, &mut fw), "{path}: not numbers: {found}");
-        assert_eq!(fw.len(), ww.len(), "{path}: lengths");
-        let scale = ww
-            .iter()
-            .filter(|w| w.is_finite())
-            .fold(0.0f64, |m, w| m.max(w.abs()))
-            .max(1e-300);
-        for (i, (f, w)) in fw.iter().zip(&ww).enumerate() {
-            assert!(same_number(*f, *w, scale), "{path}[{i}]: {f} against {w} (of {scale})");
-        }
+        near(path, &fw, want, RTOL);
         return;
     }
     if let Some(w) = number(want) {
         let f = number(found).unwrap_or_else(|| panic!("{path}: {found} against {w}"));
-        assert!(same_number(f, w, w.abs().max(1.0)), "{path}: {f} against {w}");
+        if !same_number(f, w, w.abs().max(1.0)) {
+            near(path, &[f], want, RTOL); // fails, or under VIB_BLESS writes f
+        }
         return;
     }
     match want {
@@ -205,7 +202,7 @@ fn damping_plain(v: &DampingView) -> Value {
 
 #[test]
 fn every_state_s_panels() {
-    let f = golden("sim_views.json");
+    let f = fixture("sim_views.json");
     for (name, c) in f["cases"].as_object().unwrap() {
         if c.get("state").is_none() {
             continue;
@@ -236,13 +233,15 @@ fn every_state_s_panels() {
             "stride": [store_stride(1e-4, 6.0, &force), store_stride(1e-3, 6.0, &force)],
         });
         let back = state_of(&system, &force, &t);
-        let mut want_back = c["read_back"].clone();
-        let found_back = plain_trial(&back);
+        let want_back = &c["read_back"];
+        let mut found_back = plain_trial(&back);
         for k in ["name", "note", "predict"] {
-            want_back.as_object_mut().unwrap().remove(k);
+            if let Some(text) = want_back.get(k) {
+                found_back[k] = text.clone(); // the texts aren't the read-back's to make
+            }
         }
-        same(&found_back, &want_back, &format!("{name}.read_back"));
-        found["read_back"] = c["read_back"].clone(); // compared above, less the texts
+        same(&found_back, want_back, &format!("{name}.read_back"));
+        found["read_back"] = want_back.clone(); // compared above
         if let Some(args) = &frf.friction {
             let (fr, curves) = friction_view(args);
             found["friction"] = json!({"freqs": nums(&every(&fr, EVERY)), "curves": frf_plain(&curves)});
@@ -278,7 +277,7 @@ fn every_state_s_panels() {
 
 #[test]
 fn the_damping_tab_clock_and_drive() {
-    let f = golden("sim_views.json");
+    let f = fixture("sim_views.json");
     let tab = &f["cases"]["damping tab"];
     let base = ChainSystem::uniform(4, 1.0, 400.0, 2.0).unwrap();
     let mut sweeps = Sweeps::default();
