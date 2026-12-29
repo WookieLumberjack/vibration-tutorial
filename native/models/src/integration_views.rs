@@ -34,7 +34,7 @@ pub fn ratios() -> Vec<f64> {
 /// The page's state (`IntegrationTrial`): the oscillator, the step as steps a period of the first mode, the start,
 /// the force, the two schemes, HHT-α's α, the tab and whether the theory's curves show.
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default, deny_unknown_fields))]
 pub struct IntegrationTrial {
     pub per_period: f64,
     pub mass: f64,

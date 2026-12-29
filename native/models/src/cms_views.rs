@@ -68,7 +68,7 @@ pub fn chain(n: usize, floating: bool) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
 
 /// The page's state (`CmsTrial`): a chain (for the Simulation page) and how this page cuts and reduces it.
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default, deny_unknown_fields))]
 pub struct CmsTrial {
     pub name: String,
     pub note: String,

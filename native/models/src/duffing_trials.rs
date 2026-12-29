@@ -40,7 +40,7 @@ pub fn grips() -> [Grip; 3] {
 /// The page's settings, as a trial sets them; a trial also starts the run its way: a sweep (`sweep`), a pluck from
 /// `pluck_mm`, or a hand putting the mass on harmonic balance's upper branch (`upper`).
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default, deny_unknown_fields))]
 pub struct DuffingState {
     pub name: String,
     pub note: String,

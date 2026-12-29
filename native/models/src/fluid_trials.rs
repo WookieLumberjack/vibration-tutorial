@@ -39,7 +39,7 @@ pub fn body_tab(body: Kind) -> usize {
 /// The page's settings, as a trial sets them; a trial also starts the run its way: the body (the cylinder or the
 /// structure) let go from `pluck_mm`, the surface at the far wall from `tap_mm`, or the drive from rest.
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default, deny_unknown_fields))]
 pub struct FluidState {
     pub name: String,
     pub note: String,

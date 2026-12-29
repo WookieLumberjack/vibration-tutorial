@@ -26,7 +26,7 @@ pub const TRIP: f64 = 0.5e-3;
 
 /// The page's state, and a trial (see the module).
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default, deny_unknown_fields))]
 pub struct DiagnosticsTrial {
     pub name: String,
     pub note: String,

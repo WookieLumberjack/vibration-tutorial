@@ -40,7 +40,7 @@ pub fn short(model: Model) -> &'static str {
 
 /// The page's state (`SdofTrial`), its prediction kept by the page beside it.
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default, deny_unknown_fields))]
 pub struct SdofTrial {
     pub name: String,
     pub note: String,

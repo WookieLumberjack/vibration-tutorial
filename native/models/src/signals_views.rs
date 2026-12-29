@@ -79,7 +79,7 @@ crate::plain_by_name!(Start, [Start::Settled, Start::Run]);
 /// scaled, the close-up, the tab and how a trial sets it going (None: at rest, waiting for Start). The overlap is
 /// in percent.
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default, deny_unknown_fields))]
 pub struct SignalsState {
     pub mass: f64,
     pub stiffness: f64,

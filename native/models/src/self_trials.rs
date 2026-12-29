@@ -54,7 +54,7 @@ pub fn grips() -> [Grip; 4] {
 
 /// The page's settings, as a trial sets them; a trial also lets the body go from `start_mm` off rest and runs.
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default, deny_unknown_fields))]
 pub struct SelfState {
     pub name: String,
     pub note: String,
@@ -63,7 +63,8 @@ pub struct SelfState {
     pub mass: Option<f64>,      // kg (a section's per meter)
     pub stiffness: Option<f64>, // N/m (the wing's plunge spring)
     pub damping: Option<f64>,   // N·s/m
-    pub static_mu: f64,         // the belt's μ_s
+    #[cfg_attr(feature = "serde", serde(rename = "static"))] // the Python's name, a Rust keyword
+    pub static_mu: f64, // the belt's μ_s
     pub kinetic: f64,           // μ_k
     pub side: f64,              // m: the square section's D
     pub diameter: f64,          // m: the cylinder's D

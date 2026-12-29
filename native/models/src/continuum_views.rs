@@ -151,7 +151,7 @@ pub const RIGHT_ENDS: [End; 4] = LEFT_ENDS;
 /// The page's state (`ContinuumState`). Lengths in m, the material in SI; `length` is a plate's side a, or a
 /// circular plate's radius.
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default, deny_unknown_fields))]
 pub struct ContinuumState {
     pub medium: Medium,
     pub length: f64,

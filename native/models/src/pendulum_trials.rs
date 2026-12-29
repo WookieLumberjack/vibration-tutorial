@@ -14,7 +14,7 @@ pub const MIN_PIVOT: f64 = 0.02;
 /// The page's state: the pendulum, the angle it's plucked from (°; 0: it hangs at rest, as the page opens),
 /// whether the Period tab shows its theory, and the tab.
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize), serde(default, deny_unknown_fields))]
 pub struct PendulumTrial {
     pub name: String,
     pub note: String,
