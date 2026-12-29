@@ -18,7 +18,8 @@ run.
 
 A scenario's label is the one the Python app's timings gave the same run, so old reports line up. The egui app's
 paint is what eframe reports of a frame's CPU time less the app's own update: egui's tessellation and the wgpu
-calls; the GPU's own time and the wait on the display aren't in it (they show in the frame rate).
+calls; the GPU's own time and the wait on the display aren't in it. They're in the Rest column, each frame's interval
+less its work and paint, with the wait for the 60 fps cap (#950 P3-2: a software renderer's present is there).
 
 With `--startup`, the app's start-up is timed too, cold then warm (`--startup <file>`: to its first painted frame,
 since the process began and since the launch).
@@ -158,8 +159,8 @@ def asked(frames: list[dict[str, str]]) -> float:
 def table(picked: list[dict], frames: dict[str, list[dict[str, str]]]) -> list[str]:
     """A line per scenario, in `frame_report.summarize`'s columns."""
     lines = [
-        "| Scenario | fps | Work | Step | Draw | Paint | Late | Sim speed |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Scenario | fps | Work | Step | Draw | Paint | Rest | Late | Sim speed |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for s in picked:
         got = frames.get(s["label"], [])
@@ -211,7 +212,8 @@ def main() -> int:
         "",
         "Work and paint: median / 95th percentile per frame (ms); late: frames over 25 ms after the last. Step and"
         " draw split the work: stepping the model, and drawing the page (its views and the shapes egui lays out);"
-        " paint: egui's tessellation and the wgpu calls.",
+        " paint: egui's tessellation and the wgpu calls; rest: the frame's interval less its work and paint, the"
+        " present (the CPU's, under a software renderer) and any wait for the 60 fps cap or the display.",
         "",
         *table(picked, frames),
         "",
