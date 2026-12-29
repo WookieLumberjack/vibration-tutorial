@@ -201,8 +201,8 @@ if (typeof document !== "undefined") (function () {
 
   // A symbol's popover (#915): its meaning and units from the page's notation rows, and a link to the glossary.
   // Shown while the pointer is over the symbol or the popover, by a click (a touch), or while the symbol has the
-  // keyboard's focus (N-4: Tab reaches each); Escape or a click away closes it. Without the script, its title says
-  // it.
+  // keyboard's focus; Escape or a click away closes it. Without the script, its title says it. Tab reaches a
+  // symbol's first use in each section (#950 N3-2: each use was a stop, 3,420 over the notes), the rest by pointer.
   function symbols() {
     var data = document.getElementById("symbols");
     if (!data) return;
@@ -228,9 +228,12 @@ if (typeof document !== "undefined") (function () {
       abbr.setAttribute("aria-describedby", "sym-tip");
     }
     function later() { clearTimeout(timer); timer = setTimeout(hide, 250); }
-    document.querySelectorAll("abbr.sym").forEach(function (abbr) {
+    var seen = {};
+    document.querySelectorAll("h2, abbr.sym").forEach(function (abbr) {
+      if (abbr.tagName === "H2") { seen = {}; return; } // a new section
       abbr.removeAttribute("title"); // the popover says it
-      abbr.tabIndex = 0;
+      if (!seen[abbr.dataset.sym]) abbr.tabIndex = 0;
+      seen[abbr.dataset.sym] = true;
       abbr.addEventListener("focus", function () { clearTimeout(timer); show(abbr); });
       abbr.addEventListener("blur", function (e) { if (!(tip && tip.contains(e.relatedTarget))) later(); });
       abbr.addEventListener("mouseenter", function () { clearTimeout(timer); show(abbr); });

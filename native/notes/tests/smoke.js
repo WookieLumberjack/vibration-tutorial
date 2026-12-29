@@ -45,6 +45,16 @@ window.addEventListener("load", function () {
     symbol.focus();
     var tip = document.querySelector(".sym-tip");
     ok(symbol.tabIndex === 0 && tip && /glossary\.html/.test(tip.innerHTML), "a symbol's popover on keyboard focus");
+    var seen = {}, section = 0, firsts = 0, uses = 0, right = true;
+    document.querySelectorAll("h2, abbr.sym").forEach(function (e) {
+      if (e.tagName === "H2") { section++; return; }
+      var key = section + " " + e.dataset.sym, first = !seen[key];
+      seen[key] = true;
+      uses++;
+      if (first) firsts++;
+      if ((e.tabIndex === 0) !== first) right = false;
+    });
+    ok(right && firsts < uses, "Tab reaches a symbol's first use in each section only (" + firsts + " of " + uses + ")");
 
     var input = document.querySelector(".search input"), list = document.querySelector(".search-results");
     input.value = "transmissibility";
