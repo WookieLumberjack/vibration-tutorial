@@ -305,6 +305,7 @@ impl<'a> Still<'a> {
         let grey = GREY.get();
         let outer = LEGEND.replace(self.legend);
         let outer_kept = KEPT.replace(keep.then(Vec::new));
+        let outer_whole = WHOLE.replace(keep && !(self.legend && !holding && action.is_none()));
         let outer_extent = EXTENT.replace(Some([
             f64::INFINITY,
             f64::NEG_INFINITY,
@@ -359,6 +360,7 @@ impl<'a> Still<'a> {
         }
         LEGEND.set(outer);
         let kept = KEPT.replace(outer_kept).unwrap_or_default();
+        WHOLE.set(outer_whole);
         let extent = match EXTENT.replace(outer_extent) {
             Some(e) if e[0] <= e[1] => Extent::Spans(e),
             _ => Extent::Empty,
@@ -495,6 +497,9 @@ thread_local! {
     static LEGEND: Cell<bool> = const { Cell::new(false) };
     /// The series the plot being drawn has drawn, while it keeps them.
     static KEPT: RefCell<Option<Vec<Held>>> = const { RefCell::new(None) };
+    /// Whether this frame's plot keeps its series whole (a Hold, a copy or a save asked of it), not only thinned for
+    /// its legend's corner.
+    static WHOLE: Cell<bool> = const { Cell::new(false) };
     /// Series built outside any plot, for the next one shown to take (`Still::show`; cleared by `frame_start`).
     static PENDING: RefCell<Vec<Held>> = const { RefCell::new(Vec::new()) };
     /// Whether this frame's plots copy their curves into held ones (`hold_next`, then `frame_start`).
@@ -535,15 +540,21 @@ pub fn frame_start(grey: Color32) {
 }
 
 fn keep(name: &str, points: &[[f64; 2]], line: bool, color: Color32) {
-    let held = || Held {
+    // whole for a Hold, a copy or a save; for the legend's corner alone, thinned, as a long record kept every frame
+    // was copied whole and every segment of it walked (#950 P3-6); built before its plot, whole (its plot's ask unknown)
+    let held = |whole: bool| Held {
         name: name.to_string(),
-        points: points.to_vec(),
+        points: if whole {
+            points.to_vec()
+        } else {
+            thinned(points, LEGEND_POINTS)
+        },
         line,
         color,
     };
     let Some(mut e) = EXTENT.get() else {
         // built before its plot's `show` (a page building its lines first, then showing them): the next plot takes it
-        PENDING.with(|p| p.borrow_mut().push(held()));
+        PENDING.with(|p| p.borrow_mut().push(held(true)));
         return;
     };
     for [x, y] in points {
@@ -552,7 +563,7 @@ fn keep(name: &str, points: &[[f64; 2]], line: bool, color: Color32) {
     EXTENT.set(Some(e));
     KEPT.with(|k| {
         if let Some(kept) = k.borrow_mut().as_mut() {
-            kept.push(held());
+            kept.push(held(WHOLE.get()));
         }
     });
 }
@@ -1083,6 +1094,17 @@ pub const MOST_POINTS: usize = 8192;
 pub fn decimated(pts: Vec<[f64; 2]>, most: usize) -> Vec<[f64; 2]> {
     if pts.len() <= most || most < 8 {
         return pts;
+    }
+    thinned(&pts, most)
+}
+
+/// The most points of a series kept to place its plot's legend: its 4 px cells, a few to each across a wide plot.
+const LEGEND_POINTS: usize = 2048;
+
+/// `decimated` from a borrowed series: copied as it is if it's no longer than `most`.
+fn thinned(pts: &[[f64; 2]], most: usize) -> Vec<[f64; 2]> {
+    if pts.len() <= most || most < 8 {
+        return pts.to_vec();
     }
     let runs = (most - 2) / 4;
     let size = pts.len().div_ceil(runs);
@@ -1705,5 +1727,29 @@ mod tests {
         assert!(x0 < -0.9999 && x1 > 0.9999 && thin.len() <= MOST_POINTS);
         // a short line is left as it is
         assert_eq!(decimated(pts[..100].to_vec(), MOST_POINTS), pts[..100].to_vec());
+    }
+
+    #[test]
+    fn a_series_kept_for_its_legend_alone_is_thinned() {
+        // #950 P3-6: a legend plot kept its series every frame, every point copied; only a Hold, a copy or a save
+        // needs them whole
+        let pts: Vec<[f64; 2]> = (0..100_000).map(|i| [i as f64, (i as f64 * 0.01).sin()]).collect();
+        let kept = |whole: bool| {
+            EXTENT.set(Some([
+                f64::INFINITY,
+                f64::NEG_INFINITY,
+                f64::INFINITY,
+                f64::NEG_INFINITY,
+            ]));
+            KEPT.replace(Some(Vec::new()));
+            WHOLE.set(whole);
+            keep("x", &pts, true, Color32::RED);
+            let held = KEPT.replace(None).unwrap();
+            EXTENT.set(None);
+            WHOLE.set(false);
+            held[0].points.len()
+        };
+        assert!(kept(false) <= LEGEND_POINTS, "{}", kept(false));
+        assert_eq!(kept(true), pts.len());
     }
 }
