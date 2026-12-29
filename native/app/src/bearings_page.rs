@@ -1020,7 +1020,7 @@ impl Page for BearingsPage {
             .default_size(420.0)
             .size_range(320.0..=640.0)
             .show(ui, |ui| {
-                egui::ScrollArea::vertical()
+                egui::ScrollArea::both()
                     .auto_shrink(false)
                     .show(ui, |ui| self.tabs(ui, &paint));
             });

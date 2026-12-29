@@ -57,6 +57,14 @@ enum Side {
 /// B7: on a wide screen a page's 640–720 px held the tabs narrow); at 1280 px the page's limit is the wider.
 pub const RIGHT_SHARE: f32 = 0.45;
 
+/// The least width a page's center keeps in a window narrower than 1280 px (down to the 960 px minimum): the side
+/// panes give way to it, down to their own least (#950 U3-7). The left pane leaves `CENTER_MIN` and a right pane's usual least beside it.
+pub const CENTER_MIN: f32 = 320.0;
+const RIGHT_LEAST: f32 = 320.0;
+/// The window width the pages are laid out for (`tests/narrow.rs` checks every page at it): from it up the panes
+/// keep the widths the pages give them.
+const LAID_OUT_FOR: f32 = 1280.0;
+
 /// A page's side pane: egui's `Panel`, folded away at the levels that fold its side.
 pub struct Pane {
     panel: egui::Panel,
@@ -126,7 +134,17 @@ impl Pane {
         let mut panel = self.panel;
         if let Some(range) = self.range {
             let widest = Self::widest_at(self.side, range.max, ui.ctx().content_rect().width());
-            panel = panel.size_range(range.min..=widest);
+            // in a window narrower than the 1280 px the layouts are made for, no wider than leaves the center its
+            // least (the left pane shows first)
+            let leaves = if ui.ctx().content_rect().width() >= LAID_OUT_FOR {
+                f32::INFINITY
+            } else {
+                match self.side {
+                    Side::Left => ui.available_width() - CENTER_MIN - RIGHT_LEAST,
+                    Side::Right => ui.available_width() - CENTER_MIN,
+                }
+            };
+            panel = panel.size_range(range.min..=widest.min(leaves).max(range.min));
         }
         Some(panel.show(ui, add_contents))
     }
@@ -141,9 +159,19 @@ pub fn rest(ui: &Ui, below: f32, min: f32) -> f32 {
     (ui.available_height() - below - ui.spacing().item_spacing.y).max(min)
 }
 
-/// A page's center: egui's `CentralPanel`, its contents measured (`measured`).
+/// A page's center: egui's `CentralPanel`, its contents measured (`measured`), in a scroll area: in a short window
+/// (down to the 960 × 600 minimum) the plots keep their least height (`rest`'s `min`) and what's under them scrolls
+/// into view rather than being cut off, and a table wider than the center scrolls across (#950 U3-7). Its contents get the visible height to fill, so a tall window
+/// shows no scroll bar.
 pub fn center<R>(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
-    egui::CentralPanel::default().show(ui, |ui| measured(ui, add_contents))
+    egui::CentralPanel::default().show(ui, |ui| {
+        crate::shown::record("center width", &format!("{:.0}", ui.available_width()));
+        egui::ScrollArea::both()
+            .id_salt("center")
+            .auto_shrink([false, false])
+            .show(ui, |ui| measured(ui, add_contents))
+            .inner
+    })
 }
 
 /// `add_contents`, the height it left empty under it recorded for the tests (`shown`, as "center gap"): a page's

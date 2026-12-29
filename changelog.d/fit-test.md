@@ -1,0 +1,1 @@
+- In a small window (down to the 960 × 600 minimum) nothing is cut off: the middle pane scrolls, a right pane's wide table or plot scrolls across, and the side panes give the middle at least 320 px where they can (the Frame builder's was 180 px); Vibro-acoustics' σ tip draws "⟨v²⟩" instead of boxes (#950).
