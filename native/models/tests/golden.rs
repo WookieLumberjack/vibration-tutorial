@@ -261,7 +261,7 @@ fn trial(v: &Value) -> SdofTrial {
     };
     SdofTrial {
         name: v["name"].as_str().unwrap().into(),
-        note: v["note"].as_str().unwrap().into(),
+        note: v["note"].as_str().unwrap_or_default().into(), // a fixture leaves a trial's note out (#950 decision 12)
         mass: number(&v["mass"]),
         stiffness: number(&v["stiffness"]),
         damping: number(&v["damping"]),
