@@ -6,7 +6,8 @@ rather than a copy kept by hand:
 - `course.json`: the groups and their pages in the course's order (`links.COURSE`): each page's attribute, its
   tab title, what it's about, the earlier pages it builds on (`links.builds_on`) and its goals (`links.goals_of`:
   each a trial's number from 1, a problem's key and the goal's text), which the first-visit strip shows; and each
-  group's recap (`links.GROUP_RECAPS`), shown once the group is done.
+  group's recap (`links.GROUP_RECAPS`), shown once the group is done; and the shorter paths through it
+  (`links.PATHS`: each a name, what it covers and its pages in the course's order).
 - `themes.json`: every theme (`style.THEMES`), each field as `style.Theme` holds it: a color `#rrggbb`, a palette a
   list, `energy` a mapping, `block_tints` keyed `"b|i"`, and `null` where the Light theme keeps the platform's own
   widget colors; and `method`, the roles the theme works out for the methods of component mode synthesis
@@ -50,6 +51,7 @@ def course() -> dict[str, Any]:
             {"name": group, "recap": links.GROUP_RECAPS[group], "pages": [_page(a, t, about) for a, t, about in pages]}
             for group, pages in links.COURSE
         ],
+        "paths": [{"name": name, "about": about, "pages": list(pages)} for name, about, pages in links.PATHS],
     }
 
 

@@ -1,6 +1,6 @@
 //! What the shell shares with the Python app, read from `native/data/` (`course/native_data.py` writes it, and
-//! `tests/test_native_data.py` keeps it current): the course's pages in order, the themes and the keys. The files
-//! are built into the binary.
+//! `tests/test_native_data.py` keeps it current): the course's pages in order and its paths, the themes and the
+//! keys. The files are built into the binary.
 
 use serde::Deserialize;
 use serde_json::{Map, Value};
@@ -42,9 +42,20 @@ pub struct Group {
     pub pages: Vec<PageInfo>,
 }
 
+/// A shorter path through the course (`links.PATHS`): every page its pages build on, in the course's order.
+#[derive(Clone, Debug, Deserialize)]
+pub struct CoursePath {
+    pub name: String,
+    /// What it covers, plain text ("one mass, isolation, …").
+    pub about: String,
+    /// Its pages, by attribute.
+    pub pages: Vec<String>,
+}
+
 #[derive(Deserialize)]
 struct CourseFile {
     groups: Vec<Group>,
+    paths: Vec<CoursePath>,
 }
 
 /// The course's groups, their pages in order (`links.COURSE`).
@@ -57,6 +68,13 @@ pub fn course() -> Vec<Group> {
         p.title = p.title.replace("&&", "&");
     }
     groups
+}
+
+/// The course's shorter paths (`links.PATHS`), as *Start here* in the first page's notes lists them (#950 C3-7).
+pub fn paths() -> Vec<CoursePath> {
+    serde_json::from_str::<CourseFile>(COURSE)
+        .expect("native/data/course.json is the export's")
+        .paths
 }
 
 /// A theme as `style.Theme` holds it: its fields by name (`null` where Light keeps the platform's widget colors).
