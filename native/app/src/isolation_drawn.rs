@@ -465,7 +465,12 @@ impl IsolationView {
             let (text, at, align) = match name {
                 "mass" => (&self.labels[0], to((mx0, my1)), Align2::LEFT_BOTTOM),
                 "deflection_mm" => (&self.labels[1], pos2(p.x - gap, p.y), Align2::RIGHT_CENTER),
-                _ => (&self.labels[2], pos2(p.x + gap, p.y), Align2::LEFT_CENTER),
+                // under δ's, left of the mount: to the damper's right it ran into the other mount (#950 A11)
+                _ => {
+                    let spring = to((spot.0 - 2.0 * LEG, spot.1));
+                    let line = painter.layout_no_wrap("ζ".into(), font.clone(), paint.muted).size().y;
+                    (&self.labels[2], pos2(spring.x - gap, p.y + line), Align2::RIGHT_CENTER)
+                }
             };
             crate::shown::record("label", text);
             painter.text(at, align, text, font.clone(), paint.muted);

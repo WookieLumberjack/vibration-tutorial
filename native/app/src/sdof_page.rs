@@ -1034,6 +1034,16 @@ impl SdofPage {
             )
             .legend()
             .show(ui, |p| {
+                // y follows this run's loop: another law's, at this amplitude, may be many times its size and
+                // flattened it (#950 A11); theirs run off the top and bottom instead
+                let reach = l
+                    .live
+                    .y
+                    .iter()
+                    .fold(0.0f64, |m, v| if v.is_finite() { m.max(v.abs()) } else { m });
+                if reach > 0.0 {
+                    crate::plots::bounds_y(p, -1.3 * reach..=1.3 * reach);
+                }
                 // every law in the legend, drawn or not, as the Python's items
                 let none = Curve::empty();
                 for m in Model::ALL {

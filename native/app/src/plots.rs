@@ -908,6 +908,8 @@ const GRID_FULL_PX: f64 = 20.0;
 const GRID_RANGE_PX: f64 = 60.0;
 /// A tick label's width as pyqtgraph measures it (`QPainter.boundingRect` in the app's 9 pt Plex): 7.19 px a figure
 /// or minus sign, 3.25 px a point, 4.78 px a hyphen.
+const TICK_GAP_PX: f64 = 6.0; // the least room between two tick numbers
+
 fn text_px(text: &str) -> f64 {
     text.chars()
         .map(|c| match c {
@@ -1027,6 +1029,21 @@ fn pyqtgraph_ticks(input: GridInput, axis: Axis, scale: f64, labeled: &Cell<Labe
         if !crowded && !minors.is_empty() {
             decided.step = steps[1];
         }
+    }
+    // on a plot too small for even its major numbers, every other one, and so on, until they clear each other
+    // ("-40-20 0 20 40" on a small plane; #950 A11)
+    for _ in 0..4 {
+        let step = decided.step;
+        if step.is_nan() || step <= 0.0 {
+            break;
+        }
+        let widest = ((lo / step).ceil() as i64..=(hi / step).floor() as i64)
+            .map(|k| room(k as f64 * step, step))
+            .fold(0.0, f64::max);
+        if step * px >= widest + TICK_GAP_PX {
+            break;
+        }
+        decided.step = 2.0 * step;
     }
     labeled.set(decided);
     levels

@@ -39,7 +39,7 @@ fn every_control_is_named_and_it_opens_at_rest() {
         "Wave",
         "Height F",
         "Frequency f₀",
-        "f₀ = fₙ /",
+        "Harmonic on fₙ:",
         "Switch the wave on",
         "Trial",
         "Speed",

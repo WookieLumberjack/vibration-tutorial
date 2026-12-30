@@ -247,7 +247,7 @@ wave's power 89.7 % in its 3rd harmonic; the hammer blows' 2.03 mm).
 |---|---|---|
 | Oscillator: Mass m, Stiffness k, Damping c; fₙ, Tₙ, ζ, ω_d and the static deflection under them | the same (`forcing_views::info`) | ported |
 | A force: Kind; Force F or Impulse I; Length T or Rise time T for the kinds that have one; Apply, and Let go while a push is held | the same | ported |
-| A periodic force: Wave; Height F or Each blow I; Frequency f₀, greyed while tuned; f₀ = fₙ / n (off, 1 to 9); Duty d for pulses; Switch the wave on | the same (`controls::action_toggle`) | ported |
+| A periodic force: Wave; Height F or Each blow I; Frequency f₀, greyed while tuned; f₀ = fₙ / n (off, 1 to 9); Duty d for pulses; Switch the wave on | the same (`controls::action_toggle`), the tuning box named Harmonic on fₙ | ported |
 | A box changed as it runs changes the mass (or the wave) live, the change marked | the same (`LiveForcing::set_params`, `set_wave`) | ported |
 | Things to try: the combo, its note, ◂ ▸; predictions after play, a Placement on the displacement's plot | the same | ported |
 | Speed (0.1× to 5×) and the clock | the same | ported |
