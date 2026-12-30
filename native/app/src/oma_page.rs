@@ -23,6 +23,7 @@
 //! the accelerometers, peaks and poles picked, Fit now, the scrub, predictions after play, Defaults, a practice
 //! setup, following the chain).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -927,20 +928,20 @@ impl OmaPage {
             .show(ui, |p| {
                 p.set_plot_bounds_x(sv.span.0..=sv.span.1);
                 if let Some((lo, hi)) = y {
-                    p.set_plot_bounds_y(lo..=hi);
+                    crate::plots::bounds_y(p, lo..=hi);
                 }
                 for m in &sv.marks {
                     p.vline(
                         VLine::new("change", *m)
                             .color(paint("grey"))
-                            .style(LineStyle::Dashed { length: 6.0 }),
+                            .styled(LineStyle::Dashed { length: 6.0 }),
                     );
                 }
                 if let Some(at) = sv.record_from {
                     p.vline(
                         VLine::new("", at)
                             .color(paint("muted"))
-                            .style(LineStyle::Dotted { spacing: 3.0 }),
+                            .styled(LineStyle::Dotted { spacing: 3.0 }),
                     );
                 }
                 for (curve, role) in &sv.signals {
@@ -1001,7 +1002,7 @@ impl OmaPage {
             .legend()
             .show(ui, |p| {
                 p.set_plot_bounds_x(sv.band.0..=sv.band.1);
-                p.set_plot_bounds_y(lo..=hi);
+                crate::plots::bounds_y(p, lo..=hi);
                 for ((curve, _), c) in sv.bells.iter().zip(&roles) {
                     p.line(line("", curve, *c, 0.0, ly).fill(lo as f32).fill_alpha(80.0 / 255.0));
                 }
@@ -1014,7 +1015,7 @@ impl OmaPage {
                     p.vline(
                         VLine::new("", *f)
                             .color(muted)
-                            .style(LineStyle::Dotted { spacing: 3.0 }),
+                            .styled(LineStyle::Dotted { spacing: 3.0 }),
                     );
                     let label = (k + 1).to_string();
                     crate::shown::record("label", &label);
@@ -1149,14 +1150,14 @@ impl OmaPage {
                 if let Some(d) = diagram {
                     let pad = 0.02 * (d.band.1 - d.band.0);
                     p.set_plot_bounds_x(d.band.0 - pad..=d.band.1 + pad);
-                    p.set_plot_bounds_y(-0.02 * (d.top + 1) as f64..=1.02 * (d.top + 1) as f64);
+                    crate::plots::bounds_y(p, -0.02 * (d.top + 1) as f64..=1.02 * (d.top + 1) as f64);
                     p.line(line("", &d.indicator, paint("grey"), 1.0, lin));
                     for (r, f) in view.exact.iter().enumerate() {
                         if d.band.0 <= *f && *f <= d.band.1 {
                             p.vline(
                                 VLine::new("", *f)
                                     .color(paint(&format!("mode.{}", r % 8)))
-                                    .style(LineStyle::Dotted { spacing: 3.0 }),
+                                    .styled(LineStyle::Dotted { spacing: 3.0 }),
                             );
                         }
                     }

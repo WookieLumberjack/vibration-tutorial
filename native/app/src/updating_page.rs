@@ -23,6 +23,7 @@
 //! Update bringing it into step, the handles, the sensors and measuring, the updating's settings, the trials and
 //! predictions after play, Reset and Defaults, a practice setup, following the chain).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -817,13 +818,13 @@ impl UpdatingPage {
             .show(ui, |p| {
                 p.set_plot_bounds_x(tv.span.0..=tv.span.1);
                 if let Some((lo, hi)) = y {
-                    p.set_plot_bounds_y(lo..=hi);
+                    crate::plots::bounds_y(p, lo..=hi);
                 }
                 for m in &tv.marks {
                     p.vline(
                         VLine::new("", *m)
                             .color(paint("grey"))
-                            .style(LineStyle::Dashed { length: 6.0 }),
+                            .styled(LineStyle::Dashed { length: 6.0 }),
                     );
                 }
                 p.line(line("structure", &tv.structure, paint("strong"), 2.0, lin));
@@ -945,7 +946,7 @@ impl UpdatingPage {
             .y_unprefixed()
             .show(ui, |p| {
                 p.set_plot_bounds_x(-0.6..=(found as f64 - 0.4));
-                p.set_plot_bounds_y(-span..=span);
+                crate::plots::bounds_y(p, -span..=span);
                 p.hline(HLine::new("", 0.0).color(paint("faint")).width(1.0));
                 p.bar_chart(BarChart::new("", bars).allow_hover(false));
             });
@@ -1005,7 +1006,7 @@ impl UpdatingPage {
             .x_names(&names)
             .show(ui, |p| {
                 p.set_plot_bounds_x(-0.6..=(n as f64 - 0.4));
-                p.set_plot_bounds_y(low..=1.005);
+                crate::plots::bounds_y(p, low..=1.005);
                 p.bar_chart(BarChart::new("", bars).allow_hover(false));
             });
         rich::tip(response.response, &tip);
@@ -1046,14 +1047,14 @@ impl UpdatingPage {
             .show(ui, |p| {
                 p.set_plot_bounds_x(0.0..=presses);
                 if !uv.factors.is_empty() {
-                    p.set_plot_bounds_y((lo - pad)..=(hi + pad));
+                    crate::plots::bounds_y(p, (lo - pad)..=(hi + pad));
                 }
                 p.hline(HLine::new("", 1.0).color(paint("faint")).width(1.0));
                 for l in &uv.factors {
                     let c = paint(&l.role);
                     let drawn = match l.kind.as_str() {
                         "m" => dashed(&l.name, &l.curve, c, 2.0, lin),
-                        "c" => line(&l.name, &l.curve, c, 2.0, lin).style(LineStyle::Dotted { spacing: 4.0 }),
+                        "c" => line(&l.name, &l.curve, c, 2.0, lin).styled(LineStyle::Dotted { spacing: 4.0 }),
                         _ => line(&l.name, &l.curve, c, 2.0, lin),
                     };
                     p.line(drawn);

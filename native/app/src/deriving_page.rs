@@ -15,6 +15,7 @@
 //! Working on it: `tests/deriving_page.rs` runs it headless (both systems plucked and gripped, a change keeping the
 //! momenta, the constraint forces, every control named).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -863,7 +864,7 @@ impl DerivingPage {
                 p.vline(
                     VLine::new("change", *m)
                         .color(paint("faint"))
-                        .style(egui_plot::LineStyle::Dashed { length: 5.0 }),
+                        .styled(egui_plot::LineStyle::Dashed { length: 5.0 }),
                 );
             }
             if let Some(s) = scrub_at {

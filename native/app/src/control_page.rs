@@ -22,6 +22,7 @@
 //! grips, a dwell and a sweep, a pole dragged, the trials and predictions after play, Reset and Defaults, a practice
 //! setup, following the chain).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -926,19 +927,19 @@ impl ControlPage {
                 p.set_plot_bounds_x(tv.span.0..=tv.span.1);
                 let range = if plot == 0 { y } else { fy };
                 if let Some((lo, hi)) = range {
-                    p.set_plot_bounds_y(lo..=hi);
+                    crate::plots::bounds_y(p, lo..=hi);
                 }
                 for m in &tv.marks {
                     p.vline(
                         VLine::new("", *m)
                             .color(paint("grey"))
-                            .style(LineStyle::Dashed { length: 6.0 }),
+                            .styled(LineStyle::Dashed { length: 6.0 }),
                     );
                 }
                 if plot == 0 {
                     p.line(
                         line("sensor's mass", &tv.sensor, paint("strong"), 1.5, lin)
-                            .style(LineStyle::Dashed { length: 6.0 }),
+                            .styled(LineStyle::Dashed { length: 6.0 }),
                     );
                     p.line(line("watched mass", &tv.watched, paint("mass.0"), 2.0, lin));
                 } else {
@@ -949,7 +950,7 @@ impl ControlPage {
                                 HLine::new("", sign * tv.limit)
                                     .color(paint("grey"))
                                     .width(1.0)
-                                    .style(LineStyle::Dotted { spacing: 4.0 }),
+                                    .styled(LineStyle::Dotted { spacing: 4.0 }),
                             );
                         }
                     }
@@ -1017,13 +1018,13 @@ impl ControlPage {
             .legend()
             .show(ui, |p| {
                 p.set_plot_bounds_x(dv.x_range.0.log10()..=dv.x_range.1.log10());
-                p.set_plot_bounds_y(dv.y_range.0..=dv.y_range.1);
+                crate::plots::bounds_y(p, dv.y_range.0..=dv.y_range.1);
                 p.hline(HLine::new("", 0.0).color(paint("grey")).width(1.0));
                 p.vline(
                     VLine::new("", dv.gain.log10())
                         .color(paint("force"))
                         .width(1.5)
-                        .style(LineStyle::Dashed { length: 6.0 }),
+                        .styled(LineStyle::Dashed { length: 6.0 }),
                 );
                 for (r, c) in dv.exact.iter().enumerate() {
                     let color = paint(&format!("mode.{}", r % COLORS));
@@ -1065,7 +1066,7 @@ impl ControlPage {
             .y_unprefixed()
             .show(ui, |p| {
                 p.set_plot_bounds_x(lv.x_range.0 - pad_x..=lv.x_range.1 + pad_x);
-                p.set_plot_bounds_y(lv.y_range.0 - pad_y..=lv.y_range.1 + pad_y);
+                crate::plots::bounds_y(p, lv.y_range.0 - pad_y..=lv.y_range.1 + pad_y);
                 p.vline(VLine::new("", 0.0).color(paint("grey")).width(1.0));
                 if lv.whole {
                     p.points(dots("", &lv.path, paint("faint"), 1.5, true, lin));
@@ -1187,13 +1188,13 @@ impl ControlPage {
                     VLine::new("", rv.hz.max(1e-6).log10())
                         .color(paint("force"))
                         .width(1.5)
-                        .style(LineStyle::Dashed { length: 6.0 }),
+                        .styled(LineStyle::Dashed { length: 6.0 }),
                 );
                 for (i, (c, name)) in rv.exact.iter().enumerate() {
                     let l = match i {
-                        0 => line(name, c, paint("strong"), 1.5, ll).style(LineStyle::Dashed { length: 6.0 }),
+                        0 => line(name, c, paint("strong"), 1.5, ll).styled(LineStyle::Dashed { length: 6.0 }),
                         1 => line(name, c, paint("mass.0"), 1.5, ll),
-                        _ => line(name, c, paint("mass.1"), 1.5, ll).style(LineStyle::Dotted { spacing: 4.0 }),
+                        _ => line(name, c, paint("mass.1"), 1.5, ll).styled(LineStyle::Dotted { spacing: 4.0 }),
                     };
                     p.line(l);
                 }

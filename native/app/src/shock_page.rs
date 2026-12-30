@@ -22,6 +22,7 @@
 //! shot, a floor's handle and a click on a reed, the mount and bearings, the tabs, the trials and predictions after
 //! play, Reset and Defaults, a practice setup, following the chain).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -638,13 +639,13 @@ impl ShockPage {
         .show(ui, |p| {
             p.set_plot_bounds_x(tv.span.0..=tv.span.1);
             if let Some((lo, hi)) = y {
-                p.set_plot_bounds_y(lo..=hi);
+                crate::plots::bounds_y(p, lo..=hi);
             }
             for m in &marks {
                 p.vline(
                     VLine::new("", *m)
                         .color(paint("grey"))
-                        .style(LineStyle::Dashed { length: 6.0 }),
+                        .styled(LineStyle::Dashed { length: 6.0 }),
                 );
             }
             p.line(line("", &tv.table, paint("grey"), 1.5, lin));
@@ -687,7 +688,7 @@ impl ShockPage {
                             VLine::new("", m.log10())
                                 .color(paint("mass.0"))
                                 .width(1.2)
-                                .style(LineStyle::Dotted { spacing: 4.0 }),
+                                .styled(LineStyle::Dotted { spacing: 4.0 }),
                         );
                     }
                 }
@@ -765,7 +766,7 @@ impl ShockPage {
             .legend()
             .show(ui, |p| {
                 p.set_plot_bounds_x(x[0].log10()..=x[x.len() - 1].log10());
-                p.set_plot_bounds_y((lo / 2.0).log10()..=(hi * 2.0).log10());
+                crate::plots::bounds_y(p, (lo / 2.0).log10()..=(hi * 2.0).log10());
                 if four_way {
                     p.line(line("maximax", &sv.pseudo_velocity, paint("strong"), 2.5, logs));
                 } else {
@@ -775,7 +776,7 @@ impl ShockPage {
                         HLine::new("", sv.peak.log10())
                             .color(paint("grey"))
                             .width(1.5)
-                            .style(LineStyle::Dashed { length: 6.0 }),
+                            .styled(LineStyle::Dashed { length: 6.0 }),
                     );
                 }
                 if split {
@@ -833,8 +834,16 @@ impl ShockPage {
             .legend()
             .show(ui, |p| {
                 p.set_plot_bounds_x(0.4..=(n + 0.6));
-                p.set_plot_bounds_y(0.0..=top.max(1e-12));
-                p.bar_chart(BarChart::new("the run", bars).allow_hover(false));
+                crate::plots::bounds_y(p, 0.0..=top.max(1e-12));
+                crate::plots::listed(
+                    "the run",
+                    force,
+                    crate::plots::Look::Dots {
+                        radius: 4.0,
+                        filled: true,
+                    },
+                );
+                p.bar_chart(BarChart::new("the run", bars).color(force).allow_hover(false));
                 p.line(line("from the spectrum", &bv.rule, paint("strong"), 2.0, lin));
                 p.points(dots("", &bv.rule, paint("strong"), 3.5, true, lin));
             });
@@ -915,7 +924,7 @@ impl ShockPage {
             .legend()
             .show(ui, |p| {
                 p.set_plot_bounds_x(0.0..=4.0);
-                p.set_plot_bounds_y(0.0..=(top * 1.1).max(1e-12));
+                crate::plots::bounds_y(p, 0.0..=(top * 1.1).max(1e-12));
                 p.line(line("design", &dv.target, paint("strong"), 2.5, lin));
                 p.line(dashed("records' mean", &dv.mean, paint("mass.0"), 1.5, lin));
                 p.points(dots("the building's modes", &dv.modes, paint("force"), 5.0, true, lin));

@@ -15,6 +15,7 @@
 //! Working on it: `tests/bases_page.rs` runs it headless (plucked, gripped, the arrows dragged and snapped, the rail
 //! built by hand, every control named).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -598,7 +599,8 @@ impl BasesPage {
                 }
                 for (k, (l, at)) in modes.into_iter().enumerate() {
                     pu.line(
-                        crate::plots::drawn_line(seg(l), grey, 1.5).style(egui_plot::LineStyle::Dashed { length: 6.0 }),
+                        crate::plots::drawn_line(seg(l), grey, 1.5)
+                            .styled(egui_plot::LineStyle::Dashed { length: 6.0 }),
                     );
                     let name = format!("mode {}", k + 1);
                     crate::shown::record("label", &name);
@@ -614,7 +616,7 @@ impl BasesPage {
                 for piece in parallelogram {
                     pu.line(
                         crate::plots::drawn_line(seg(piece), muted, 1.0)
-                            .style(egui_plot::LineStyle::Dashed { length: 4.0 }),
+                            .styled(egui_plot::LineStyle::Dashed { length: 4.0 }),
                     );
                 }
                 for (i, tip) in tips.iter().enumerate() {
@@ -732,7 +734,7 @@ impl BasesPage {
                     p.vline(
                         VLine::new("change", *m)
                             .color(faint)
-                            .style(egui_plot::LineStyle::Dashed { length: 5.0 }),
+                            .styled(egui_plot::LineStyle::Dashed { length: 5.0 }),
                     );
                 }
                 if let Some(s) = scrub_at {
@@ -901,7 +903,7 @@ impl BasesPage {
             .show(ui, move |p| {
                 p.set_plot_bounds_x(-0.5..=(n.max(2) as f64 - 0.5));
                 if let Some((a, b)) = shown {
-                    p.set_plot_bounds_y(a..=b);
+                    crate::plots::bounds_y(p, a..=b);
                 }
                 for (pts, c) in rects {
                     if pts.iter().all(|q| q[1].is_finite()) {
@@ -1025,7 +1027,7 @@ impl BasesPage {
                         HLine::new("", *level)
                             .color(grey)
                             .width(1.0)
-                            .style(egui_plot::LineStyle::Dotted { spacing: 4.0 }),
+                            .styled(egui_plot::LineStyle::Dotted { spacing: 4.0 }),
                     );
                 }
                 for a in &vv.mode_angles {
@@ -1033,7 +1035,7 @@ impl BasesPage {
                         VLine::new("", *a)
                             .color(grey)
                             .width(1.0)
-                            .style(egui_plot::LineStyle::Dashed { length: 6.0 }),
+                            .styled(egui_plot::LineStyle::Dashed { length: 6.0 }),
                     );
                 }
                 if let Some(a) = vv.now {

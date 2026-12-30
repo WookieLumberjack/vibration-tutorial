@@ -24,6 +24,7 @@
 //! the live changes and the friction box, the modes and their poles picked, the scrub, predictions after play,
 //! Defaults, a practice setup, following the chain).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -862,7 +863,7 @@ impl ModalTestPage {
                         p.vline(
                             VLine::new("change", *m)
                                 .color(paint("grey"))
-                                .style(LineStyle::Dashed { length: 6.0 }),
+                                .styled(LineStyle::Dashed { length: 6.0 }),
                         );
                     }
                     p.line(line("", curve, color, 1.0, lin));
@@ -1063,33 +1064,33 @@ impl ModalTestPage {
             .legend()
             .show(ui, |p| {
                 p.set_plot_bounds_x(fv.band.0..=fv.band.1);
-                p.set_plot_bounds_y(lo..=hi);
+                crate::plots::bounds_y(p, lo..=hi);
                 for f in &fv.modes {
                     p.vline(
                         VLine::new("", *f)
                             .color(faint)
-                            .style(LineStyle::Dotted { spacing: 3.0 }),
+                            .styled(LineStyle::Dotted { spacing: 3.0 }),
                     );
                 }
                 p.line(dashed("exact", &fv.exact, paint("strong"), 1.5, ly));
                 p.line(line("measured", &fv.estimate, paint("mass.0"), 1.5, ly));
                 // in the legend from the start, as the Python's: drawn once the modes are in
                 p.line(
-                    line("the modes' fit", &fv.fit, paint("fit"), 1.5, ly).style(LineStyle::Dotted { spacing: 5.0 }),
+                    line("the modes' fit", &fv.fit, paint("fit"), 1.5, ly).styled(LineStyle::Dotted { spacing: 5.0 }),
                 );
             });
         rich::tip(response.response, &frf_tip);
         let lin = (false, false);
         let response = still(ui, "phase", (2.0 * parts).max(70.0), "Frequency (Hz)", "Phase (°)").show(ui, |p| {
             p.set_plot_bounds_x(fv.band.0..=fv.band.1);
-            p.set_plot_bounds_y(-185.0..=185.0);
+            crate::plots::bounds_y(p, -185.0..=185.0);
             p.line(dashed("", &fv.exact_phase, paint("strong"), 1.5, lin));
             p.line(line("", &fv.phase, paint("mass.0"), 1.5, lin));
         });
         rich::tip(response.response, &frf_tip);
         let response = still(ui, "coherence", (2.0 * parts).max(70.0), "Frequency (Hz)", "Coherence").show(ui, |p| {
             p.set_plot_bounds_x(fv.band.0..=fv.band.1);
-            p.set_plot_bounds_y(0.0..=1.05);
+            crate::plots::bounds_y(p, 0.0..=1.05);
             p.line(line("", &fv.coherence, paint("mass.0"), 1.5, lin));
         });
         rich::tip(response.response, &frf_tip);
@@ -1195,7 +1196,7 @@ impl ModalTestPage {
                 .with(|p| p.data_aspect(1.0))
                 .show(ui, |p| {
                     p.set_plot_bounds_x(-1.2..=1.2);
-                    p.set_plot_bounds_y(-1.2..=1.2);
+                    crate::plots::bounds_y(p, -1.2..=1.2);
                     p.line(dashed("", &sv.line, paint("grey"), 1.0, lin));
                     p.points(dots("", &sv.exact, paint("strong"), 5.5, false, lin));
                     p.points(dots("", &sv.found, paint("mass.0"), 3.0, true, lin));
@@ -1238,14 +1239,14 @@ impl ModalTestPage {
                 if let Some(sv) = sv {
                     let pad = 0.02 * (sv.band.1 - sv.band.0);
                     p.set_plot_bounds_x(sv.band.0 - pad..=sv.band.1 + pad);
-                    p.set_plot_bounds_y(-0.02 * sv.top as f64..=1.02 * (sv.top + 1) as f64);
+                    crate::plots::bounds_y(p, -0.02 * sv.top as f64..=1.02 * (sv.top + 1) as f64);
                     p.line(line("", &sv.indicator, paint("grey"), 1.0, lin));
                     for (r, f) in mv.exact_hz.iter().enumerate() {
                         if sv.band.0 <= *f && *f <= sv.band.1 {
                             p.vline(
                                 VLine::new("", *f)
                                     .color(paint(&format!("mode.{}", r % 8)))
-                                    .style(LineStyle::Dotted { spacing: 3.0 }),
+                                    .styled(LineStyle::Dotted { spacing: 3.0 }),
                             );
                         }
                     }

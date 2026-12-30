@@ -16,6 +16,7 @@
 //! peak, a wave's harmonics, the convolution, a pluck, the grips, a trial's prediction after play, Defaults, every
 //! control named).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -726,7 +727,7 @@ impl ForcingPage {
                 p.vline(
                     VLine::new("change", *m)
                         .color(paint("faint"))
-                        .style(egui_plot::LineStyle::Dashed { length: 5.0 }),
+                        .styled(egui_plot::LineStyle::Dashed { length: 5.0 }),
                 );
             }
             if let Some(s) = scrub_at {
@@ -741,7 +742,7 @@ impl ForcingPage {
         let response = plot.show(ui, |p| {
             p.set_plot_bounds_x(x0..=x1);
             if let Some((lo, hi)) = placing {
-                p.set_plot_bounds_y(lo..=hi); // the curve hidden while the reader guesses
+                crate::plots::bounds_y(p, lo..=hi); // the curve hidden while the reader guesses
             } else {
                 p.line(line("x", &x, paint("mass.0"), 1.0, lin));
             }
@@ -751,7 +752,7 @@ impl ForcingPage {
                     HLine::new("your guess", g)
                         .color(paint("fit"))
                         .width(2.0)
-                        .style(egui_plot::LineStyle::Dashed { length: 8.0 }),
+                        .styled(egui_plot::LineStyle::Dashed { length: 8.0 }),
                 );
             }
             (p.pointer_coordinate(), p.response().dragged() || p.response().clicked())
@@ -851,7 +852,7 @@ impl ForcingPage {
                 p.set_plot_bounds_x(a..=b);
             }
             if flat {
-                p.set_plot_bounds_y(0.0..=1.0); // in m/s, the line along the bottom, as the Python's
+                crate::plots::bounds_y(p, 0.0..=1.0); // in m/s, the line along the bottom, as the Python's
             }
             p.line(
                 line("", &v.product, paint("mass.1"), 1.5, lin)
@@ -933,7 +934,7 @@ impl ForcingPage {
                 VLine::new("", v.natural_hz)
                     .color(paint("faint"))
                     .width(1.0)
-                    .style(egui_plot::LineStyle::Dotted { spacing: 3.0 }),
+                    .styled(egui_plot::LineStyle::Dotted { spacing: 3.0 }),
             );
         };
         let stem_lines = |p: &mut egui_plot::PlotUi, c: &Curve, role: &str| {

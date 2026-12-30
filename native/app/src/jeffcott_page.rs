@@ -14,6 +14,7 @@
 //! Working on it: `tests/jeffcott_page.rs` runs it headless (a trial, a box changed, a tap landing its rings, the
 //! Bode points, balancing by hand, Defaults, every control named).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -611,7 +612,7 @@ impl JeffcottPage {
                     p.vline(
                         VLine::new("change", *m)
                             .color(paint("faint"))
-                            .style(egui_plot::LineStyle::Dashed { length: 5.0 }),
+                            .styled(egui_plot::LineStyle::Dashed { length: 5.0 }),
                     );
                 }
                 if let Some(s) = scrub_at {
@@ -836,17 +837,17 @@ impl JeffcottPage {
             .show(ui, |p| {
                 let pad = 0.02;
                 p.set_plot_bounds_x((-pad * top)..=(top * (1.0 + pad)));
-                p.set_plot_bounds_y((-pad * hz_top)..=(hz_top * (1.0 + pad)));
+                crate::plots::bounds_y(p, (-pad * hz_top)..=(hz_top * (1.0 + pad)));
                 p.line(
                     crate::plots::line_of("", vec![[0.0, 0.0], [top, top / 60.0]], paint("muted"), 1.0)
-                        .style(egui_plot::LineStyle::Dashed { length: 6.0 })
+                        .styled(egui_plot::LineStyle::Dashed { length: 6.0 })
                         .allow_hover(false),
                 );
                 p.vline(
                     VLine::new("", rpm_now)
                         .color(strong)
                         .width(1.0)
-                        .style(egui_plot::LineStyle::Dotted { spacing: 4.0 }),
+                        .styled(egui_plot::LineStyle::Dotted { spacing: 4.0 }),
                 );
                 if let Some(k) = &known {
                     let modes = k.branches_hz.first().map_or(0, Vec::len);
@@ -860,7 +861,7 @@ impl JeffcottPage {
                                     let mut l =
                                         crate::plots::line_of("", std::mem::take(run), c, 1.5).allow_hover(false);
                                     if dashed {
-                                        l = l.style(egui_plot::LineStyle::Dashed { length: 6.0 });
+                                        l = l.styled(egui_plot::LineStyle::Dashed { length: 6.0 });
                                     }
                                     p.line(l);
                                 }

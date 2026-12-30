@@ -17,6 +17,7 @@
 //! Working on it: `tests/coupling_page.rs` runs it headless (every trial, a split, a mode picked from its row, each
 //! tab, Defaults, a practice design, every control named).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Sense, Vec2};
@@ -676,8 +677,8 @@ fn styled(c: &ViewCurve, paint: &dyn Fn(&str) -> Color32) -> egui_plot::Line<'st
         (true, true),
     );
     match c.style {
-        "dash" => l.style(LineStyle::Dashed { length: 6.0 }),
-        "dot" => l.width(c.width as f32 * 0.5).style(LineStyle::Dotted { spacing: 4.0 }),
+        "dash" => l.styled(LineStyle::Dashed { length: 6.0 }),
+        "dot" => l.width(c.width as f32 * 0.5).styled(LineStyle::Dotted { spacing: 4.0 }),
         _ => l,
     }
 }
@@ -706,7 +707,7 @@ fn veering_ui(ui: &mut egui::Ui, view: &VeeringView, paint: &dyn Fn(&str) -> Col
     .legend_top_left()
     .show(ui, move |p| {
         p.set_plot_bounds_x(xr.0..=xr.1);
-        p.set_plot_bounds_y(yr.0..=yr.1);
+        crate::plots::bounds_y(p, yr.0..=yr.1);
         for l in lines {
             p.line(l);
         }
@@ -812,12 +813,12 @@ fn shapes_ui(ui: &mut egui::Ui, panels: &[ShapePanel], theta: f64, paint: &dyn F
             .y_unprefixed()
             .show(ui, move |p| {
                 p.set_plot_bounds_x(-pad..=n as f64 + pad);
-                p.set_plot_bounds_y(-1.15..=1.6);
+                crate::plots::bounds_y(p, -1.15..=1.6);
                 p.vline(
                     VLine::new("", split_at)
                         .color(grey)
                         .width(1.0)
-                        .style(LineStyle::Dashed { length: 6.0 }),
+                        .styled(LineStyle::Dashed { length: 6.0 }),
                 );
                 p.text(
                     Text::new("", egui_plot::PlotPoint::new(split_at, -1.15 + 0.08 * 2.75), "split")
@@ -858,7 +859,7 @@ fn frf_ui(ui: &mut egui::Ui, view: &FrfView, paint: &dyn Fn(&str) -> Color32) {
                     VLine::new("", *x)
                         .color(grey)
                         .width(1.0)
-                        .style(LineStyle::Dotted { spacing: 4.0 }),
+                        .styled(LineStyle::Dotted { spacing: 4.0 }),
                 );
             }
         });

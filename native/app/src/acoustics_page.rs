@@ -22,6 +22,7 @@
 //! Working on it: `tests/acoustics_page.rs` (every control named, a point landing, a sweep, the shaker dragged, the
 //! tabs, the trials and predictions after play, Reset and Defaults, a practice setup).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -659,13 +660,13 @@ impl AcousticsPage {
         let top = if top > 0.0 { 1.1 * top } else { 1e-3 };
         let response = still(ui, "acoustics trace", height, "Time (s)", "Velocity (m/s)").show(ui, |p| {
             p.set_plot_bounds_x(tv.span.0..=tv.span.1);
-            p.set_plot_bounds_y(0.0..=top);
+            crate::plots::bounds_y(p, 0.0..=top);
             for m in tv.marks.iter().filter(|m| **m >= tv.span.0) {
                 p.vline(
                     VLine::new("", *m)
                         .color(paint("faint"))
                         .width(1.0)
-                        .style(LineStyle::Dashed { length: 6.0 }),
+                        .styled(LineStyle::Dashed { length: 6.0 }),
                 );
             }
             p.line(line("", &amplitude, paint("mass.0"), 1.5, lin));
@@ -674,7 +675,7 @@ impl AcousticsPage {
                     VLine::new("", s)
                         .color(paint("faint"))
                         .width(1.2)
-                        .style(LineStyle::Dashed { length: 6.0 }),
+                        .styled(LineStyle::Dashed { length: 6.0 }),
                 );
             }
         });
@@ -751,7 +752,7 @@ fn drive_line(f: f64, paint: &dyn Fn(&str) -> Color32) -> VLine {
     VLine::new("", f.log10())
         .color(paint("force"))
         .width(1.2)
-        .style(LineStyle::Dashed { length: 6.0 })
+        .styled(LineStyle::Dashed { length: 6.0 })
 }
 
 fn radiation_tab(ui: &mut egui::Ui, rv: &RadiationView, paint: &dyn Fn(&str) -> Color32, tips: &[String; 5]) {
@@ -761,7 +762,7 @@ fn radiation_tab(ui: &mut egui::Ui, rv: &RadiationView, paint: &dyn Fn(&str) -> 
         .legend_bottom_right()
         .show(ui, |p| {
             p.set_plot_bounds_x(freq_bounds());
-            p.set_plot_bounds_y(-4.0..=1.0);
+            crate::plots::bounds_y(p, -4.0..=1.0);
             p.line(dashed(
                 "Maidanik's band average",
                 &rv.maidanik,
@@ -771,7 +772,7 @@ fn radiation_tab(ui: &mut egui::Ui, rv: &RadiationView, paint: &dyn Fn(&str) -> 
             ));
             p.line(
                 line("infinite plate", &rv.infinite, paint("mass.2"), 1.5, logs)
-                    .style(LineStyle::Dotted { spacing: 4.0 }),
+                    .styled(LineStyle::Dotted { spacing: 4.0 }),
             );
             p.points(dots("earlier", &rv.earlier, paint("grey"), 3.5, false, logs));
             p.points(dots("landed", &rv.current, paint("mass.0"), 4.5, true, logs));
@@ -787,7 +788,7 @@ fn radiation_tab(ui: &mut egui::Ui, rv: &RadiationView, paint: &dyn Fn(&str) -> 
         .show(ui, |p| {
             p.set_plot_bounds_x(freq_bounds());
             if let Some(y) = y {
-                p.set_plot_bounds_y(y);
+                crate::plots::bounds_y(p, y);
             }
             p.line(line("bending, k_b", &rv.k_bending, paint("mass.0"), 2.0, logs));
             p.line(dashed("sound, k", &rv.k_sound, paint("strong"), 1.5, logs));
@@ -805,7 +806,7 @@ fn transmission_tab(ui: &mut egui::Ui, tv: &TransmissionView, paint: &dyn Fn(&st
         .legend_top_left()
         .show(ui, |p| {
             p.set_plot_bounds_x(freq_bounds());
-            p.set_plot_bounds_y(0.0..=80.0);
+            crate::plots::bounds_y(p, 0.0..=80.0);
             p.line(dashed(
                 "mass law, straight on",
                 &tv.mass_law,
@@ -821,7 +822,7 @@ fn transmission_tab(ui: &mut egui::Ui, tv: &TransmissionView, paint: &dyn Fn(&st
                 logs,
             ));
             p.line(
-                line("field incidence", &tv.field, paint("grey"), 1.5, logs).style(LineStyle::Dotted { spacing: 4.0 }),
+                line("field incidence", &tv.field, paint("grey"), 1.5, logs).styled(LineStyle::Dotted { spacing: 4.0 }),
             );
             p.points(dots("earlier", &tv.earlier, paint("grey"), 3.5, false, logs));
             p.points(dots(
@@ -852,7 +853,7 @@ fn sea_tab(ui: &mut egui::Ui, sv: &SeaView, paint: &dyn Fn(&str) -> Color32, tip
         .show(ui, |p| {
             p.set_plot_bounds_x(freq_bounds());
             if let Some(y) = y {
-                p.set_plot_bounds_y(y);
+                crate::plots::bounds_y(p, y);
             }
             p.line(line("the panel's η", &eta, paint("energy.dissipated"), 1.5, logs));
             p.line(dashed("ρcσ/ωm″", &sv.eta_rad, paint("strong"), 1.5, logs));
@@ -869,7 +870,7 @@ fn sea_tab(ui: &mut egui::Ui, sv: &SeaView, paint: &dyn Fn(&str) -> Color32, tip
         .show(ui, |p| {
             p.set_plot_bounds_x(freq_bounds());
             if let Some(y) = y {
-                p.set_plot_bounds_y(y);
+                crate::plots::bounds_y(p, y);
             }
             p.line(dashed("SEA: in", &p_inf, paint("force"), 1.5, logs));
             p.line(dashed("SEA: out", &sv.radiated_sea, paint("mass.0"), 1.5, logs));

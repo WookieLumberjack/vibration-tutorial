@@ -21,6 +21,7 @@
 //! by a click, the operating point, the handles, the trials and predictions after play, Reset and Defaults, a
 //! practice setup, following the chain).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -736,13 +737,13 @@ impl PlanningPage {
             .show(ui, |p| {
                 p.set_plot_bounds_x(tv.span.0..=tv.span.1);
                 if let Some((lo, hi)) = y {
-                    p.set_plot_bounds_y(lo..=hi);
+                    crate::plots::bounds_y(p, lo..=hi);
                 }
                 for m in &tv.marks {
                     p.vline(
                         VLine::new("", *m)
                             .color(paint("grey"))
-                            .style(LineStyle::Dashed { length: 6.0 }),
+                            .styled(LineStyle::Dashed { length: 6.0 }),
                     );
                 }
                 p.line(line("reference", &tv.reference, paint("strong"), 2.0, lin));
@@ -791,7 +792,7 @@ impl PlanningPage {
             .legend_top_left()
             .show(ui, |p| {
                 p.set_plot_bounds_x(-0.03 * n as f64..=1.03 * n as f64);
-                p.set_plot_bounds_y(-span..=span);
+                crate::plots::bounds_y(p, -span..=span);
                 if ov.is_empty() {
                     return;
                 }
@@ -799,7 +800,7 @@ impl PlanningPage {
                 p.line(line(&ods_name, &ov.ods, strong, 2.0, lin));
                 p.line(
                     line("a quarter cycle on", &ov.quarter, paint("grey"), 1.5, lin)
-                        .style(LineStyle::Dotted { spacing: 4.0 }),
+                        .styled(LineStyle::Dotted { spacing: 4.0 }),
                 );
                 p.line(dashed(&mode_name, &ov.mode_shape, paint("fit"), 2.0, lin));
                 p.points(dots("", &ov.ods, strong, 3.5, true, lin));
@@ -854,7 +855,7 @@ impl PlanningPage {
             .legend_top_left()
             .show(ui, |p| {
                 p.set_plot_bounds_x(-0.03 * pv.n as f64..=1.03 * pv.n as f64);
-                p.set_plot_bounds_y(-1.1..=1.1);
+                crate::plots::bounds_y(p, -1.1..=1.1);
                 for s in &pv.sensors {
                     p.vline(VLine::new("", *s as f64 + 1.0).color(grey).width(1.0));
                 }
@@ -942,7 +943,7 @@ impl PlanningPage {
                 VLine::new("", freq.log10())
                     .color(paint("force"))
                     .width(1.5)
-                    .style(LineStyle::Dashed { length: 6.0 }),
+                    .styled(LineStyle::Dashed { length: 6.0 }),
             );
             for (i, (x, y)) in dots_now.x.iter().zip(&dots_now.y).enumerate() {
                 p.points(dots(
@@ -981,7 +982,7 @@ impl PlanningPage {
         .x_names(&names)
         .show(ui, |p| {
             p.set_plot_bounds_x(-0.6..=(n as f64 - 0.4));
-            p.set_plot_bounds_y(0.0..=1.05 * top);
+            crate::plots::bounds_y(p, 0.0..=1.05 * top);
             p.bar_chart(BarChart::new("", bars).allow_hover(false));
         });
         named(&response.response, "Share (of the ODS's largest) against Mode");

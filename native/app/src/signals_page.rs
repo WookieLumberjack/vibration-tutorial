@@ -20,6 +20,7 @@
 //! Working on it: `tests/signals_page.rs` (every control named, blocks joining the average, a strike, the grips, a
 //! live change, aliasing and the filter, the spectrogram, predictions after play, Defaults, a practice setup).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -615,7 +616,7 @@ impl SignalsPage {
             .legend()
             .show(ui, |p| {
                 p.set_plot_bounds_x(0.0..=nyquist);
-                p.set_plot_bounds_y(lo..=hi);
+                crate::plots::bounds_y(p, lo..=hi);
                 if let Some((a, b)) = band {
                     let pts = vec![[a, lo], [b, lo], [b, hi], [a, hi]];
                     p.polygon(
@@ -625,7 +626,9 @@ impl SignalsPage {
                     );
                 }
                 p.line(dashed(truth_name, &sv.truth, paint("strong"), 1.5, logs));
-                p.line(line(noise_name, &sv.noise, paint("grey"), 1.5, logs).style(LineStyle::Dotted { spacing: 4.0 }));
+                p.line(
+                    line(noise_name, &sv.noise, paint("grey"), 1.5, logs).styled(LineStyle::Dotted { spacing: 4.0 }),
+                );
                 p.line(line("the analyzer's average", &sv.spectrum, paint("mass.0"), 1.5, logs));
                 p.points(dots(tones_name, &sv.tones, paint("force"), 5.5, false, logs));
             });
@@ -671,9 +674,13 @@ impl SignalsPage {
         .legend()
         .show(ui, |p| {
             p.set_plot_bounds_x(-SPAN..=SPAN);
-            p.set_plot_bounds_y(-120.0..=5.0);
+            crate::plots::bounds_y(p, -120.0..=5.0);
             for x in [-0.5, 0.5] {
-                p.vline(VLine::new("", x).color(faint).style(LineStyle::Dotted { spacing: 3.0 }));
+                p.vline(
+                    VLine::new("", x)
+                        .color(faint)
+                        .styled(LineStyle::Dotted { spacing: 3.0 }),
+                );
             }
             for (i, (c, w)) in wv.kernels.iter().zip(WINDOWS).enumerate() {
                 p.line(line(w.name(), c, colors[i], width(i), lin));
@@ -732,7 +739,7 @@ impl SignalsPage {
             if picture.is_none() {
                 p.set_plot_bounds_x(0.0..=1.0); // pyqtgraph's empty view
             }
-            p.set_plot_bounds_y(0.0..=nyquist);
+            crate::plots::bounds_y(p, 0.0..=nyquist);
         });
         rich::tip(response.response, &self.tip("spectrogram"));
         rich::label(ui, &sg.note, true);
@@ -771,7 +778,7 @@ impl SignalsPage {
             .legend_top_left()
             .show(ui, |p| {
                 p.set_plot_bounds_x(-2.0..=2.0);
-                p.set_plot_bounds_y(-2.0..=2.0);
+                crate::plots::bounds_y(p, -2.0..=2.0);
                 let pts = vec![[-2.0, lo], [2.0, lo], [2.0, hi], [-2.0, hi]];
                 p.polygon(
                     Polygon::new("", PlotPoints::from(pts))
@@ -788,7 +795,7 @@ impl SignalsPage {
             .y_unprefixed()
             .show(ui, |p| {
                 p.set_plot_bounds_x(-2.0..=2.0);
-                p.set_plot_bounds_y(-9.0..=189.0);
+                crate::plots::bounds_y(p, -9.0..=189.0);
                 p.line(line("", &sv.lag, paint("mass.0"), 1.5, (true, false)));
             });
         rich::label(ui, &sv.note, true);

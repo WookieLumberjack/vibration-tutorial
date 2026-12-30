@@ -15,6 +15,7 @@
 //! Working on it: `tests/mounts_page.rs` runs it headless (a mode let go from the table, a pull, the grips, a run up
 //! building the floor force, points landing, every control named).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -900,7 +901,7 @@ impl MountsPage {
                     p.vline(
                         VLine::new("change", *m)
                             .color(paint("faint"))
-                            .style(egui_plot::LineStyle::Dashed { length: 5.0 }),
+                            .styled(egui_plot::LineStyle::Dashed { length: 5.0 }),
                     );
                 }
                 if let Some(s) = scrub_at {
@@ -993,7 +994,7 @@ impl MountsPage {
             .y_unprefixed()
             .show(ui, |p| {
                 p.set_plot_bounds_x(v.x_range.0..=v.x_range.1);
-                p.set_plot_bounds_y(0.0..=v.y_top);
+                crate::plots::bounds_y(p, 0.0..=v.y_top);
                 for piece in pieces(&v.curves) {
                     p.line(line("", &piece, paint("grey"), 1.0, lin));
                 }
@@ -1008,7 +1009,7 @@ impl MountsPage {
                         VLine::new("", v.focus)
                             .color(paint("fit"))
                             .width(1.5)
-                            .style(egui_plot::LineStyle::Dashed { length: 6.0 }),
+                            .styled(egui_plot::LineStyle::Dashed { length: 6.0 }),
                     );
                 }
             });
@@ -1032,12 +1033,12 @@ impl MountsPage {
                 .with(|p| p.data_aspect(1.0))
                 .show(ui, |p| {
                     p.set_plot_bounds_x(-r..=r);
-                    p.set_plot_bounds_y(-r..=r);
+                    crate::plots::bounds_y(p, -r..=r);
                     p.line(line("", &plane.box_, paint("mass.0"), 2.0, lin));
                     for piece in pieces(&plane.lines) {
                         p.line(
                             line("", &piece, paint("grey"), 1.0, lin)
-                                .style(egui_plot::LineStyle::Dotted { spacing: 3.0 }),
+                                .styled(egui_plot::LineStyle::Dotted { spacing: 3.0 }),
                         );
                     }
                     p.points(dots("", &plane.mounts, paint("strong"), 5.0, true, lin).shape(MarkerShape::Square));
@@ -1105,10 +1106,10 @@ impl MountsPage {
             .legend_top_left()
             .show(ui, |p| {
                 p.set_plot_bounds_x(v.rpm_range.0..=v.rpm_range.1);
-                p.set_plot_bounds_y(v.y_range.0..=v.y_range.1);
+                crate::plots::bounds_y(p, v.y_range.0..=v.y_range.1);
                 for piece in pieces(&v.modes) {
                     p.line(
-                        line("", &piece, paint("faint"), 1.0, ly).style(egui_plot::LineStyle::Dotted { spacing: 3.0 }),
+                        line("", &piece, paint("faint"), 1.0, ly).styled(egui_plot::LineStyle::Dotted { spacing: 3.0 }),
                     );
                 }
                 p.line(dashed("bolted down (mₑeΩ²)", &v.rigid, paint("grey"), 1.5, ly));
@@ -1118,7 +1119,7 @@ impl MountsPage {
                     } else {
                         format!("mass.{}", i - 1)
                     };
-                    p.line(line("", c, paint(&role), 1.0, ly).style(egui_plot::LineStyle::Dotted { spacing: 3.0 }));
+                    p.line(line("", c, paint(&role), 1.0, ly).styled(egui_plot::LineStyle::Dotted { spacing: 3.0 }));
                 }
                 for (i, c) in v.mounts.iter().enumerate() {
                     p.line(line(

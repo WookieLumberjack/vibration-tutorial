@@ -19,6 +19,7 @@
 //! Working on it: `tests/fatigue_page.rs` (every control named, it runs and counts, the grips, the tabs, the trials
 //! and predictions after play, the scrub, Reset and Defaults, a practice setup).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -514,7 +515,7 @@ impl FatiguePage {
                 p.vline(
                     VLine::new("", *m)
                         .color(paint("grey"))
-                        .style(LineStyle::Dashed { length: 6.0 }),
+                        .styled(LineStyle::Dashed { length: 6.0 }),
                 );
             }
             p.line(line("", &tv.stress, paint("mass.0"), 1.5, lin));
@@ -523,7 +524,7 @@ impl FatiguePage {
                     HLine::new("", k * tv.sigma)
                         .color(paint("fit"))
                         .width(1.2)
-                        .style(LineStyle::Dashed { length: 6.0 }),
+                        .styled(LineStyle::Dashed { length: 6.0 }),
                 );
             }
             if let Some(s) = scrub_at {
@@ -593,7 +594,7 @@ impl FatiguePage {
         .legend()
         .show(ui, |p| {
             p.set_plot_bounds_x(rv.span.0 - pad..=rv.span.1 + pad);
-            p.set_plot_bounds_y(-top..=top);
+            crate::plots::bounds_y(p, -top..=top);
             p.line(line("reversals read", &rv.reversals, paint("mass.0"), 1.5, lin));
             p.points(dots("", &rv.reversals, paint("mass.0"), 2.5, true, lin));
             p.line(line("a full cycle counted", &pairs(&rv.full), paint("force"), 2.5, lin));
@@ -652,14 +653,14 @@ impl FatiguePage {
             }
             let response = plot.show(ui, |p| {
                 p.set_plot_bounds_x(0.0..=right);
-                p.set_plot_bounds_y(0.0..=(1.05 * top).max(1e-9));
+                crate::plots::bounds_y(p, 0.0..=(1.05 * top).max(1e-9));
                 let (c, r, d) = if legend {
                     ("counted", "Rayleigh (narrow band)", "Dirlik")
                 } else {
                     ("", "", "")
                 };
                 p.line(line(c, &steps(counted), paint("mass.0"), 2.0, lin));
-                p.line(line(r, ray, paint("mass.2"), 1.5, lin).style(LineStyle::Dotted { spacing: 4.0 }));
+                p.line(line(r, ray, paint("mass.2"), 1.5, lin).styled(LineStyle::Dotted { spacing: 4.0 }));
                 p.line(dashed(d, dir, paint("strong"), 1.5, lin));
             });
             named(&response.response, name);
@@ -757,9 +758,9 @@ impl FatiguePage {
         .legend_top_left()
         .show(ui, |p| {
             p.set_plot_bounds_x(-0.02 * right..=1.02 * right);
-            p.set_plot_bounds_y(-0.05 * top..=1.05 * top);
+            crate::plots::bounds_y(p, -0.05 * top..=1.05 * top);
             p.line(
-                line("narrow band", &dv.narrow, paint("mass.2"), 1.5, lin).style(LineStyle::Dotted { spacing: 4.0 }),
+                line("narrow band", &dv.narrow, paint("mass.2"), 1.5, lin).styled(LineStyle::Dotted { spacing: 4.0 }),
             );
             p.line(dashed("Dirlik", &dv.dirlik, paint("strong"), 1.5, lin));
             p.line(line("counted", &dv.counted, paint("mass.0"), 2.0, lin));

@@ -14,6 +14,7 @@
 //! Working on it: `tests/stability_page.rs` runs it headless (a trial, a box changed, a tap landing its ζ, the
 //! trip and the restart, the waterfall, every control named).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -474,7 +475,7 @@ impl StabilityPage {
                     p.vline(
                         VLine::new("change", *m)
                             .color(paint("faint"))
-                            .style(egui_plot::LineStyle::Dashed { length: 5.0 }),
+                            .styled(egui_plot::LineStyle::Dashed { length: 5.0 }),
                     );
                 }
                 if let Some(s) = scrub_at {
@@ -576,13 +577,13 @@ impl StabilityPage {
                 let pad = 0.02;
                 p.set_plot_bounds_x((-pad * top)..=(top * (1.0 + pad)));
                 let span = high - low;
-                p.set_plot_bounds_y((low - pad * span)..=(high + pad * span));
+                crate::plots::bounds_y(p, (low - pad * span)..=(high + pad * span));
                 p.hline(HLine::new("", 0.0).color(paint("muted")).width(1.0));
                 p.vline(
                     VLine::new("", rpm_now)
                         .color(paint("strong"))
                         .width(1.0)
-                        .style(egui_plot::LineStyle::Dotted { spacing: 4.0 }),
+                        .styled(egui_plot::LineStyle::Dotted { spacing: 4.0 }),
                 );
                 if let Some(k) = &known {
                     for j in 0..k.theory_forward.len() {
@@ -598,7 +599,7 @@ impl StabilityPage {
                             if run.len() > 1 {
                                 let mut l = crate::plots::line_of("", std::mem::take(run), c, 1.5);
                                 if dashed {
-                                    l = l.style(egui_plot::LineStyle::Dashed { length: 6.0 });
+                                    l = l.styled(egui_plot::LineStyle::Dashed { length: 6.0 });
                                 }
                                 p.line(l);
                             }
@@ -619,7 +620,7 @@ impl StabilityPage {
                             VLine::new("", at)
                                 .color(paint("force"))
                                 .width(1.5)
-                                .style(egui_plot::LineStyle::Dotted { spacing: 4.0 }),
+                                .styled(egui_plot::LineStyle::Dotted { spacing: 4.0 }),
                         );
                     }
                 }
@@ -700,7 +701,7 @@ impl StabilityPage {
         .show(ui, |p| {
             p.set_plot_bounds_x(-reach..=reach);
             let pad = 0.02 * (y1 - y0);
-            p.set_plot_bounds_y((y0 - pad)..=(y1 + pad));
+            crate::plots::bounds_y(p, (y0 - pad)..=(y1 + pad));
             p.vline(VLine::new("", 0.0).color(paint("faint")).width(1.0));
         });
         // the lines painted over the plot, the earliest in front (each hides those behind it), 1X and ½X on top

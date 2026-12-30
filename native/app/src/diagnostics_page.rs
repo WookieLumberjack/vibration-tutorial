@@ -19,6 +19,7 @@
 //! Working on it: `tests/diagnostics_page.rs` runs it headless (a trial, a live fault, a knock, the band, a run-up,
 //! a trip, a practice setup, every control named).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -599,7 +600,7 @@ impl DiagnosticsPage {
                 p.vline(
                     VLine::new("change", *m)
                         .color(paint("faint"))
-                        .style(LineStyle::Dashed { length: 5.0 }),
+                        .styled(LineStyle::Dashed { length: 5.0 }),
                 );
             }
             if let Some(s) = scrub_at {
@@ -703,14 +704,14 @@ impl DiagnosticsPage {
                     }
                     if let Some((r0, r1)) = span {
                         p.set_plot_bounds_x(r0..=r1);
-                        p.set_plot_bounds_y(0.0..=top);
+                        crate::plots::bounds_y(p, 0.0..=top);
                     }
                     if k == 0 {
                         p.hline(
                             HLine::new("", mode)
                                 .color(strong)
                                 .width(1.0)
-                                .style(LineStyle::Dashed { length: 5.0 }),
+                                .styled(LineStyle::Dashed { length: 5.0 }),
                         );
                     }
                     p.vline(VLine::new("", rpm).color(strong).width(1.5));
@@ -800,7 +801,7 @@ impl DiagnosticsPage {
                         VLine::new("", gv.mesh_period)
                             .color(muted)
                             .width(1.0)
-                            .style(LineStyle::Dashed { length: 5.0 }),
+                            .styled(LineStyle::Dashed { length: 5.0 }),
                     );
                 }
             });

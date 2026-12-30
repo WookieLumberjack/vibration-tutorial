@@ -18,6 +18,7 @@
 //! Working on it: `tests/fluid_page.rs` (every control named, a pluck landing its added mass, a tap its slosh, a
 //! dwell its swing, the grips, the predictions after play, Defaults, a practice setup).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -715,7 +716,7 @@ impl FluidPage {
                 p.vline(
                     VLine::new("change", *m)
                         .color(paint("faint"))
-                        .style(LineStyle::Dashed { length: 5.0 }),
+                        .styled(LineStyle::Dashed { length: 5.0 }),
                 );
             }
             if let Some(s) = scrub_at {
@@ -788,7 +789,7 @@ impl FluidPage {
                 [1.02, CA_SPAN.1.log10()],
             ));
             if let Some(c) = &v.open_line {
-                p.line(line("", c, paint("grey"), 1.5, logy).style(LineStyle::Dotted { spacing: 4.0 }));
+                p.line(line("", c, paint("grey"), 1.5, logy).styled(LineStyle::Dotted { spacing: 4.0 }));
             }
             if let Some(c) = &v.fritz {
                 p.line(line("", c, paint("strong"), 1.5, logy));
@@ -848,7 +849,7 @@ impl FluidPage {
                     p.line(dashed("", c, paint("grey"), 1.5, logx));
                 }
                 if let Some(c) = &v.deep {
-                    p.line(line("", c, paint("grey"), 1.5, logx).style(LineStyle::Dotted { spacing: 4.0 }));
+                    p.line(line("", c, paint("grey"), 1.5, logx).styled(LineStyle::Dotted { spacing: 4.0 }));
                 }
                 if let Some(c) = &v.exact {
                     p.line(line("", c, paint("strong"), 1.5, logx));
@@ -889,7 +890,9 @@ impl FluidPage {
                     p.line(dashed(shown("bare"), c, paint("grey"), 1.5, logy));
                 }
                 if let Some(c) = &v.hartog {
-                    p.line(line(shown("hartog"), c, paint("fit"), 1.5, logy).style(LineStyle::Dotted { spacing: 4.0 }));
+                    p.line(
+                        line(shown("hartog"), c, paint("fit"), 1.5, logy).styled(LineStyle::Dotted { spacing: 4.0 }),
+                    );
                 }
                 if let Some(c) = &v.with_tank {
                     p.line(line(shown("with"), c, paint("strong"), 1.5, logy));

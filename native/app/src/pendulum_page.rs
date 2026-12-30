@@ -14,6 +14,7 @@
 //! Working on it: `tests/pendulum_page.rs` runs it headless (a pluck, a grip, a trial landing its swings, a change
 //! keeping Jθ̇, the theory, every control named).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -621,7 +622,7 @@ impl PendulumPage {
                 p.vline(
                     VLine::new("change", *m)
                         .color(paint("faint"))
-                        .style(egui_plot::LineStyle::Dashed { length: 5.0 }),
+                        .styled(egui_plot::LineStyle::Dashed { length: 5.0 }),
                 );
             }
             if let Some(s) = scrub_at {
@@ -744,12 +745,12 @@ impl PendulumPage {
             .show(ui, |pl| {
                 pl.set_plot_bounds_x(v.x_span.0..=v.x_span.1);
                 if let Some((lo, hi)) = placing {
-                    pl.set_plot_bounds_y(lo..=hi); // the points hidden while the reader guesses
+                    crate::plots::bounds_y(pl, lo..=hi); // the points hidden while the reader guesses
                 } else {
-                    pl.set_plot_bounds_y(v.y_span.0..=v.y_span.1);
+                    crate::plots::bounds_y(pl, v.y_span.0..=v.y_span.1);
                     let dotted = |c: &Curve| {
                         line("small swing T₀", c, paint("grey"), 1.0, lin)
-                            .style(egui_plot::LineStyle::Dotted { spacing: 3.0 })
+                            .styled(egui_plot::LineStyle::Dotted { spacing: 3.0 })
                     };
                     pl.line(dotted(&v.linear));
                     for piece in pieces(&v.duffing) {
@@ -766,7 +767,7 @@ impl PendulumPage {
                         HLine::new("your guess", g)
                             .color(paint("strong"))
                             .width(2.0)
-                            .style(egui_plot::LineStyle::Dashed { length: 6.0 }),
+                            .styled(egui_plot::LineStyle::Dashed { length: 6.0 }),
                     );
                 }
                 (

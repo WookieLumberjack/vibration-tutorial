@@ -31,6 +31,7 @@ mod ink;
 mod integration_page;
 mod isolation_page;
 mod jeffcott_page;
+mod legends;
 mod measurements_page;
 mod mounts_page;
 mod narrow;

@@ -17,6 +17,7 @@
 //! Working on it: `tests/torsional_page.rs` runs it headless (a trial, a live change, a twist by hand, the points
 //! landing, Holzer's walk, add and remove, the tabs, every control named).
 
+use crate::plots::Styled;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::time::Instant;
@@ -713,13 +714,13 @@ impl TorsionalPage {
             if lo.is_finite() && hi.is_finite() {
                 // flat (at rest), ±0.5 about it, as pyqtgraph ranges a flat curve
                 let pad = if hi - lo > 1e-12 { 0.05 * (hi - lo) } else { 0.5 };
-                p.set_plot_bounds_y((lo - pad)..=(hi + pad));
+                crate::plots::bounds_y(p, (lo - pad)..=(hi + pad));
             }
             for m in &sv.marks {
                 p.vline(
                     VLine::new("", *m)
                         .color(paint("faint"))
-                        .style(LineStyle::Dashed { length: 5.0 }),
+                        .styled(LineStyle::Dashed { length: 5.0 }),
                 );
             }
             p.line(line("", &shade, fill, 1.0, lin));
@@ -815,7 +816,7 @@ impl TorsionalPage {
             .legend_top_left()
             .show(ui, |p| {
                 p.set_plot_bounds_x((-0.02 * top)..=(1.02 * top));
-                p.set_plot_bounds_y((-0.02 * cv.top_hz)..=(1.02 * cv.top_hz));
+                crate::plots::bounds_y(p, (-0.02 * cv.top_hz)..=(1.02 * cv.top_hz));
                 let (a, b) = (running * (1.0 - MARGIN / 100.0), running * (1.0 + MARGIN / 100.0));
                 let pts = vec![
                     [a, -cv.top_hz],
@@ -836,7 +837,7 @@ impl TorsionalPage {
                     }
                     for (_, order) in &th.lines {
                         let c = Curve::new(vec![0.0, top], vec![0.0, order * top / 60.0]);
-                        p.line(line("", &c, paint("muted"), 1.0, lin).style(LineStyle::Dashed { length: 6.0 }));
+                        p.line(line("", &c, paint("muted"), 1.0, lin).styled(LineStyle::Dashed { length: 6.0 }));
                     }
                     let at: Vec<&(f64, f64, String)> = th.crossings.iter().filter(|c| c.1 <= cv.top_hz).collect();
                     let cross = Curve::new(at.iter().map(|c| c.0).collect(), at.iter().map(|c| c.1).collect());
@@ -849,7 +850,7 @@ impl TorsionalPage {
                 p.vline(
                     VLine::new("", now)
                         .color(paint("strong"))
-                        .style(LineStyle::Dotted { spacing: 3.0 }),
+                        .styled(LineStyle::Dotted { spacing: 3.0 }),
                 );
                 // each point sized by its swing, in a few sizes: a series a size
                 for (k, tr) in cv.traces.iter().enumerate() {
@@ -1003,11 +1004,11 @@ impl TorsionalPage {
         );
         let response = still(ui, "holzer", 0.5 * room, "Frequency (Hz)", "Left over").show(ui, |p| {
             p.set_plot_bounds_x((-0.02 * top)..=(1.02 * top));
-            p.set_plot_bounds_y(-2.08..=2.08);
+            crate::plots::bounds_y(p, -2.08..=2.08);
             p.hline(
                 HLine::new("", 0.0)
                     .color(paint("muted"))
-                    .style(LineStyle::Dashed { length: 6.0 }),
+                    .styled(LineStyle::Dashed { length: 6.0 }),
             );
             if !curve.x.is_empty() {
                 p.line(line("", &curve, paint("mass.0"), 2.0, lin));

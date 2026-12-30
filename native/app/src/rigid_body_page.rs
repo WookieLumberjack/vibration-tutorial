@@ -15,6 +15,7 @@
 //! Working on it: `tests/rigid_body_page.rs` runs it headless (the grips, the point mass, a kick, the frame, the
 //! tabs, every control named).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -948,7 +949,7 @@ impl RigidBodyPage {
                     p.vline(
                         VLine::new("change", *m)
                             .color(faint)
-                            .style(egui_plot::LineStyle::Dashed { length: 5.0 }),
+                            .styled(egui_plot::LineStyle::Dashed { length: 5.0 }),
                     );
                 }
             });

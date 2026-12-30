@@ -11,6 +11,7 @@
 //! modes kept, or chain) starts both from rest; the same model again (a theme change) keeps the motion going. They
 //! run while their tab shows and the run bar runs them (`CmsPage`: they open at rest, a trial starts them, #950 B6).
 
+use crate::plots::Styled;
 use std::collections::VecDeque;
 
 use eframe::egui::{self, Color32};
@@ -33,7 +34,6 @@ const KIND_NAMES: [&str; 3] = ["Step (constant)", "Harmonic", "Rectangular pulse
 pub const SPEEDS: [f64; 5] = [0.1, 0.25, 0.5, 1.0, 2.0];
 const MIN_SPAN: f64 = 1e-9; // m; smaller motions are float noise
 const CAPACITY: usize = 200_000; // samples kept (`SampleBuffer`'s)
-const HEADROOM: f64 = 1.6; // Back expansion's y range above the data, relative to below it: room for the legend
 const CHAIN_PX: f32 = 120.0;
 
 /// The model a run was made for: a run made for the same one keeps going (`_model_key`).
@@ -489,7 +489,7 @@ impl TimeRun {
             ));
             lines.push(dashed(&format!("x{} {short}", d + 1), &red_c, red, 1.0, (false, false)));
             let e = curve_of(&t, &rows, &keep, |r| r[k + j] - r[j]);
-            errors.push(line("", &e, mass, 1.0, (false, false)));
+            errors.push((e, mass)); // its line built in its own plot, which keeps it (`plots::keep`)
         }
         let end = t.last().copied().unwrap_or(0.0);
         let (x0, x1) = span(end, self.drive.window);
@@ -501,7 +501,7 @@ impl TimeRun {
             .legend()
             .show(ui, move |p| {
                 p.set_plot_bounds_x(x0..=x1);
-                p.set_plot_bounds_y(-xspan..=xspan);
+                crate::plots::bounds_y(p, -xspan..=xspan);
                 p.hline(HLine::new("", 0.0).color(faint).width(1.0));
                 for l in lines {
                     p.line(l);
@@ -509,10 +509,10 @@ impl TimeRun {
             });
         still(ui, "cms time e", height * 0.8, "Time (s)", "Reduced − full (m)").show(ui, move |p| {
             p.set_plot_bounds_x(x0..=x1);
-            p.set_plot_bounds_y(-espan..=espan);
+            crate::plots::bounds_y(p, -espan..=espan);
             p.hline(HLine::new("", 0.0).color(faint).width(1.0));
-            for l in errors {
-                p.line(l);
+            for (e, mass) in &errors {
+                p.line(line("", e, *mass, 1.0, (false, false)));
             }
         });
         if t.len() > 1 {
@@ -912,31 +912,39 @@ impl RecoveryRun {
         let (strong, muted, faint) = (paint("strong"), paint("muted"), paint("faint"));
         let rec_colors = [strong, paint("fair"), paint("fit")];
         let lin = (false, false);
-        let x_lines = vec![
-            line(&format!("{m} true"), &c(&true_x), mass_color, 1.0, lin),
-            dashed(&format!("{m} recovered = sum of:"), &c(&coupled), strong, 1.0, lin),
-            line(
-                &rich::plain(&format!("{}{}", parts.0, if cb { " (= boundary only)" } else { "" })),
-                &c(&from_b),
-                muted,
-                1.0,
-                lin,
-            )
-            .style(LineStyle::Dotted { spacing: 4.0 }),
-            line(&rich::plain(parts.1), &c(&from_q), paint("mode.4"), 1.0, lin)
-                .style(LineStyle::Dashed { length: 8.0 }),
-        ];
+        // each plot's series built inside it, so it keeps its own (built before, the first plot shown took them all)
+        let x_lines = || {
+            vec![
+                line(&format!("{m} true"), &c(&true_x), mass_color, 1.0, lin),
+                dashed(&format!("{m} recovered = sum of:"), &c(&coupled), strong, 1.0, lin),
+                line(
+                    &rich::plain(&format!("{}{}", parts.0, if cb { " (= boundary only)" } else { "" })),
+                    &c(&from_b),
+                    muted,
+                    1.0,
+                    lin,
+                )
+                .styled(LineStyle::Dotted { spacing: 4.0 }),
+                line(&rich::plain(parts.1), &c(&from_q), paint("mode.4"), 1.0, lin)
+                    .styled(LineStyle::Dashed { length: 8.0 }),
+            ]
+        };
         let rec_line = |k: usize, v: &[f64]| {
             let l = line(recovery_name(RECOVERIES[k]), &c(v), rec_colors[k], 1.0, lin);
             if k == 0 {
-                l.style(LineStyle::Dashed { length: 6.0 })
+                l.styled(LineStyle::Dashed { length: 6.0 })
             } else {
                 l
             }
         };
-        let e_lines: Vec<_> = (0..3).filter(|&k| has[k]).map(|k| rec_line(k, &errs[k])).collect();
-        let mut f_lines = vec![line(&format!("k{} true", e + 1), &c(&true_f), spring_color, 1.0, lin)];
-        f_lines.extend((0..3).filter(|&k| has[k]).map(|k| rec_line(k, &forces[k])));
+        let e_lines = || -> Vec<_> { (0..3).filter(|&k| has[k]).map(|k| rec_line(k, &errs[k])).collect() };
+        let f_lines = || {
+            let mut f = vec![line(&format!("k{} true", e + 1), &c(&true_f), spring_color, 1.0, lin)];
+            f.extend((0..3).filter(|&k| has[k]).map(|k| rec_line(k, &forces[k])));
+            f
+        };
+        type Lines<'l> = &'l dyn Fn() -> Vec<egui_plot::Line<'static>>;
+        let (x_lines, e_lines, f_lines): (Lines, Lines, Lines) = (&x_lines, &e_lines, &f_lines);
         let end = t[t.len() - 1];
         let (x0, x1) = span(end, self.drive.window);
         let xs = [&true_x, &coupled, &from_b, &from_q]
@@ -973,14 +981,15 @@ impl RecoveryRun {
             if !title.is_empty() {
                 ui.label(egui::RichText::new(title).strong());
             }
+            // its key above it: a legend inside a plot this short covers most of it
             still(ui, id, height, x_label, y_label)
-                .legend_top_left()
+                .legend_above()
                 .show(ui, move |p| {
                     p.set_plot_bounds_x(x0..=x1);
-                    let pad = 0.05 * (HEADROOM + 1.0) * s;
-                    p.set_plot_bounds_y(-s - pad..=HEADROOM * s + pad);
+                    let pad = 0.05 * s;
+                    crate::plots::bounds_y(p, -s - pad..=s + pad);
                     p.hline(HLine::new("", 0.0).color(faint).width(1.0));
-                    for l in lines {
+                    for l in lines() {
                         p.line(l);
                     }
                 });
