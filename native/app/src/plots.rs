@@ -491,7 +491,7 @@ impl<'a> Still<'a> {
             }
             let was: Vec<Held> = ctx.data(|d| d.get_temp(entries_id)).unwrap_or_default();
             if was.iter().map(|e| &e.name).ne(entries.iter().map(|e| &e.name)) {
-                ctx.request_discard("a plot's key row follows its series");
+                crate::present::discard_after("a plot's key row follows its series");
             }
             ctx.data_mut(|d| d.insert_temp(entries_id, entries));
         }
