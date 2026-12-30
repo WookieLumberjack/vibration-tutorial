@@ -658,27 +658,29 @@ impl AcousticsPage {
             .filter(|v| v.is_finite())
             .fold(0.0, f64::max);
         let top = if top > 0.0 { 1.1 * top } else { 1e-3 };
-        let response = still(ui, "acoustics trace", height, "Time (s)", "Velocity (m/s)").show(ui, |p| {
-            p.set_plot_bounds_x(tv.span.0..=tv.span.1);
-            crate::plots::bounds_y(p, 0.0..=top);
-            for m in tv.marks.iter().filter(|m| **m >= tv.span.0) {
-                p.vline(
-                    VLine::new("", *m)
-                        .color(paint("faint"))
-                        .width(1.0)
-                        .styled(LineStyle::Dashed { length: 6.0 }),
-                );
-            }
-            p.line(line("", &amplitude, paint("mass.0"), 1.5, lin));
-            if let Some(s) = tv.settled_at {
-                p.vline(
-                    VLine::new("", s)
-                        .color(paint("faint"))
-                        .width(1.2)
-                        .styled(LineStyle::Dashed { length: 6.0 }),
-                );
-            }
-        });
+        let response = still(ui, "acoustics trace", height, "Time (s)", "Velocity (m/s)")
+            .legend()
+            .show(ui, |p| {
+                p.set_plot_bounds_x(tv.span.0..=tv.span.1);
+                crate::plots::bounds_y(p, 0.0..=top);
+                for m in tv.marks.iter().filter(|m| **m >= tv.span.0) {
+                    p.vline(
+                        VLine::new("change", *m)
+                            .color(paint("faint"))
+                            .width(1.0)
+                            .styled(LineStyle::Dashed { length: 6.0 }),
+                    );
+                }
+                p.line(line("", &amplitude, paint("mass.0"), 1.5, lin));
+                if let Some(s) = tv.settled_at {
+                    p.vline(
+                        VLine::new("settled", s)
+                            .color(paint("faint"))
+                            .width(1.2)
+                            .styled(LineStyle::Dashed { length: 6.0 }),
+                    );
+                }
+            });
         named(&response.response, "Velocity against Time");
         rich::tip(response.response, &self.tip("trace_plot"));
     }
@@ -749,17 +751,26 @@ fn level(value: f64) -> Curve {
 }
 
 fn drive_line(f: f64, paint: &dyn Fn(&str) -> Color32) -> VLine {
-    VLine::new("", f.log10())
+    VLine::new("the drive", f.log10())
         .color(paint("force"))
         .width(1.2)
         .styled(LineStyle::Dashed { length: 6.0 })
 }
 
+/// The coincidence frequency's line, named in its plot's legend.
+fn coincidence(f: f64, paint: &dyn Fn(&str) -> Color32) -> VLine {
+    VLine::new("coincidence", f.log10())
+        .color(paint("faint"))
+        .width(1.2)
+        .styled(LineStyle::Solid)
+}
+
 fn radiation_tab(ui: &mut egui::Ui, rv: &RadiationView, paint: &dyn Fn(&str) -> Color32, tips: &[String; 5]) {
     let logs = (true, true);
+    // its key above it: six entries inside would cover the points
     let response = still(ui, "acoustics sigma", 220.0, "Frequency (Hz)", "Radiation efficiency σ")
         .logs(true, true)
-        .legend_bottom_right()
+        .legend_above()
         .show(ui, |p| {
             p.set_plot_bounds_x(freq_bounds());
             crate::plots::bounds_y(p, -4.0..=1.0);
@@ -776,7 +787,7 @@ fn radiation_tab(ui: &mut egui::Ui, rv: &RadiationView, paint: &dyn Fn(&str) -> 
             );
             p.points(dots("earlier", &rv.earlier, paint("grey"), 3.5, false, logs));
             p.points(dots("landed", &rv.current, paint("mass.0"), 4.5, true, logs));
-            p.vline(VLine::new("", rv.fc.log10()).color(paint("faint")).width(1.2));
+            p.vline(coincidence(rv.fc, paint));
             p.vline(drive_line(rv.drive, paint));
         });
     named(&response.response, "Radiation efficiency σ against Frequency");
@@ -790,8 +801,8 @@ fn radiation_tab(ui: &mut egui::Ui, rv: &RadiationView, paint: &dyn Fn(&str) -> 
             if let Some(y) = y {
                 crate::plots::bounds_y(p, y);
             }
-            p.line(line("bending, k_b", &rv.k_bending, paint("mass.0"), 2.0, logs));
-            p.line(dashed("sound, k", &rv.k_sound, paint("strong"), 1.5, logs));
+            p.line(line("bending waves", &rv.k_bending, paint("mass.0"), 2.0, logs));
+            p.line(dashed("sound", &rv.k_sound, paint("strong"), 1.5, logs));
             p.vline(drive_line(rv.drive, paint));
         });
     named(&response.response, "Wavenumber against Frequency");
@@ -835,7 +846,7 @@ fn transmission_tab(ui: &mut egui::Ui, tv: &TransmissionView, paint: &dyn Fn(&st
             ));
             p.vline(drive_line(tv.drive, paint));
             if let Some(c) = tv.coincidence {
-                p.vline(VLine::new("", c.log10()).color(paint("faint")).width(1.2));
+                p.vline(coincidence(c, paint));
             }
         });
     named(&response.response, "Transmission loss against Frequency");
@@ -858,7 +869,7 @@ fn sea_tab(ui: &mut egui::Ui, sv: &SeaView, paint: &dyn Fn(&str) -> Color32, tip
             p.line(line("the panel's η", &eta, paint("energy.dissipated"), 1.5, logs));
             p.line(dashed("ρcσ/ωm″", &sv.eta_rad, paint("strong"), 1.5, logs));
             p.points(dots("earlier", &sv.eta_earlier, paint("grey"), 3.5, false, logs));
-            p.points(dots("η_rad landed", &sv.eta_current, paint("mass.0"), 4.5, true, logs));
+            p.points(dots("landed", &sv.eta_current, paint("mass.0"), 4.5, true, logs));
         });
     named(&response.response, "Loss factor against Frequency");
     rich::tip(response.response, &tips[3]);

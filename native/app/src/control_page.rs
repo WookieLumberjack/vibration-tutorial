@@ -1064,19 +1064,20 @@ impl ControlPage {
         let response = still(ui, "locus", present::grows(h), "Re λ (1/s)", "Im λ / 2π (Hz)")
             .x_unprefixed()
             .y_unprefixed()
+            .legend()
             .show(ui, |p| {
                 p.set_plot_bounds_x(lv.x_range.0 - pad_x..=lv.x_range.1 + pad_x);
                 crate::plots::bounds_y(p, lv.y_range.0 - pad_y..=lv.y_range.1 + pad_y);
                 p.vline(VLine::new("", 0.0).color(paint("grey")).width(1.0));
                 if lv.whole {
-                    p.points(dots("", &lv.path, paint("faint"), 1.5, true, lin));
+                    p.points(dots("every gain", &lv.path, paint("faint"), 1.5, true, lin));
                 }
-                p.points(dots("", &lv.trail, paint("mass.0"), 2.5, true, lin));
-                p.points(dots("", &lv.open, paint("strong"), 5.0, false, lin));
+                p.points(dots("gains tried", &lv.trail, paint("mass.0"), 2.5, true, lin));
+                p.points(dots("no feedback", &lv.open, paint("strong"), 5.0, false, lin));
                 let mut now = lv.now.clone();
                 now.x.truncate(shown);
                 now.y.truncate(shown);
-                p.points(dots("", &now, paint("force"), 6.0, true, lin));
+                p.points(dots("this gain", &now, paint("force"), 6.0, true, lin));
                 let to = |x: f64, y: f64| p.screen_from_plot(PlotPoint::new(x, y));
                 let r = p.response();
                 let at = r.interact_pointer_pos();

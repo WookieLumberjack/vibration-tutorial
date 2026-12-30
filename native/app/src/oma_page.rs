@@ -923,8 +923,11 @@ impl OmaPage {
         let first = self.live.record.t.first().copied();
         ui.label(egui::RichText::new(STRIP_TITLE).small());
         crate::shown::record("label", STRIP_TITLE);
+        let sensors = self.live.sensors();
+        // each accelerometer's mass named in a row above: a legend inside would cover its record (#950 B9)
         let response = still(ui, "strip", height.max(90.0), "Time (s)", "Acceleration (m/s²)")
             .x_unprefixed()
+            .legend_above()
             .show(ui, |p| {
                 p.set_plot_bounds_x(sv.span.0..=sv.span.1);
                 if let Some((lo, hi)) = y {
@@ -939,13 +942,13 @@ impl OmaPage {
                 }
                 if let Some(at) = sv.record_from {
                     p.vline(
-                        VLine::new("", at)
+                        VLine::new("the record starts", at)
                             .color(paint("muted"))
                             .styled(LineStyle::Dotted { spacing: 3.0 }),
                     );
                 }
-                for (curve, role) in &sv.signals {
-                    p.line(line("", curve, paint(role), 1.0, lin));
+                for ((curve, role), i) in sv.signals.iter().zip(&sensors) {
+                    p.line(line(&format!("m{}", i + 1), curve, paint(role), 1.0, lin)); // one a sensor, in order
                 }
                 if let Some(s) = scrub_at {
                     p.vline(VLine::new("", s).color(paint("strong")).width(1.5));

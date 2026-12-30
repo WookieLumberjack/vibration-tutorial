@@ -1927,6 +1927,35 @@ impl FramePage {
         cv.text
     }
 
+    /// What the members' shading means (#950 B9): each color's name, its swatch drawn at a third, two thirds and the
+    /// whole of its depth, deeper where the force is larger.
+    fn shade_key(&self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
+        let (keys, what): (&[(&str, &str)], &str) = match self.state.color {
+            Color::Plain => return,
+            Color::Axial => (
+                &[(view::TENSION, "tension"), (view::COMPRESSION, "compression")],
+                "deeper where the axial force is larger",
+            ),
+            Color::Bending => (&[(view::BENDING, "bending moment")], "deeper where it's larger"),
+        };
+        ui.horizontal_wrapped(|ui| {
+            let h = ui.text_style_height(&egui::TextStyle::Body);
+            for (role, name) in keys {
+                let (rect, _) = ui.allocate_exact_size(egui::vec2(3.0 * h, h), egui::Sense::hover());
+                for k in 0..3 {
+                    let tile = egui::Rect::from_min_size(
+                        rect.min + egui::vec2(k as f32 * h, 0.15 * h),
+                        egui::vec2(h, 0.7 * h),
+                    );
+                    ui.painter()
+                        .rect_filled(tile, 0.0, paint(role).gamma_multiply((k + 1) as f32 / 3.0));
+                }
+                ui.label(*name);
+            }
+            ui.label(egui::RichText::new(what).weak());
+        });
+    }
+
     fn modes_table(&mut self, ui: &mut egui::Ui) {
         let rows = view::mode_rows(&self.worked);
         let mut clicked = None;
@@ -1978,6 +2007,7 @@ impl FramePage {
             ui.label(self.clock());
         });
         rich::label(ui, &text, false);
+        self.shade_key(ui, paint);
         self.modes_table(ui);
         rich::painted(ui, &view::summary(&self.worked), false, paint);
         let below = ui.cursor().top() - top - height;

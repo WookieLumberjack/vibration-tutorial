@@ -36,9 +36,9 @@ pub const MATRIX_LIMIT: usize = 90; // DOFs: beyond this the Assembly tab lists 
 pub const TRACE_PERIODS: f64 = 12.0; // of the first mode (or the drive's, if longer) on the Response tab's trace
 pub const DOF_NAMES: [&str; 3] = ["u", "v", "θ"];
 pub const MPD_FLOOR: f64 = 1e-6; // degrees: an MPD under this is shown as 0
-const TENSION: &str = "force";
-const COMPRESSION: &str = "mass.0";
-const BENDING: &str = "mass.1";
+pub const TENSION: &str = "force";
+pub const COMPRESSION: &str = "mass.0";
+pub const BENDING: &str = "mass.1";
 
 /// The global matrix the Assembly tab shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

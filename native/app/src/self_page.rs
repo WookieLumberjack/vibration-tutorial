@@ -853,6 +853,7 @@ impl SelfPage {
         let response = still(ui, "zeta", h, &axis_text(&across), "Damping ratio ζ")
             .x_unprefixed()
             .y_unprefixed()
+            .legend()
             .show(ui, |p| {
                 p.set_plot_bounds(PlotBounds::from_min_max([x0, v.zeta_span.0], [x1, v.zeta_span.1]));
                 p.line(line(
@@ -864,13 +865,13 @@ impl SelfPage {
                 ));
                 for c in &v.zeta_theory {
                     for piece in pieces(c) {
-                        p.line(line("", &piece, paint("strong"), 1.5, lin));
+                        p.line(line("theory", &piece, paint("strong"), 1.5, lin));
                     }
                 }
                 let now = Curve::new(vec![v.speed_now; 2], vec![v.zeta_span.0, v.zeta_span.1]);
-                p.line(line("", &now, paint("mass.0"), 1.5, lin));
-                p.points(dots("", &v.zeta_earlier, paint("grey"), 3.5, false, lin));
-                p.points(dots("", &v.zeta, paint("force"), 4.5, true, lin));
+                p.line(line("now", &now, paint("mass.0"), 1.5, lin));
+                p.points(dots("earlier", &v.zeta_earlier, paint("grey"), 3.5, false, lin));
+                p.points(dots("measured", &v.zeta, paint("force"), 4.5, true, lin));
             });
         plots::named(
             &response.response,
@@ -912,26 +913,27 @@ impl SelfPage {
         let response = still(ui, "amplitude", present::grows(h), &axis_text(&across), up)
             .x_unprefixed()
             .y_unprefixed()
+            .legend()
             .show(ui, |p| {
                 p.set_plot_bounds(PlotBounds::from_min_max([x0, v.y_span.0], [x1, v.y_span.1]));
                 for c in &v.unstable {
                     for piece in pieces(c) {
-                        p.line(dashed("", &piece, paint("strong"), 1.5, lin));
+                        p.line(dashed("unstable", &piece, paint("strong"), 1.5, lin));
                     }
                 }
                 for c in &v.stable {
                     for piece in pieces(c) {
-                        p.line(line("", &piece, paint("strong"), 1.5, lin));
+                        p.line(line("stable", &piece, paint("strong"), 1.5, lin));
                     }
                 }
                 if v.onset.is_finite() {
                     let onset = Curve::new(vec![v.onset; 2], vec![v.y_span.0, v.y_span.1]);
-                    p.line(dashed("", &onset, paint("fit"), 1.5, lin));
+                    p.line(dashed("onset", &onset, paint("fit"), 1.5, lin));
                 }
                 let now = Curve::new(vec![v.speed_now; 2], vec![v.y_span.0, v.y_span.1]);
-                p.line(line("", &now, paint("mass.0"), 1.5, lin));
-                p.points(dots("", &v.amplitude_earlier, paint("grey"), 3.5, false, lin));
-                p.points(dots("", &v.amplitude, paint("force"), 4.5, true, lin));
+                p.line(line("now", &now, paint("mass.0"), 1.5, lin));
+                p.points(dots("earlier", &v.amplitude_earlier, paint("grey"), 3.5, false, lin));
+                p.points(dots("measured", &v.amplitude, paint("force"), 4.5, true, lin));
             });
         plots::named(&response.response, &format!("{up} against {}", axis_name(&across)));
         rich::tip(response.response, &amp_tip);

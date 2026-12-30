@@ -508,30 +508,32 @@ impl FatiguePage {
         let tip = self.tip("trace_plot");
         let y = self.trace_y.fit(-3.5 * tv.sigma, 3.5 * tv.sigma);
         let first = self.live.random.trace.t.first().copied();
-        let response = still(ui, "fatigue trace", height, "Time (s)", "Root stress (MPa)").show(ui, |p| {
-            p.set_plot_bounds_x(tv.span.0..=tv.span.1);
-            plots::y_range(p, y);
-            for m in &tv.marks {
-                p.vline(
-                    VLine::new("", *m)
-                        .color(paint("grey"))
-                        .styled(LineStyle::Dashed { length: 6.0 }),
-                );
-            }
-            p.line(line("", &tv.stress, paint("mass.0"), 1.5, lin));
-            for k in [1.0, -1.0] {
-                p.hline(
-                    HLine::new("", k * tv.sigma)
-                        .color(paint("fit"))
-                        .width(1.2)
-                        .styled(LineStyle::Dashed { length: 6.0 }),
-                );
-            }
-            if let Some(s) = scrub_at {
-                p.vline(VLine::new("", s).color(paint("strong")).width(1.5));
-            }
-            (p.pointer_coordinate(), p.response().dragged() || p.response().clicked())
-        });
+        let response = still(ui, "fatigue trace", height, "Time (s)", "Root stress (MPa)")
+            .legend()
+            .show(ui, |p| {
+                p.set_plot_bounds_x(tv.span.0..=tv.span.1);
+                plots::y_range(p, y);
+                for m in &tv.marks {
+                    p.vline(
+                        VLine::new("change", *m)
+                            .color(paint("grey"))
+                            .styled(LineStyle::Dashed { length: 6.0 }),
+                    );
+                }
+                p.line(line("", &tv.stress, paint("mass.0"), 1.5, lin));
+                for k in [1.0, -1.0] {
+                    p.hline(
+                        HLine::new("±RMS", k * tv.sigma)
+                            .color(paint("fit"))
+                            .width(1.2)
+                            .styled(LineStyle::Dashed { length: 6.0 }),
+                    );
+                }
+                if let Some(s) = scrub_at {
+                    p.vline(VLine::new("", s).color(paint("strong")).width(1.5));
+                }
+                (p.pointer_coordinate(), p.response().dragged() || p.response().clicked())
+            });
         if let Some(s) = scrub_at {
             scrub_diamond(ui, &response.transform, s, paint("strong"));
         }

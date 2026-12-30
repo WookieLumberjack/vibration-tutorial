@@ -559,19 +559,22 @@ impl IntegrationPage {
             }
         };
         let lin = (false, false);
-        let response = still(ui, "x strip", h, "Time (s)", "Displacement x₁ (m)").show(ui, |p| {
-            p.set_plot_bounds_x(x0..=x1);
-            if let Some((lo, hi)) = x_shown {
-                crate::plots::bounds_y(p, lo..=hi);
-            }
-            p.line(line("", &truth, paint("strong"), 1.0, lin));
-            for (d, role) in tv.dots.iter().zip(ROLES) {
-                let c = Curve::new(d.t.clone(), d.y.clone());
-                p.points(dots("", &c, paint(role), 3.0, true, lin));
-            }
-            mark(p);
-            (p.pointer_coordinate(), p.response().dragged() || p.response().clicked())
-        });
+        // the schemes' dots named in the key under the plots; the exact motion in its legend (#950 B9)
+        let response = still(ui, "x strip", h, "Time (s)", "Displacement x₁ (m)")
+            .legend()
+            .show(ui, |p| {
+                p.set_plot_bounds_x(x0..=x1);
+                if let Some((lo, hi)) = x_shown {
+                    crate::plots::bounds_y(p, lo..=hi);
+                }
+                p.line(line("exact", &truth, paint("strong"), 1.0, lin));
+                for (d, role) in tv.dots.iter().zip(ROLES) {
+                    let c = Curve::new(d.t.clone(), d.y.clone());
+                    p.points(dots("", &c, paint(role), 3.0, true, lin));
+                }
+                mark(p);
+                (p.pointer_coordinate(), p.response().dragged() || p.response().clicked())
+            });
         if let Some(s) = scrub_at {
             plots::scrub_diamond(ui, &response.transform, s, paint("strong"));
         }

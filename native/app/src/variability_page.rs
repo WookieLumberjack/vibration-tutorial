@@ -677,8 +677,10 @@ impl VariabilityPage {
         };
         let first = self.live.record.t.first().copied();
         let marks: Vec<f64> = self.live.edits.iter().copied().filter(|e| *e >= tv.span.0).collect();
+        // its key above it: the tuned ring's lines run along its top and bottom, where a legend would sit
         let response = still(ui, "trace", height.max(100.0), "Time (s)", "Displacement (m)")
             .x_unprefixed()
+            .legend_above()
             .show(ui, |p| {
                 p.set_plot_bounds_x(tv.span.0..=tv.span.1);
                 plots::y_range(p, y);
@@ -692,14 +694,14 @@ impl VariabilityPage {
                 if tv.tuned > 0.0 {
                     for sign in [1.0, -1.0] {
                         p.hline(
-                            HLine::new("", sign * tv.tuned)
+                            HLine::new("the tuned ring's", sign * tv.tuned)
                                 .color(paint("fit"))
                                 .width(1.5)
                                 .styled(LineStyle::Dashed { length: 6.0 }),
                         );
                     }
                 }
-                p.line(line("", &tv.picked, paint("strong"), 2.0, lin));
+                p.line(line("the picked blade", &tv.picked, paint("strong"), 2.0, lin));
                 if let Some(s) = scrub_at {
                     p.vline(VLine::new("", s).color(paint("strong")).width(1.5));
                 }
@@ -732,23 +734,25 @@ impl VariabilityPage {
             .map(|(x, y)| Bar::new(*x, *y).width(0.7).fill(force).stroke((0.0, force)))
             .collect();
         let top = bv.bars.y.iter().fold(bv.bound, |m, v| m.max(*v)) * 1.08;
-        let response = still(ui, "blades", height, "Blade", "Response / tuned").show(ui, |p| {
-            p.set_plot_bounds_x(0.4..=(n as f64 + 0.6));
-            crate::plots::bounds_y(p, 0.0..=top);
-            p.bar_chart(BarChart::new("", bars).allow_hover(false));
-            p.hline(
-                HLine::new("", 1.0)
-                    .color(paint("strong"))
-                    .width(1.5)
-                    .styled(LineStyle::Dashed { length: 6.0 }),
-            );
-            p.hline(
-                HLine::new("", bv.bound)
-                    .color(paint("grey"))
-                    .width(1.5)
-                    .styled(LineStyle::Dotted { spacing: 4.0 }),
-            );
-        });
+        let response = still(ui, "blades", height, "Blade", "Response / tuned")
+            .legend_above()
+            .show(ui, |p| {
+                p.set_plot_bounds_x(0.4..=(n as f64 + 0.6));
+                crate::plots::bounds_y(p, 0.0..=top);
+                p.bar_chart(BarChart::new("", bars).allow_hover(false));
+                p.hline(
+                    HLine::new("the tuned ring", 1.0)
+                        .color(paint("strong"))
+                        .width(1.5)
+                        .styled(LineStyle::Dashed { length: 6.0 }),
+                );
+                p.hline(
+                    HLine::new("Whitehead's bound", bv.bound)
+                        .color(paint("grey"))
+                        .width(1.5)
+                        .styled(LineStyle::Dotted { spacing: 4.0 }),
+                );
+            });
         named(&response.response, "Response / tuned against Blade");
         rich::tip(response.response, &self.tip("blades_plot"));
     }
@@ -1002,7 +1006,7 @@ impl VariabilityPage {
         .show(ui, |p| {
             crate::plots::bounds_y(p, 0.9..=(fv.bound + 0.15));
             p.hline(
-                HLine::new("", fv.bound)
+                HLine::new("Whitehead's bound", fv.bound)
                     .color(grey)
                     .width(1.5)
                     .styled(LineStyle::Dotted { spacing: 4.0 }),
