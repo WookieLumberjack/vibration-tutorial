@@ -36,6 +36,7 @@ mod measurements_page;
 mod mounts_page;
 mod narrow;
 mod oma_page;
+mod paths;
 mod pendulum_page;
 mod planning_page;
 mod plot_series;

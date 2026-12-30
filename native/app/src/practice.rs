@@ -321,6 +321,21 @@ impl PracticeWindow {
     /// Start a round of group `group`'s problems, mixed (`ROUND`, one page's after another's in turn, no spec),
     /// and ask its first.
     pub fn start_review(&mut self, group: &str) {
+        let pages: Vec<usize> = (0..self.pages.len())
+            .filter(|&p| self.pages[p].group == group)
+            .collect();
+        self.review_pages(group, pages);
+    }
+
+    /// A review round named `name` (its rounds counted under it) over the pages `attrs`: a path's (#950 B8).
+    pub fn start_review_of(&mut self, name: &str, attrs: &[String]) {
+        let pages: Vec<usize> = (0..self.pages.len())
+            .filter(|&p| attrs.contains(&self.pages[p].attr))
+            .collect();
+        self.review_pages(name, pages);
+    }
+
+    fn review_pages(&mut self, group: &str, mut pages: Vec<usize>) {
         self.asked_count += 1;
         let mut rng = Rng::new(self.seeds.hash_one(("review", self.asked_count)));
         let mut shuffle = |list: &mut Vec<usize>| {
@@ -329,9 +344,6 @@ impl PracticeWindow {
                 list.swap(i, j);
             }
         };
-        let mut pages: Vec<usize> = (0..self.pages.len())
-            .filter(|&p| self.pages[p].group == group)
-            .collect();
         shuffle(&mut pages);
         let mut left: Vec<Vec<usize>> = pages
             .iter()
