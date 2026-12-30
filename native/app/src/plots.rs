@@ -1151,16 +1151,30 @@ fn log_spacer(input: GridInput, axis: Axis, fives: &Cell<bool>) -> Vec<GridMark>
     marks
 }
 
-fn log_ticks(mark: GridMark, _: &std::ops::RangeInclusive<f64>, fives: bool) -> String {
+fn log_ticks(mark: GridMark, range: &std::ops::RangeInclusive<f64>, fives: bool) -> String {
     let v = 10f64.powf(mark.value);
     // only the decades, and their 2s and 5s where there's room
-    let lead = v / 10f64.powf(mark.value.floor());
+    let decade = mark.value.floor();
+    let lead = v / 10f64.powf(decade);
     let labeled: &[f64] = if fives { &[1.0, 2.0, 5.0] } else { &[1.0] };
-    if labeled.iter().any(|l| (lead - l).abs() < 1e-6) {
-        number(v, 3)
-    } else {
-        String::new()
+    if !labeled.iter().any(|l| (lead - l).abs() < 1e-6) {
+        return String::new();
     }
+    // an axis reaching below 10⁻⁴ writes all its numbers under 0.01 as a×10ⁿ, not "0.00005" above "5×10⁻⁶"
+    // (#950 A11)
+    if *range.start() < -4.0 && v < 0.0099 {
+        let e = decade as i64;
+        let digits: String = e
+            .to_string()
+            .chars()
+            .map(|c| match c {
+                '-' => '⁻',
+                d => ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'][d.to_digit(10).unwrap_or(0) as usize],
+            })
+            .collect();
+        return format!("{}×10{digits}", lead.round());
+    }
+    number(v, 3)
 }
 
 /// A log axis' marks at its powers of ten only, every `step` of them for about six (`frf_forces.decades`).

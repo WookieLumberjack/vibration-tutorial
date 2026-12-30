@@ -901,7 +901,8 @@ impl ContinuumPage {
                         [x0 + tick, y0 - 0.25],
                         [x0, y0],
                     ]),
-                    End::Free if !bv.axial => path(&[[x, row - 0.9], [x, row + 0.9]]),
+                    // nothing holds a free end, so nothing is drawn there (a line across the row read as a wall;
+                    // #950 A11)
                     End::Free => {}
                 }
             }
@@ -931,6 +932,7 @@ impl ContinuumPage {
         let pressed = ui.input(|i| i.pointer.press_origin());
         crate::shown::record("label", "Continuum");
         crate::shown::record("label", "Mesh");
+        crate::shown::record("label", "length");
         let bv2 = bv.clone();
         let response = still(ui, "continuum body", height, "Position x (m)", "")
             .with(|p| p.show_axes([true, false]).show_grid(false))
@@ -1024,6 +1026,14 @@ impl ContinuumPage {
                     grips.push([j, 0.0]);
                 }
                 pu.points(crate::plots::drawn_dots(grips, force, 6.5, false));
+                // the grip says what it changes (#950 A11)
+                for (x, name) in std::iter::once((l, "length")).chain(bv.joint.map(|j| (j, "joint"))) {
+                    pu.text(
+                        Text::new("", PlotPoint::new(x, -0.12 * ROW), name)
+                            .color(force)
+                            .anchor(Align2::CENTER_TOP),
+                    );
+                }
                 if let Some(h) = bv.held {
                     let y = if bv.axial {
                         ROW

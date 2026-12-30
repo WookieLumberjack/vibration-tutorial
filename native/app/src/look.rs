@@ -65,6 +65,10 @@ pub fn install_fonts(ctx: &egui::Context) {
             (TextStyle::Heading, FontId::proportional(TEXT_PX + 5.0)),
         ]
         .into();
+        // a scroll bar shows, faintly, while nothing hovers it: egui's floating ones vanish, so a matrix cut at the
+        // pane's edge gave no sign it scrolls (#950 A11)
+        style.spacing.scroll.dormant_handle_opacity = 0.5;
+        style.spacing.scroll.dormant_background_opacity = 0.2;
     });
 }
 

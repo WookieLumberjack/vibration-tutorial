@@ -892,8 +892,18 @@ impl MountsPage {
         let tip = self.tip("strip");
         let mut presses = Vec::new();
         for (id, unit, dofs) in [("moves", "(m)", 0..3), ("turns", "(rad)", 3..6)] {
+            // flat traces (at rest, or a mode that leaves these still) get ±1 mm or mrad: egui's own range for
+            // nothing is ±0.4 m (#950 A11)
+            let reach = dofs
+                .clone()
+                .flat_map(|i| column(DOF[i]).y)
+                .filter(|v| v.is_finite())
+                .fold(0.0f64, |m, v| m.max(v.abs()));
             let response = still(ui, id, h, "Time (s)", unit).legend_top_left().show(ui, |p| {
                 p.set_plot_bounds_x(x0..=x1);
+                if reach < 1e-6 {
+                    crate::plots::bounds_y(p, -1e-3..=1e-3);
+                }
                 for i in dofs.clone() {
                     p.line(line(DOF[i], &column(DOF[i]), paint(&format!("mass.{i}")), 1.0, lin));
                 }

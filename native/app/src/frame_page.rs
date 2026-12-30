@@ -1971,6 +1971,8 @@ impl FramePage {
                     ui.end_row();
                     for (r, row) in rows.iter().enumerate() {
                         for cell in row {
+                            // a mechanism's row has nothing to share out: a dash, not an empty pill (#950 A11)
+                            let cell = if cell.is_empty() { "—" } else { cell.as_str() };
                             if ui.selectable_label(r == selected, cell).clicked() {
                                 clicked = Some(r);
                             }
