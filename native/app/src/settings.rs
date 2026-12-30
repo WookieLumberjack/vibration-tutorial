@@ -51,6 +51,12 @@ pub struct Saved {
     /// Where the window was and how big, as it closed (#950 B7, U-5): it opens there again.
     #[serde(default)]
     pub window: Option<Place>,
+    /// The path followed (`links.PATHS`), by name; None, the whole course.
+    #[serde(default)]
+    pub path: Option<String>,
+    /// The paths whose end has shown (once each, as every page on it is done), by name.
+    #[serde(default)]
+    pub paths_done: BTreeSet<String>,
 }
 
 /// A window's place: its outer top-left corner (where the platform says, not on Wayland) and its inner size, in
