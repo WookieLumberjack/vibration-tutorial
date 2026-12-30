@@ -683,6 +683,22 @@ impl ShockPage {
             .legend()
             .show(ui, |p| {
                 p.set_plot_bounds_x(lo..=hi);
+                // a tenth of a decade over and under the points: egui's own range cut the top ones in half (#950 A11)
+                let logs_y: Vec<f64> = d
+                    .reached
+                    .y
+                    .iter()
+                    .chain(&d.rising.y)
+                    .filter(|v| **v > 0.0)
+                    .map(|v| v.log10())
+                    .collect();
+                if let (Some(a), Some(b)) = (
+                    logs_y.iter().copied().reduce(f64::min),
+                    logs_y.iter().copied().reduce(f64::max),
+                ) {
+                    let pad = 0.1f64.max(0.08 * (b - a));
+                    crate::plots::bounds_y(p, (a - pad)..=(b + pad));
+                }
                 for m in &d.modes {
                     if *m > 0.0 {
                         p.vline(
@@ -831,7 +847,12 @@ impl ShockPage {
         let n = bv.run.x.len() as f64;
         let top = bv.run.y.iter().chain(&bv.rule.y).fold(0.0f64, |a, v| a.max(*v)) * 1.1;
         let lin = (false, false);
+        // the stories by number: a linear axis ticked them by halves (#950 A11)
+        let stories: Vec<String> = (0..=bv.run.x.len())
+            .map(|k| if k == 0 { String::new() } else { k.to_string() })
+            .collect();
         let response = still(ui, "shears", present::grows(220.0), "Story", "Story shear (N)")
+            .x_names(&stories)
             .legend()
             .show(ui, |p| {
                 p.set_plot_bounds_x(0.4..=(n + 0.6));

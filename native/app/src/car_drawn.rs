@@ -185,7 +185,18 @@ impl CarView {
                 "damper" => (Align2::LEFT_CENTER, vec2(1.5 * GRIP_PX, 0.0)),
                 _ => (Align2::LEFT_TOP, vec2(1.5 * GRIP_PX, 0.0)),
             };
-            painter.text(at + off, anchor, said, font.clone(), paint.muted);
+            // kept inside the drawing: in the half car the rear damper's ran off the right edge (#950 A11)
+            let galley = painter.layout_no_wrap(said.to_string(), font.clone(), paint.muted);
+            let mut rect = anchor.anchor_size(at + off, galley.size());
+            let clip = painter.clip_rect();
+            // past an edge: under its grip instead, on a backdrop (beside it, pushed back in, it sat on the grip)
+            if rect.right() > clip.right() - 2.0 || rect.left() < clip.left() + 2.0 {
+                rect = Align2::CENTER_TOP.anchor_size(at + vec2(0.0, 1.5 * GRIP_PX), galley.size());
+                rect = rect.translate(vec2((clip.right() - 2.0 - rect.right()).min(0.0), 0.0));
+                rect = rect.translate(vec2((clip.left() + 2.0 - rect.left()).max(0.0), 0.0));
+                painter.rect_filled(rect.expand(1.0), 2.0, paint.background.gamma_multiply(0.85));
+            }
+            painter.galley(rect.min, galley, paint.muted);
         }
     }
 }

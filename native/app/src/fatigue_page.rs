@@ -661,7 +661,8 @@ impl FatiguePage {
                 } else {
                     ("", "", "")
                 };
-                p.line(line(c, &steps(counted), paint("mass.0"), 2.0, lin));
+                // no band: egui fills a staircase whose x never falls as a band, a ragged ribbon (#950 A11)
+                p.line(line(c, &steps(counted), paint("mass.0"), 2.0, lin).allow_band(false));
                 p.line(line(r, ray, paint("mass.2"), 1.5, lin).styled(LineStyle::Dotted { spacing: 4.0 }));
                 p.line(dashed(d, dir, paint("strong"), 1.5, lin));
             });

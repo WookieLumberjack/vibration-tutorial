@@ -743,16 +743,7 @@ impl FluidPage {
     fn tabs(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
         let theory_tip = self.tip("theory");
         let mut clear = false;
-        ui.horizontal_wrapped(|ui| {
-            let r = ui.checkbox(&mut self.state.theory, "Show the theory");
-            rich::tip(r, &theory_tip);
-            let r = ui.button("Clear points");
-            clear = r.clicked();
-            rich::tip(r, CLEAR_TIP);
-        });
-        if clear {
-            self.clear_points();
-        }
+        // the tabs first, as on every page; the theory and Clear under them (#950 A11)
         let before = self.state.tab;
         ui.horizontal_wrapped(|ui| {
             for (i, name) in TABS.iter().enumerate() {
@@ -763,6 +754,16 @@ impl FluidPage {
             self.set_tab_to(self.state.tab);
         }
         ui.separator();
+        ui.horizontal_wrapped(|ui| {
+            let r = ui.checkbox(&mut self.state.theory, "Show the theory");
+            rich::tip(r, &theory_tip);
+            let r = ui.button("Clear points");
+            clear = r.clicked();
+            rich::tip(r, CLEAR_TIP);
+        });
+        if clear {
+            self.clear_points();
+        }
         match self.state.tab {
             TAB_ADDED => self.added_tab(ui, paint),
             TAB_SLOSH => self.slosh_tab(ui, paint),

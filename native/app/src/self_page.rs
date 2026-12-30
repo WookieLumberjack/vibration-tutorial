@@ -388,7 +388,14 @@ impl SelfPage {
         tip: &str,
     ) -> bool {
         let mut v = value.unwrap_or(range.0);
-        let changed = controls::number(ui, label, &mut v, range, digits, suffix, tip);
+        // `digits` at most, and no more than four figures: a trial's worked-out values read "3553.06 N/m",
+        // "3.7699 N·s/m" (#950 A11)
+        let figures = if v.abs() > 0.0 {
+            (3 - v.abs().log10().floor() as i64).max(0) as usize
+        } else {
+            digits
+        };
+        let changed = controls::number(ui, label, &mut v, range, digits.min(figures), suffix, tip);
         if changed {
             *value = Some(v);
         }
@@ -806,16 +813,7 @@ impl SelfPage {
     fn tabs(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
         let theory_tip = self.tip("theory");
         let mut clear = false;
-        ui.horizontal_wrapped(|ui| {
-            let r = ui.checkbox(&mut self.state.theory, "Show the theory");
-            rich::tip(r, &theory_tip);
-            let r = ui.button("Clear points");
-            clear = r.clicked();
-            rich::tip(r, CLEAR_TIP);
-        });
-        if clear {
-            self.clear_points();
-        }
+        // the tabs first, as on every page; the theory and Clear under them (#950 A11)
         let before = self.state.tab;
         ui.horizontal_wrapped(|ui| {
             for (i, name) in TABS.iter().enumerate() {
@@ -826,6 +824,16 @@ impl SelfPage {
             self.set_tab_to(self.state.tab);
         }
         ui.separator();
+        ui.horizontal_wrapped(|ui| {
+            let r = ui.checkbox(&mut self.state.theory, "Show the theory");
+            rich::tip(r, &theory_tip);
+            let r = ui.button("Clear points");
+            clear = r.clicked();
+            rich::tip(r, CLEAR_TIP);
+        });
+        if clear {
+            self.clear_points();
+        }
         match self.state.tab {
             TAB_ONSET => self.onset_tab(ui, paint),
             TAB_AMPLITUDE => self.amplitude_tab(ui, paint),

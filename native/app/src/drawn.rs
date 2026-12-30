@@ -304,6 +304,20 @@ impl BodyView {
         }
         let block = Rect::from_two_pos(to((left, s / 2.0)), to((left + s, -s / 2.0)));
         if self.gone {
+            // where it went, at the pane's edge: with nothing drawn the mass had just vanished (#950 A11, Duffing over
+            // the hilltop)
+            let y = to((0.0, 0.0)).y;
+            let clip = painter.clip_rect();
+            let (tail, head, align) = if x >= 0.0 {
+                let end = clip.right() - 6.0;
+                (pos2(end - 36.0, y), pos2(end, y), Align2::RIGHT_BOTTOM)
+            } else {
+                let end = to((0.15, 0.0)).x;
+                (pos2(end + 36.0, y), pos2(end, y), Align2::LEFT_BOTTOM)
+            };
+            painter.arrow(tail, head - tail, look::stroke(2.5, paint.mass));
+            painter.text(head - vec2(0.0, 8.0), align, "ran away", font.clone(), paint.muted);
+            crate::shown::record("label", "ran away");
             self.scale_bar(&painter, &to, &font, paint);
             return did;
         }

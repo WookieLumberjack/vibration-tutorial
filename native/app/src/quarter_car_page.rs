@@ -545,6 +545,7 @@ impl QuarterCarPage {
     /// paused, pressed to scrub.
     fn trace(&mut self, ui: &mut egui::Ui, height: f32, paint: &dyn Fn(&str) -> Color32, scrubbed: Option<f64>) {
         let tv = view::trace(&self.live);
+        let half = self.state.half;
         let lin = (false, false);
         let scrub_at = scrubbed.or(self.scrub);
         let tip = self.tip("trace_plot");
@@ -569,7 +570,10 @@ impl QuarterCarPage {
                 }
                 p.line(line("road", &tv.road, paint("structure"), 1.5, lin));
                 p.line(line("wheel", &tv.wheel, paint("mass.1"), 1.5, lin));
-                p.line(line("rear wheel", &tv.rear, paint("mass.2"), 1.5, lin)); // in the legend always, as in the Python
+                if half {
+                    // listed only when there is a rear wheel (#950 A11: the quarter car's legend named one)
+                    p.line(line("rear wheel", &tv.rear, paint("mass.2"), 1.5, lin));
+                }
                 p.line(line("body", &tv.body, paint("mass.0"), 2.5, lin));
                 if let Some(s) = scrub_at {
                     p.vline(VLine::new("", s).color(paint("strong")).width(1.5));
