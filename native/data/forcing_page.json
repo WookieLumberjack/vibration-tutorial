@@ -78,7 +78,7 @@
     },
     {
       "name": "Watch the convolution build",
-      "note": "A 0.2 s rectangular pulse of 1 N. The Convolution tab is the integral at the instant shown: the force, the impulse response flipped and slid to that instant, and their product, whose signed area is the response there. Pause and drag the time line back: the area follows the response.",
+      "note": "A 0.2 s rectangular pulse of 1 N. The Convolution tab is the integral at the instant shown: the force, the impulse response flipped and slid to that instant, and their product, whose signed area is the response there. Pause and drag the time line back: <then>the area follows the response.",
       "mass": 1.0,
       "stiffness": 400.0,
       "damping": 2.0,

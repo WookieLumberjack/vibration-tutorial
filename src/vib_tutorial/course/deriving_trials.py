@@ -30,7 +30,7 @@ P = "deriving_page"
 TRIALS = (
     DerivingTrial(
         "Pull the block and let go",
-        "The block pulled 20 mm from rest and let go. The disc stays behind at first, rolling back along the block "
+        "The block pulled 20 mm from rest and let go. <then>The disc stays behind at first, rolling back along the block "
         "as the block leaves, and the two trade the motion. The floor's friction, <m>μN</m> = 0.589 N, takes "
         "<m>2μN/k<sub>1</sub></m> = 2.94 mm off each half swing of the block alone; here the disc's pull on the "
         "post joins in, and the block soon sticks, while the disc rocks on it. Watch the free-body diagrams: the "
@@ -108,7 +108,7 @@ TRIALS = (
     DerivingTrial(
         "The floor holds the block",
         "A grippy floor, <m>μ</m> = 0.3, so the floor can hold the block with up to <m>μN</m> = 8.83 N, and the "
-        "disc pulled 30 mm along it. Rolling, the disc pulls on the post and pushes back along the top, at most "
+        "disc pulled 30 mm along it. <then>Rolling, the disc pulls on the post and pushes back along the top, at most "
         "<m>m<sub>2</sub>s̈ = m<sub>2</sub>k<sub>2</sub>s/(m<sub>2</sub> + J/r²)</m> = 4 N between them: the block never moves. With one coordinate "
         "held the disc swings alone, at <m>√(k<sub>2</sub>/(m<sub>2</sub> + J/r²))</m>, 1.84 Hz, and each free-body "
         "diagram's forces still add up: the floor's friction is whatever holds the block.",
@@ -118,7 +118,7 @@ TRIALS = (
     DerivingTrial(
         "The disc breaks it loose",
         "A smoother floor, <m>μ</m> = 0.1, holding the block with at most 2.94 N, and the disc pulled 30 mm: "
-        "rolling back it pushes 4 N, and the block breaks free at once. Through the disc's first swings the block "
+        "<then>rolling back it pushes 4 N, and the block breaks free at once. Through the disc's first swings the block "
         "lurches, sticks and breaks free again; each slide takes energy out as heat, and within a second the "
         "floor holds it for good while the disc rolls on. The floor's friction does work only while the block "
         "slides: the Energy tab books its heat apart from the dampers'.",
@@ -129,7 +129,7 @@ TRIALS = (
     DerivingTrial(
         "A double pendulum in its slower mode",
         "The double pendulum, two 1 kg bobs on 0.5 m rods, let go with the upper rod at 10° and the lower at "
-        "14.1°, √2 times as far: the slower mode's shape. It swings in that shape at 0.540 Hz, both rods together, "
+        "14.1°, √2 times as far: the slower mode's shape. <then>It swings in that shape at 0.540 Hz, both rods together, "
         "and its linear ghost keeps with it. Here <m>M</m> couples the angles and <m>K</m> doesn't: the disc's "
         "kind of coupling, through the inertia.",
         system=PENDULUM,

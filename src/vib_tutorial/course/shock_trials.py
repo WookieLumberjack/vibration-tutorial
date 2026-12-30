@@ -31,14 +31,14 @@ FIVE_M, FIVE_K, FIVE_C = _FIVE["masses"], _FIVE["springs"], _FIVE["dampers"]
 TRIALS = (
     ShockState(
         "Half-sine",
-        "A 10 g, 100 ms half-sine fired on the table under twelve oscillators from 1 to 100 Hz, at <m>Q</m> = 10. The "
+        "A 10 g, 100 ms half-sine fired on the table under twelve oscillators from 1 to 100 Hz, at <m>Q</m> = 10. <then>The "
         "stiff ones follow the table (10.1 g at 100 Hz); the one near <m>fτ</m> = 0.8 takes the most, 16.5 g at 8.1 Hz, "
         "1.65 × the table's peak; the soft ones take the pulse as a blow, <m>Δv</m> = 6.24 m/s, and swing after it "
         "(3.69 g at 1 Hz, residual).",
     ),
     ShockState(
         "Terminal-peak sawtooth",
-        "Rising slowly, dropping at once. The drop sets the stiffer oscillators ringing, so the top of the spectrum "
+        "Rising slowly, dropping at once. <then>The drop sets the stiffer oscillators ringing, so the top of the spectrum "
         "stays near the pulse's peak (1.03 × at 18.7 Hz) and its hump is low, 1.14 × at 5.3 and 8.1 Hz, against the "
         "half-sine's 1.65 ×: the same peak and duration, half the area.",
         shape=Shape.TERMINAL_PEAK,
@@ -64,7 +64,7 @@ TRIALS = (
     ShockState(
         "A component on the last mass",
         "The row moved to the last mass: what shakes it now is that floor, ringing at the building's modes (1.11, "
-        "3.18, 4.88 and 5.98 Hz). The 1 Hz oscillator, near mode 1, takes 22.3 g from the 10 g shot, six times what it "
+        "3.18, 4.88 and 5.98 Hz). <then>The 1 Hz oscillator, near mode 1, takes 22.3 g from the 10 g shot, six times what it "
         "took on the table; the stiff ones follow the floor, 9.1 g. A component is specified by the spectrum where it's "
         "mounted, not at the base.",
         mount=4,
@@ -124,7 +124,7 @@ TRIALS = (
     ),
     ShockState(
         "A soft story",
-        "The first story a fifth as stiff, 1 MN/m (an open ground floor): <m>T<sub>1</sub></m> = 1.58 s, further down "
+        "The first story a fifth as stiff, 1 MN/m (an open ground floor): <then><m>T<sub>1</sub></m> = 1.58 s, further down "
         "the spectrum, so the base shear falls to 101 kN. But the first story drifts 101 mm against 45 mm, 67 % of the "
         "roof's 151 mm: the building's sway in one story, which is where it yields and fails.",
         tab=TAB_BUILDING,
@@ -136,7 +136,7 @@ TRIALS = (
     ),
     ShockState(
         "Base isolation",
-        "The five stories on a 10 t slab on bearings of 300 kN/m at 15 % damping: the whole building's period 2.94 s, "
+        "The five stories on a 10 t slab on bearings of 300 kN/m at 15 % damping: <then>the whole building's period 2.94 s, "
         "past the spectrum's plateau. The story above the bearings carries 56 kN against 223 kN fixed to the ground, "
         "and drifts 11 mm against 45 mm; the bearings move 184 mm.",
         bearings=True,

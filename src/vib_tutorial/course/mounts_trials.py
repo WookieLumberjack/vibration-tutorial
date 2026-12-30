@@ -40,7 +40,7 @@ TRIALS = (
     MountsTrial(
         "Level with the center of mass: six pure modes",
         "A 20 kg box 0.6 × 0.5 × 0.6 m on four mounts of 50 kN/m (12.5 across) level with its center of mass, let "
-        "go in its bounce, the disc still. Every mode is pure, all its kinetic energy in one coordinate (the table): "
+        "go in its bounce, the disc still. <then>Every mode is pure, all its kinetic energy in one coordinate (the table): "
         "<m>x</m> and <m>y</m> at 7.96 Hz (<m>√(4k<sub>s</sub>/m)/2π</m>), roll 8.47, yaw 9.79, bounce 15.9 "
         "(<m>√(4k<sub>a</sub>/m)/2π</m>) and pitch 16.2 Hz. Let go in its bounce, it only bounces; click another row "
         "and it swings in that mode alone.",
@@ -79,7 +79,7 @@ TRIALS = (
     ),
     MountsTrial(
         "Tilted to the focus: decoupled again",
-        f"Each mount leaning {sig(FOCUS, 6)}° toward the middle, the pair's lines of action meet above them, and the "
+        f"Each mount leaning {sig(FOCUS, 6)}° toward the middle, the pair's lines of action meet above them, <then>and the "
         "roll plane's elastic center, <m>s<sub>y</sub>(k<sub>a</sub> − k<sub>s</sub>) sin β cos β/(k<sub>a</sub> "
         "sin<sup>2</sup>β + k<sub>s</sub> cos<sup>2</sup>β)</m> above the mounts, rises the 80 mm to the center of mass: "
         "sway and roll are pure again (roll 7.56 Hz, <m>y</m> 8.91 Hz). That's a focalized mount system. The tilt is in "
@@ -125,7 +125,7 @@ TRIALS = (
     MountsTrial(
         "Run up through the modes",
         "The disc's 2 kg·mm of unbalance, 100 mm ahead of the center of mass and 100 mm up, run up from standstill to "
-        "3000 rpm over 8 s: the Floor force tab builds each turn's largest force on the floor against the speed. It "
+        "3000 rpm over 8 s: the Floor force tab builds each turn's largest force on the floor against the speed. <then>It "
         "rises through the modes and peaks near the bounce. Run steadily at the bounce, 957 rpm (15.9 Hz), 20.1 N of "
         "unbalance would put 201 N through the floor, 10.0 times as much (about <m>1/2ζ</m>, the mounts' <m>ζ</m> = "
         "0.05: <i>Show the theory</i> draws it); run through in 8 s, the box hasn't time to build up, and the peak "
@@ -167,7 +167,7 @@ TRIALS = (
     MountsTrial(
         "A tilted crank: the torque roll axis",
         "A box 0.8 m long with its crank tilted 20° up from <m>x</m> (its disc's inertia set to zero, so its spin "
-        "couples nothing). A free body under a torque about <m>n</m> turns about <m>I<sup>−1</sup>n</m>, not <m>n</m>: "
+        "couples nothing). <then>A free body under a torque about <m>n</m> turns about <m>I<sup>−1</sup>n</m>, not <m>n</m>: "
         "here 14.0° up (<m>tan γ' = (I<sub>xx</sub>/I<sub>zz</sub>) tan γ</m>), the torque roll axis (green in the 3D "
         "view; dashed, the crank). The torque now drives yaw as well as roll (0.30 of it). Engine mounts are aimed at "
         "this axis, so that the firing torque drives one mode about it.",

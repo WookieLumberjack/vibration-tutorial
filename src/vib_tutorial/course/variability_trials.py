@@ -36,7 +36,7 @@ def _chain_trial(name: str, note: str, **fields) -> VariabilityState:
 TRIALS = (
     _chain_trial(
         "5 % scatter in the springs",
-        "Two hundred copies of the uniform chain, each spring scattered by 5 % (lognormal). Each frequency "
+        "Two hundred copies of the uniform chain, each spring scattered by 5 % (lognormal). <then>Each frequency "
         "scatters by about 1.4 % (mode 1: <m>σ<sub>f</sub></m> = 0.015 Hz on 1.105 Hz), and the first-order "
         "estimate from the modes' strain energies, <m>σ<sub>f</sub>/f</m> = ½<m>V<sub>k</sub></m>√Σ<m>s<sub>i</sub>²</m>, "
         "gives 1.44 % for every mode. The receptance's band is narrow between the peaks and wide at them: a sharp "
@@ -45,7 +45,7 @@ TRIALS = (
     ),
     _chain_trial(
         "Masses scatter too",
-        "5 % on the masses as well as the springs: the frequencies scatter by about 2 % (mode 1: "
+        "5 % on the masses as well as the springs: <then>the frequencies scatter by about 2 % (mode 1: "
         "<m>σ<sub>f</sub></m> = 0.022 Hz). Independent sources add in quadrature: √2 times the springs' alone.",
         mass=5.0,
     ),
@@ -77,7 +77,7 @@ TRIALS = (
     VariabilityState(
         "A tuned bladed disk",
         "Twelve identical blades, each on a spring to the disk, joined by springs of 5 % of theirs round the "
-        "ring, driven by engine order 3 at its tuned resonance, 16.692 Hz. Every blade answers alike, the force's "
+        "ring, driven by engine order 3 at its tuned resonance, 16.692 Hz. <then>Every blade answers alike, the force's "
         "wave going round. Its modes (Ring modes tab) are waves round the ring: 0 to 6 nodal diameters, all but "
         "the first and last in pairs, in a band from 15.9 to 17.4 Hz. Every mode moves 6 to 12 blades.",
         tab=TAB_MODES,
@@ -85,7 +85,7 @@ TRIALS = (
     VariabilityState(
         "Mistune one blade",
         "Blade 1 made 5 % softer, the rest as they were, with a 2 % coupling, driven at the tuned ring's engine "
-        "order 3 resonance, 16.231 Hz. The softer blade answers only 0.50 times the tuned ring's amplitude, and "
+        "order 3 resonance, 16.231 Hz. <then>The softer blade answers only 0.50 times the tuned ring's amplitude, and "
         "its neighbor, blade 2, takes 1.45 times: one blade's change moves the response onto another. Drag another "
         "blade's spring and watch the bars.",
         coupling=2.0,
@@ -136,7 +136,7 @@ TRIALS = (
     ),
     VariabilityState(
         "Forced response: one blade takes more",
-        "Engine order 3 swept through the band on the ring with a 2 % coupling (Forced tab). Tuned, every blade "
+        "Engine order 3 swept through the band on the ring with a 2 % coupling (Forced tab). <then>Tuned, every blade "
         "answers alike. With this 1 % pattern the worst blade peaks at 1.25 times the tuned one, and over 12 "
         "patterns the worst reaches 1.43 at 1 %, 1.56 at 2 % and 1.68 at 5 %, where the mistuning is of the order of "
         "the coupling: still below Whitehead's bound (1 + √<m>N</m>)/2 = 2.23. More mistuning helps again (1.38 at "

@@ -89,7 +89,7 @@
     },
     {
       "name": "Overdamped: two real poles",
-      "note": "<m>c</m> = 80 N·s/m, <m>ζ = 2</m>. The poles have left the imaginary axis for two points on the real one, at −5.4 and −74.6 s<sup>−1</sup>: two decays and no oscillation. Drag either along the real axis, or off it, and <m>k</m> and <m>c</m> follow, the motion carrying on.",
+      "note": "<m>c</m> = 80 N·s/m, <m>ζ = 2</m>. <then>The poles have left the imaginary axis for two points on the real one, at −5.4 and −74.6 s<sup>−1</sup>: two decays and no oscillation. Drag either along the real axis, or off it, and <m>k</m> and <m>c</m> follow, the motion carrying on.",
       "mass": 1.0,
       "stiffness": 400.0,
       "damping": 80.0,
@@ -153,7 +153,7 @@
     },
     {
       "name": "Building the frequency response: a sweep",
-      "note": "The drive steps from 1.05 to 9.55 Hz, dwelling at each frequency until the swing is steady, and each point lands as it's measured: the peak builds up near <m>f<sub>n</sub></m>, and the lag climbs through 90° there. Show the theory's curve over the points: <m>|H|</m> falls to <m>1/√2</m> of its peak at 3.01 and 3.33 Hz, 0.32 Hz apart, so <m>ζ ≈ Δf/2f<sub>n</sub> = 0.050</m>. On the Nyquist plot below, the points near resonance trace nearly a circle of diameter <m>1/cω<sub>n</sub></m> = 25 mm/N.",
+      "note": "The drive steps from 1.05 to 9.55 Hz, dwelling at each frequency until the swing is steady, and each point lands as it's measured: <then>the peak builds up near <m>f<sub>n</sub></m>, and the lag climbs through 90° there. Show the theory's curve over the points: <m>|H|</m> falls to <m>1/√2</m> of its peak at 3.01 and 3.33 Hz, 0.32 Hz apart, so <m>ζ ≈ Δf/2f<sub>n</sub> = 0.050</m>. On the Nyquist plot below, the points near resonance trace nearly a circle of diameter <m>1/cω<sub>n</sub></m> = 25 mm/N.",
       "mass": 1.0,
       "stiffness": 400.0,
       "damping": 2.0,
@@ -392,7 +392,7 @@
     },
     {
       "name": "With the spring: what a test machine draws",
-      "note": "The whole force, spring and damping together, as a test machine measures it on a sample: the loop is the spring's line <m>kx</m> (dashed) opened out by the damping. The tilt is the stiffness (4 N at 10 mm), the width the loss (0.4 N): a lightly damped part draws a thin loop.",
+      "note": "The whole force, spring and damping together, as a test machine measures it on a sample: the loop is the spring's line <m>kx</m> (dashed) opened out by the damping. <then>The tilt is the stiffness (4 N at 10 mm), the width the loss (0.4 N): a lightly damped part draws a thin loop.",
       "mass": 1.0,
       "stiffness": 400.0,
       "damping": 2.0,
@@ -545,7 +545,7 @@
     },
     {
       "name": "Relaxing well above resonance",
-      "note": "The Zener element's peak moved to <m>10f<sub>n</sub></m>. Below it, its loss grows in proportion to frequency, as a viscous damper's does: through the oscillator's band it is a viscous damper. It needs a stiffer arm for the same damping at <m>f<sub>n</sub></m>.",
+      "note": "The Zener element's peak moved to <m>10f<sub>n</sub></m>. <then>Below it, its loss grows in proportion to frequency, as a viscous damper's does: through the oscillator's band it is a viscous damper. It needs a stiffer arm for the same damping at <m>f<sub>n</sub></m>.",
       "mass": 1.0,
       "stiffness": 400.0,
       "damping": 2.0,
@@ -569,7 +569,7 @@
     },
     {
       "name": "Hysteretic damping's stand-in, swept",
-      "note": "Hysteretic damping (<m>η</m> = 0.1) has no model in time that respects cause and effect, so the page runs its stand-in: a viscous damper with the same loss at the frequency it runs at, <m>c = ηk/Ω</m>, changed as the drive's frequency is. Swept, its points land on the hysteretic curve: over the viscous ghost's above <m>f<sub>n</sub></m>, where viscous damping's loss grows with the frequency, and under it below.",
+      "note": "Hysteretic damping (<m>η</m> = 0.1) has no model in time that respects cause and effect, so the page runs its stand-in: a viscous damper with the same loss at the frequency it runs at, <m>c = ηk/Ω</m>, changed as the drive's frequency is. <then>Swept, its points land on the hysteretic curve: over the viscous ghost's above <m>f<sub>n</sub></m>, where viscous damping's loss grows with the frequency, and under it below.",
       "mass": 1.0,
       "stiffness": 400.0,
       "damping": 2.0,

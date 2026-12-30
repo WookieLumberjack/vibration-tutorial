@@ -192,7 +192,7 @@ TRIALS = (
     ),
     ModalTestState(
         "The exponential window's damping",
-        "The same short block under the force + exponential window, down to 5 % at the block's end: the ring dies "
+        "The same short block under the force + exponential window, down to 5 % at the block's end: <then>the ring dies "
         "inside the block and the leakage goes, but every mode gains <m>Δζ = 1/τ<sub>w</sub>ω<sub>n</sub></m>, "
         "mode 1's damping read about three times too high. Tick <i>Remove the window's damping</i>: the poles move "
         "back by <m>1/τ<sub>w</sub></m>, and the damping comes out right.",
@@ -204,7 +204,7 @@ TRIALS = (
     ),
     ModalTestState(
         "Burst random needs no window",
-        "A shaker's burst of random force, then quiet: each block holds the whole response, as a hit's does, so it "
+        "A shaker's burst of random force, then quiet: <then>each block holds the whole response, as a hit's does, so it "
         "needs no window and reads the FRF as closely. Switch to continuous random: the blocks wait for the chain to "
         "settle, and need Hann's window.",
         exciter=Exciter.BURST,
@@ -234,7 +234,7 @@ TRIALS = (
     ),
     ModalTestState(
         "Two accelerometers",
-        "Accelerometers on m1 and m2 only. The test still finds the four modes, but each shape is known at two "
+        "Accelerometers on m1 and m2 only. <then>The test still finds the four modes, but each shape is known at two "
         "points: four shapes can't all look different there, and the MAC matrix lights up off its diagonal. Add a "
         "sensor at a time and watch it clear.",
         sensors=(0, 1),

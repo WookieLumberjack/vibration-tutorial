@@ -26,7 +26,7 @@ TRIALS = (
     IntegrationTrial(
         "Ten steps a period",
         "1 kg on 400 N/m (3.18 Hz), let go from 10 mm, ten steps a period. Each scheme's mass jumps once a step and "
-        "waits for the next, its dots on the trace; the dashed outline is where the mass really is. Neither blows "
+        "waits for the next, its dots on the trace; the dashed outline is where the mass really is. <then>Neither blows "
         "up, but each gets the period wrong: central difference 1.7 % short, average acceleration 3.2 % long. "
         "Watch them drift off the outline: by ten periods average acceleration is a third of a cycle behind. Pick "
         "RK4 for B: 0.11 % long, but its swing shrinks, by 0.065 % of numerical damping nobody put in.",
@@ -35,7 +35,7 @@ TRIALS = (
     IntegrationTrial(
         "Central difference's limit",
         "Three steps a period: <m>ωΔt</m> = 2.09, past central difference's limit of <m>ωΔt ≤ 2</m> "
-        "(<m>Δt ≤ T/π</m>). Its error grows every step and its mass flies off: it blows up. Drag the step on the "
+        "(<m>Δt ≤ T/π</m>). <then>Its error grows every step and its mass flies off: it blows up. Drag the step on the "
         "plot to 3.2 steps a period (<m>ωΔt</m> = 1.96) and pluck the mass: stable now, but its period 29 % short. "
         "Average acceleration runs at any step, its period 30 % long.",
         per_period=3.0,
@@ -68,7 +68,7 @@ TRIALS = (
     ),
     IntegrationTrial(
         "RK4's numerical damping",
-        "Five steps a period. RK4 gets the period nearly right (1.1 % long), but it shrinks the amplitude by 2.2 % a "
+        "Five steps a period. <then>RK4 gets the period nearly right (1.1 % long), but it shrinks the amplitude by 2.2 % a "
         "step: numerical damping of <m>ζ̄</m> = 1.8 %, so after ten periods only 33 % of the swing is left. Average "
         "acceleration keeps the amplitude exactly, its period 12 % long.",
         per_period=5.0,
@@ -79,7 +79,7 @@ TRIALS = (
     IntegrationTrial(
         "Explicit Euler grows",
         "Fifty steps a period, which would be plenty for any other scheme. Explicit Euler steps along the tangent, "
-        "which always points out of the circle the motion should go round: the amplitude grows by 0.8 % a step, "
+        "which always points out of the circle the motion should go round: <then>the amplitude grows by 0.8 % a step, "
         "48 % a period, and in ten periods it's 50 times as big, where the page calls it blown up. Its spectral "
         "radius is above 1 at every <m>Δt</m> for an undamped oscillator.",
         per_period=50.0,
@@ -117,7 +117,7 @@ TRIALS = (
     ),
     IntegrationTrial(
         "HHT-α damps what it can't resolve",
-        "The same stiff mode. No step this long can follow it: whatever rings up there, average acceleration keeps "
+        "The same stiff mode. No step this long can follow it: <then>whatever rings up there, average acceleration keeps "
         "forever (<m>ρ</m> = 1 at any step), as noise a real model would show in its stresses. HHT-α with "
         "<m>α</m> = −0.3 has <m>ρ</m> = 0.57 a step at the stiff mode's <m>ωΔt</m> = 43 (the dotted line), so such "
         "noise is gone within a few steps, while the 3.03 Hz mode loses only <m>ζ̄</m> = 0.004 % (the step line): "
@@ -132,7 +132,7 @@ TRIALS = (
     ),
     IntegrationTrial(
         "The exact update and a sine force",
-        "A 1 N sine at 2 Hz from rest, ten steps a period. The first-order-hold update every other page uses is "
+        "A 1 N sine at 2 Hz from rest, ten steps a period. <then>The first-order-hold update every other page uses is "
         "exact for the oscillator at any <m>Δt</m>; its only error comes from treating the force as straight "
         "between samples: over the first ten periods, at most 1.3 % of the swing. Average acceleration's is 61 %: "
         "the start sets the undamped mass ringing at its natural frequency as well, and its period error puts that "

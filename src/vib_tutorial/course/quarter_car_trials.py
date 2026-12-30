@@ -29,14 +29,14 @@ TRIALS = (
     CarState(
         "A car on an average road",
         "A quarter of a family car (300 kg of body on 20 kN/m and 1.5 kN·s/m, a 40 kg wheel on a 200 kN/m tire) "
-        "at 72 km/h on a class C road. The body bounces at 1.24 Hz and the wheel hops at 11.8 Hz: the PSD tab "
+        "at 72 km/h on a class C road. <then>The body bounces at 1.24 Hz and the wheel hops at 11.8 Hz: the PSD tab "
         "builds a hump at each. As it drives, the RMS values settle toward the exact ones: the body's acceleration "
         "1.48 m/s², the suspension's travel 10.7 mm, and the tire's load swinging by 23.9 % of its static load.",
     ),
     CarState(
         "Rougher and faster",
         "Each ISO class is four times the last's PSD, so twice its RMS, and the road's velocity is white with a "
-        "PSD in proportion to <m>v</m>, so the RMS grows as <m>√v</m>. Class D at 108 km/h: 3.63 m/s², and the "
+        "PSD in proportion to <m>v</m>, so the RMS grows as <m>√v</m>. Class D at 108 km/h: <then>3.63 m/s², and the "
         "tire's load swings by 58.6 % of its static load: were it free to, it would leave the road 4.39 % of the "
         "time.",
         grade="D",
@@ -95,7 +95,7 @@ TRIALS = (
     ),
     CarState(
         "A softer spring",
-        "The spring halved to 10 kN/m: the body bounces at 0.897 Hz and its acceleration falls to 1.35 m/s² at "
+        "The spring halved to 10 kN/m: <then>the body bounces at 0.897 Hz and its acceleration falls to 1.35 m/s² at "
         "the same damper (the Trade-off tab's curves move left as the spring softens). The price is sag: the "
         "body sits 294 mm down on its spring, twice as far, so a soft car needs room to move and springs that "
         "level themselves, as luxury cars' air springs do.",
@@ -122,7 +122,7 @@ TRIALS = (
     ),
     CarState(
         "A bump",
-        "A smooth class A road at 36 km/h, and a 5 cm bump laid ahead. The wheel rides over it on its tire, "
+        "A smooth class A road at 36 km/h, and a 5 cm bump laid ahead. <then>The wheel rides over it on its tire, "
         "ringing briefly at its hop; the body rises less, later, and floats down at its own bounce, over a few "
         "swings. The trace keeps it: the road, the wheel and the body, each the height of the thing drawn.",
         grade="A",
@@ -132,7 +132,7 @@ TRIALS = (
     ),
     CarState(
         "Half a car",
-        "The body as a beam on two wheels, a wheelbase of 2.6 m: its dynamic index <m>r²/ab</m> is 1, so each end "
+        "The body as a beam on two wheels, a wheelbase of 2.6 m: <then>its dynamic index <m>r²/ab</m> is 1, so each end "
         "bounces on its own spring, 1.19 Hz at the front and 1.40 Hz at the rear (the Half car tab). The rear "
         "wheel meets each bump 0.13 s after the front. At 3.85 Hz the road lifts one end as it drops the other and "
         "the body only pitches; at 7.69 Hz it lifts both together and the body only bounces.",

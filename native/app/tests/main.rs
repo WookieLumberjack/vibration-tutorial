@@ -57,6 +57,7 @@ mod state_page;
 mod test_page;
 mod timing;
 mod torsional_page;
+mod trial_notes;
 mod updating_page;
 mod variability_page;
 

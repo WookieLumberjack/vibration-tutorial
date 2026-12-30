@@ -705,3 +705,24 @@ fn a_heading_is_anchored_by_its_words() {
         "anchoring twice changes nothing"
     );
 }
+
+#[test]
+fn a_trials_result_is_folded_under_what_happens() {
+    // `<then>` splits what a trial sets up from what it shows, as the app holds the second part back (#950 B8)
+    let t = |note: &str, prompt: Option<&str>| vib_notes::data::Trial {
+        name: "A".into(),
+        note: note.into(),
+        prompt: prompt.map(Into::into),
+    };
+    let html = vib_notes::load::trials_html(&[t("Set up. <then>It rings.", None), t("Whole.", None)]);
+    assert!(
+        html.contains(
+            "Set up. <details class=\"quiz-answer\"><summary>What happens</summary><p>It rings.</p></details>"
+        ),
+        "{html}"
+    );
+    assert!(
+        html.contains("<b>A.</b> Whole.</li>") && !html.contains("&lt;then"),
+        "{html}"
+    );
+}

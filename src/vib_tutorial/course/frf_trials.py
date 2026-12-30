@@ -83,7 +83,7 @@ TRIALS = (
     ),
     FrfTrial(
         "A force at a node (m3 in mode 2)",
-        "Mode 2 has a node at <m>m<sub>3</sub></m> (its shape is 0.58, 0.58, 0, −0.58). Pushing there can't excite it, and "
+        "Mode 2 has a node at <m>m<sub>3</sub></m> (its shape is 0.58, 0.58, 0, −0.58). <then>Pushing there can't excite it, and "
         "measuring there can't see it, so <m>H<sub>33</sub></m>, and the whole of row 3 and column 3, have no peak at 3.18 Hz. "
         "Click another cell in row 3: still no mode 2.",
         output=2,
@@ -91,7 +91,7 @@ TRIALS = (
     ),
     FrfTrial(
         "End to end (H14): no antiresonances",
-        "Force at <m>m<sub>4</sub></m>, response at <m>m<sub>1</sub></m>. Between <m>m<sub>1</sub></m> and <m>m<sub>4</sub></m> there is no chain left outside, so there are no "
+        "Force at <m>m<sub>4</sub></m>, response at <m>m<sub>1</sub></m>. Between <m>m<sub>1</sub></m> and <m>m<sub>4</sub></m> <then>there is no chain left outside, so there are no "
         "dips, and the phase keeps falling by 180° at every peak, 720° in all. Compare <m>H<sub>22</sub></m>'s phase, which "
         "swings back up at each dip.",
         output=0,
@@ -124,7 +124,7 @@ TRIALS = (
     ),
     FrfTrial(
         "Two forces at once (m3 and m4)",
-        "Unit forces at <m>m<sub>3</sub></m> and <m>m<sub>4</sub></m>, in phase, the response at <m>m<sub>4</sub></m>: the sum of <m>H<sub>43</sub></m> and <m>H<sub>44</sub></m>. At mode 1 (1.11 Hz) "
+        "Unit forces at <m>m<sub>3</sub></m> and <m>m<sub>4</sub></m>, in phase, the response at <m>m<sub>4</sub></m>: the sum of <m>H<sub>43</sub></m> and <m>H<sub>44</sub></m>. <then>At mode 1 (1.11 Hz) "
         "<m>m<sub>3</sub></m> and <m>m<sub>4</sub></m> move together in the mode, the forces help each other and <m>m<sub>4</sub></m> moves almost twice as far. "
         "At mode 3 (4.88 Hz) they move in opposite directions, the forces fight, and the sum is smaller than "
         "either term alone.",
@@ -162,7 +162,7 @@ TRIALS = (
         "Which force made it? The plain inverse (H14)",
         "On the Forces tab, turned round: a 0.1 s impact on <m>m<sub>4</sub></m>, read as <m>m<sub>1</sub></m>'s "
         "displacement with 2 % noise. Every sample of the reading is a sum over the force's samples so far, "
-        "<m>y = Gf</m>, and solving it plainly fails: G's singular values span 9.31 decades, and dividing the noise "
+        "<m>y = Gf</m>, <then>and solving it plainly fails: G's singular values span 9.31 decades, and dividing the noise "
         "by the smallest blows the force up to 1.3 million times its true peak. Press <i>α at the corner</i>: "
         "Tikhonov's α from the L-curve brings the impact back, within 39.7 %, spread and low, since "
         "<m>m<sub>1</sub></m> never felt its sharpest part.",

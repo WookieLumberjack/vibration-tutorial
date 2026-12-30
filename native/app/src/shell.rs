@@ -1377,6 +1377,13 @@ impl eframe::App for Shell {
         let step_began = Instant::now();
         timing::record(self.timing.is_some() || self.stats.is_some());
         self.sync_tried(); // before the page draws its Things to try
+        // a held trial result goes once the reader has watched (`TrialBox::watch`)
+        let now = ctx.input(|i| i.time);
+        let page = self.page();
+        let (motion, running) = (page.has_motion(), page.running());
+        if let Some(wait) = page.trial_box().and_then(|b| b.watch(motion, running, now)) {
+            ctx.request_repaint_after(Duration::from_secs_f64(wait));
+        }
         let page = self.page();
         page.frame(dt);
         let frame_ms = step_began.elapsed().as_secs_f64() * 1e3;

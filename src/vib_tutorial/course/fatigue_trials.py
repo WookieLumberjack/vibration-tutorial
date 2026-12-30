@@ -45,7 +45,7 @@ TRIALS = (
     FatigueState(
         "A bracket on a shaken base",
         "A 2 kg bracket on a stiff root carries a 1 kg payload on a soft mount, its base shaken by 0.02 g²/Hz from "
-        "10 to 250 Hz. The stress at its root, 30.4 MPa RMS, has two peaks, the payload's mode at 30.1 Hz and the "
+        "10 to 250 Hz. <then>The stress at its root, 30.4 MPa RMS, has two peaks, the payload's mode at 30.1 Hz and the "
         "bracket's at 75.4 Hz. Rainflow counts its cycles as it runs and Miner's rule adds up their damage: the "
         "Damage tab's line grows toward Dirlik's estimate, a life of 6.01 hours, and under the narrow band's, "
         "5.36 hours.",
@@ -55,13 +55,13 @@ TRIALS = (
         "Rainflow, a cycle at a time",
         "Slowed to a fiftieth. Each reversal of the stress is read onto a stack; when the newest range is at least "
         "the one before it, the stress has gone over that one and back, and it's counted, a full cycle, and taken "
-        "off. A small ripple on a big swing closes a small cycle and leaves the swing to be counted whole.",
+        "off. <then>A small ripple on a big swing closes a small cycle and leaves the swing to be counted whole.",
         tab=TAB_RAINFLOW,
         speed=0.02,
     ),
     FatigueState(
         "The ranges",
-        "The counted ranges' density builds toward Dirlik's, an exponential for the small cycles the fast mode "
+        "The counted ranges' density builds <then>toward Dirlik's, an exponential for the small cycles the fast mode "
         "rides on the slow one and Rayleigh humps for the rest, not toward Rayleigh's single hump, the narrow "
         "band's. Weighted by the damage each does, <m>S<sup>3</sup></m>, it is the large ranges, well above the "
         "RMS, that count.",
