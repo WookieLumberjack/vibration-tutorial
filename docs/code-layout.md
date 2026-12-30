@@ -203,7 +203,9 @@ Paths below are under `src/vib_tutorial/`.
 To see the frame rate on your own display, start the egui app with `VIB_FRAME_STATS=1`: an overlay in the corner
 shows the page's frames per second and the time each frame spends stepping, drawing and painting
 (`native/app/src/timing.rs`). `uv run python scripts/egui_timings.py` times the course's scenarios one by one and
-writes a report (`scripts/frame_report.py` summarizes a frame log).
+writes a report (`scripts/frame_report.py` summarizes a frame log). To try how frames are presented, set `VIB_PRESENT` (`vsync`,
+`fifo`, `novsync` or `immediate`) and `VIB_FRAME_LATENCY` (the frames the display may queue: 3 on macOS, where 2 held
+full screen to 30 fps, else wgpu's 2) for the app or the timings script.
 
 `scripts/egui_screenshots.py` regenerates the images in `docs/images` from the egui app, each in
 the state its caption describes, drawn headless through wgpu (`native/app/examples/screenshots.rs`

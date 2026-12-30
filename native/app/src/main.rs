@@ -134,10 +134,16 @@ fn main() -> eframe::Result {
     {
         viewport = viewport.with_position([x, y]);
     }
-    let options = eframe::NativeOptions {
+    let mut options = eframe::NativeOptions {
         viewport,
         ..Default::default()
     };
+    // macOS full screen (its own Space) kept every other refresh at wgpu's 2 frames queued: 30 fps on a 60 Hz display
+    // with 2 ms of work a frame (a Mac run, #950 P3-1); at 3 it holds 60, windowed or full, and keeps vsync
+    if cfg!(target_os = "macos") {
+        options.wgpu_options.surface.desired_maximum_frame_latency = Some(3);
+    }
+    surface_from_env(&mut options.wgpu_options.surface);
     let result = eframe::run_native(
         "Vibration tutorial",
         options,
@@ -164,4 +170,28 @@ fn main() -> eframe::Result {
         vib_app::crash::tell(&format!("The window couldn't open: {why}"));
     }
     result
+}
+
+/// How frames are presented, for trying the frame pacing on a platform (#950 P3-1: wgpu on macOS ran at 30 fps in full
+/// screen): `VIB_PRESENT` = `vsync` (the default, wgpu's AutoVsync), `fifo`, `novsync` or `immediate`, and
+/// `VIB_FRAME_LATENCY` = the frames the display may queue (3 on macOS, else wgpu's 2). Unset, the defaults.
+fn surface_from_env(surface: &mut eframe::egui_wgpu::SurfaceConfig) {
+    use eframe::wgpu::PresentMode;
+    if let Ok(mode) = std::env::var("VIB_PRESENT") {
+        surface.present_mode = match mode.as_str() {
+            "fifo" => PresentMode::Fifo,
+            "novsync" => PresentMode::AutoNoVsync,
+            "immediate" => PresentMode::Immediate,
+            _ => PresentMode::AutoVsync,
+        };
+    }
+    if let Some(n) = std::env::var("VIB_FRAME_LATENCY").ok().and_then(|n| n.parse().ok()) {
+        surface.desired_maximum_frame_latency = Some(n);
+    }
+    if std::env::var_os("VIB_PRESENT").is_some() || std::env::var_os("VIB_FRAME_LATENCY").is_some() {
+        eprintln!(
+            "vib-tutorial-egui: presenting {:?}, frame latency {:?}",
+            surface.present_mode, surface.desired_maximum_frame_latency
+        );
+    }
 }
