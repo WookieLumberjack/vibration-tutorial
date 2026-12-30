@@ -672,13 +672,18 @@ impl PlanningPage {
         let forces_tip = self.tip("forces_plot");
         // the motion and the ODS share the height left, 2 : 3 (#950, after B7)
         let rest = present::rest(ui, present::READOUT_PX, 300.0) - ui.spacing().item_spacing.y;
-        let height = 0.4 * rest;
+        // stacked (`drawn::stacks`), the motion and its forces under it take the larger share
+        let height = if crate::drawn::stacks(ui.available_width()) {
+            0.55 * rest
+        } else {
+            0.4 * rest
+        };
         let labels = self.labels.clone();
         crate::drawn::beside(
             ui,
             height,
             0.6,
-            |ui| {
+            |ui, height| {
                 self.trace(ui, height, element, paint, scrubbed);
             },
             |ui| {

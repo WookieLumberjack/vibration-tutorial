@@ -8,20 +8,21 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use vib_app::look;
 use vib_app::shell::Shell;
 
-/// The widths `drawn::beside` gives the plot and the diagram in a pane `width` px wide, and whether the diagram sat
-/// under the plot.
-fn beside_in(width: f32) -> (f32, f32, bool) {
-    let mut got = (0.0, 0.0, 0.0, 0.0);
+/// The widths `drawn::beside` gives the plot and the diagram in a pane `width` px wide, whether the diagram sat
+/// under the plot, and the height the two took, the plot as tall as it's told.
+fn beside_in(width: f32) -> (f32, f32, bool, f32) {
+    let height = 400.0;
+    let mut got = (0.0, 0.0, 0.0, 0.0, 0.0);
     let mut h = Harness::builder().with_size([width, 600.0]).build_ui(|ui| {
         let mut plot = egui::Rect::NOTHING;
         let mut forces = egui::Rect::NOTHING;
         vib_app::drawn::beside(
             ui,
-            200.0,
+            height,
             0.6,
-            |ui| {
+            |ui, h| {
                 plot = ui
-                    .allocate_exact_size(egui::vec2(ui.available_width(), 200.0), egui::Sense::hover())
+                    .allocate_exact_size(egui::vec2(ui.available_width(), h), egui::Sense::hover())
                     .0
             },
             |ui| {
@@ -30,25 +31,34 @@ fn beside_in(width: f32) -> (f32, f32, bool) {
                     .0
             },
         );
-        got = (plot.width(), forces.width(), plot.bottom(), forces.top());
+        got = (
+            plot.width(),
+            forces.width(),
+            plot.bottom(),
+            forces.top(),
+            forces.bottom().max(plot.bottom()) - plot.top(),
+        );
     });
     h.run();
     drop(h);
-    (got.0, got.1, got.3 >= got.2 - 0.5)
+    (got.0, got.1, got.3 >= got.2 - 0.5, got.4)
 }
 
 #[test]
 fn a_plot_and_its_forces_sit_side_by_side_where_they_fit_and_stack_where_they_dont() {
-    let (plot, forces, under) = beside_in(900.0);
+    let (plot, forces, under, _) = beside_in(900.0);
     assert!(
         !under && plot >= 300.0 && forces >= 200.0,
         "wide: {plot} + {forces}, under {under}"
     );
-    let (plot, forces, under) = beside_in(320.0);
+    let (plot, forces, under, tall) = beside_in(320.0);
     assert!(
         under && plot >= 290.0 && forces >= 290.0,
         "narrow: {plot} over {forces}, under {under}"
     );
+    // stacked, the two share the height: the plot told its part, not all of it (Active control ran 149 px past
+    // the window's bottom at 1280 × 800)
+    assert!(tall <= 400.5, "stacked, the two took {tall} px of 400");
 }
 
 #[test]
@@ -221,4 +231,27 @@ fn every_control_can_be_reached_in_the_smallest_window() {
     let (stuck, seen) = unreachable_at([960.0, 600.0], false);
     assert!(seen > 5000, "only {seen} named controls seen");
     assert!(stuck.is_empty(), "{} out of reach:\n{}", stuck.len(), stuck.join("\n"));
+}
+
+#[test]
+fn the_top_bar_keeps_to_one_line_on_every_page_at_1280_px() {
+    // the longest titles (Simulation & modal analysis, Variability & localization) pushed Practice to a second
+    // row, which took its height from every page's center
+    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_eframe(|cc| {
+        look::install_fonts(&cc.egui_ctx);
+        Shell::new(None, Box::new(|_| {}))
+    });
+    h.state_mut().set_list(false); // the course list hidden: the page's title shows in the bar
+    h.run();
+    let mut wrapped = Vec::new();
+    for info in h.state().order().to_vec() {
+        h.state_mut().show(&info.attr);
+        h.run();
+        let bar = h.get_by_label("Pages").rect().center().y;
+        let practice = h.get_by_label("Practice").rect().center().y;
+        if (practice - bar).abs() > 4.0 {
+            wrapped.push(info.attr.clone());
+        }
+    }
+    assert!(wrapped.is_empty(), "the top bar wraps on {wrapped:?}");
 }
