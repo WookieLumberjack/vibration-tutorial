@@ -1,5 +1,6 @@
 //! The app shell: the course's pages in order down the left, in their groups; the run bar across the top (Pages,
-//! Previous, n / N and Next; Start/Pause, Reset and Defaults; the theme; the keys; the notes; Practice); the page in the middle.
+//! Previous, n / N and Next, the page's name in bold with the list folded; Start/Pause, Reset and Defaults; the theme;
+//! the keys; the notes; Practice); the page in the middle.
 //!
 //! - Practice (Ctrl+F2) opens the Practice window (`practice`) over the page: each page's problems, new numbers
 //!   each time; it shows a page set up as a question says, and checks a spec on it.
@@ -1249,8 +1250,15 @@ impl Shell {
                 self.go(i);
             }
             if !self.list_showing(ui.ctx()) {
+                // the page's name in the headings' bold, so it stands out from the page's own headings; its group
+                // in the tooltip (the bar keeps to one row at 1280 px) and in what a screen reader reads
                 let group = self.group_label(self.group_of[self.current]);
-                ui.label(format!("{group}: {}", self.order[self.current].title));
+                let title = &self.order[self.current].title;
+                let strong = ui.visuals().strong_text_color();
+                let full = format!("{group}: {title}");
+                ui.label(egui::RichText::new(title).family(egui::FontFamily::Name(look::BOLD.into())).color(strong))
+                    .on_hover_text(&full)
+                    .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, &full));
             }
             ui.separator();
             let page = self.page();
