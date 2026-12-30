@@ -441,17 +441,16 @@ impl MountView {
         painter.add(Shape::line(rim, look::stroke(2.0, paint.force)));
         painter.circle_filled(screen.at(&s.moved(spot)), 3.5, paint.force);
         painter.circle_filled(screen.at(&s.moved([0.0; 3])), 4.5, paint.strong);
-        let lowest = z0.min(-0.5 * b.height);
-        let (_, fy) = self.orbit.view(&[0.0, 0.0, lowest]);
         let factor = if s.magnification > 1.0 {
             format!("motion × {}", number(s.magnification, 3))
         } else {
             String::new()
         };
         crate::shown::record("label", &factor);
+        // in the drawing's corner: under the box it sat on the floor (#950 A11)
         painter.text(
-            screen.place(0.0, fy - 0.02),
-            Align2::CENTER_TOP,
+            painter.clip_rect().left_bottom() + egui::vec2(6.0, -6.0),
+            Align2::LEFT_BOTTOM,
             factor,
             FontId::proportional(crate::look::TEXT_PX),
             paint.muted,

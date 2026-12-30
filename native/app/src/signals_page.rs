@@ -671,7 +671,7 @@ impl SignalsPage {
             "Offset from the tone (lines)",
             "Level (dB)",
         )
-        .legend()
+        .legend_above()
         .show(ui, |p| {
             p.set_plot_bounds_x(-SPAN..=SPAN);
             crate::plots::bounds_y(p, -120.0..=5.0);

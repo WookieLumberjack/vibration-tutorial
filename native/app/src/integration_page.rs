@@ -580,10 +580,11 @@ impl IntegrationPage {
         }
         rich::tip(response.response.clone(), &self.tip("time"));
         let first = response.inner;
+        // in mm, as the displacement above it (#950 A11): log₁₀ of mm is log₁₀ of m plus 3
         let logs: Vec<f64> = ev
             .curves
             .iter()
-            .flat_map(|d| d.y.iter().map(|y| y.log10()))
+            .flat_map(|d| d.y.iter().map(|y| (y * 1e3).log10()))
             .filter(|v| v.is_finite())
             .collect();
         let span = logs.iter().fold(None, |s: Option<(f64, f64)>, v| {
@@ -593,7 +594,7 @@ impl IntegrationPage {
             Some((lo, hi)) => self.err_range.fit(lo - 0.5, hi + 0.5),
             None => self.err_range.shown,
         };
-        let response = still(ui, "error strip", he, "Time (s)", "Error (m)")
+        let response = still(ui, "error strip", he, "Time (s)", "Error (mm)")
             .logs(false, true)
             .show(ui, |p| {
                 p.set_plot_bounds_x(x0..=x1);
@@ -601,7 +602,7 @@ impl IntegrationPage {
                     crate::plots::bounds_y(p, lo..=hi);
                 }
                 for (d, role) in ev.curves.iter().zip(ROLES) {
-                    let c = Curve::new(d.t.clone(), d.y.clone());
+                    let c = Curve::new(d.t.clone(), d.y.iter().map(|y| y * 1e3).collect());
                     p.line(line("", &c, paint(role), 1.5, (false, true)));
                 }
                 mark(p);
@@ -658,7 +659,14 @@ impl IntegrationPage {
             .logs(true, false)
             .show(ui, |p| {
                 p.set_plot_bounds_x(lo..=hi);
-                crate::plots::bounds_y(p, v.y_range.0..=v.y_range.1);
+                // up to take in a point above the view's range (ρ = 2.86 for linear acceleration; #950 A11)
+                let top = v
+                    .points
+                    .iter()
+                    .flat_map(|m| m.y.iter().copied())
+                    .filter(|y| y.is_finite())
+                    .fold(v.y_range.1, |t, y| if y > t { 1.05 * y } else { t });
+                crate::plots::bounds_y(p, v.y_range.0..=top);
                 if let Some(u) = v.unit_line {
                     p.hline(HLine::new("", u).color(paint("faint")).width(1.0));
                 }
