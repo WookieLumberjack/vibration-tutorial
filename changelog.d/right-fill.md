@@ -1,0 +1,1 @@
+- A right pane's plots grow into the height its tab would leave empty, as the center's do, so a tall window shows bigger plots instead of a blank band (#950).

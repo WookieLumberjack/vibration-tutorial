@@ -765,21 +765,27 @@ impl BearingsPage {
         let theory = Curve::new(fv.theory_x.clone(), fv.theory_y.clone());
         let now = Curve::new(vec![fv.now.0], vec![fv.now.1]);
         let h = (ui.available_height() - 150.0).clamp(240.0, 420.0);
-        let response = still(ui, "locus", h, "Sideways (clearances)", "Up (clearances)")
-            .x_unprefixed()
-            .y_unprefixed()
-            .with(|p| p.data_aspect(1.0))
-            .show(ui, |p| {
-                p.set_plot_bounds_x(-1.07..=1.07);
-                p.set_plot_bounds_y(-1.07..=1.07);
-                p.line(line("", &circle, paint("strong"), 1.5, lin));
-                if !theory.x.is_empty() {
-                    p.line(dashed("", &theory, paint("mass.1"), 1.5, lin));
-                }
-                p.points(dots("", &old, paint("muted"), 4.5, true, lin));
-                p.points(dots("", &new, paint("mass.0"), 4.5, true, lin));
-                p.points(dots("", &now, paint("force"), 4.5, false, lin));
-            });
+        let response = still(
+            ui,
+            "locus",
+            present::grows(h),
+            "Sideways (clearances)",
+            "Up (clearances)",
+        )
+        .x_unprefixed()
+        .y_unprefixed()
+        .with(|p| p.data_aspect(1.0))
+        .show(ui, |p| {
+            p.set_plot_bounds_x(-1.07..=1.07);
+            p.set_plot_bounds_y(-1.07..=1.07);
+            p.line(line("", &circle, paint("strong"), 1.5, lin));
+            if !theory.x.is_empty() {
+                p.line(dashed("", &theory, paint("mass.1"), 1.5, lin));
+            }
+            p.points(dots("", &old, paint("muted"), 4.5, true, lin));
+            p.points(dots("", &new, paint("mass.0"), 4.5, true, lin));
+            p.points(dots("", &now, paint("force"), 4.5, false, lin));
+        });
         rich::tip(response.response, &self.tip("locus_plot"));
         let now = match (&self.film_now, self.running) {
             (Some(kept), true) => kept.clone(),
@@ -834,7 +840,7 @@ impl BearingsPage {
         let pad = 0.02 * (hi - lo);
         let h = ((ui.available_height() - 90.0) * 0.5).clamp(140.0, 300.0);
         let tip = self.tip("stiffness_plot");
-        let k = still(ui, "spring", h, "Frequency (Hz)", "Spring k (N/m)")
+        let k = still(ui, "spring", present::grows(h), "Frequency (Hz)", "Spring k (N/m)")
             .logs(true, false)
             .show(ui, |p| {
                 p.set_plot_bounds_x((lo - pad)..=(hi + pad));
@@ -854,7 +860,7 @@ impl BearingsPage {
         let low = [min(&mv.c), -0.5 * top].into_iter().fold(f64::INFINITY, f64::min);
         let (y0, y1) = (low.max(-2.0 * top), 1.15 * top);
         let ypad = 0.02 * (y1 - y0);
-        let c = still(ui, "damper", h, "Frequency (Hz)", "Damper c (N·s/m)")
+        let c = still(ui, "damper", present::grows(h), "Frequency (Hz)", "Damper c (N·s/m)")
             .logs(true, false)
             .show(ui, |p| {
                 p.set_plot_bounds_x((lo - pad)..=(hi + pad));
@@ -1016,7 +1022,7 @@ impl Page for BearingsPage {
             .show(ui, |ui| {
                 egui::ScrollArea::both()
                     .auto_shrink(false)
-                    .show(ui, |ui| self.tabs(ui, &paint));
+                    .show(ui, |ui| present::filled(ui, self.state.tab, |ui| self.tabs(ui, &paint)));
             });
         present::center(ui, |ui| self.center(ui, &paint));
     }

@@ -761,14 +761,14 @@ impl VariabilityPage {
             }
         });
         ui.separator();
-        egui::ScrollArea::both()
-            .auto_shrink(false)
-            .show(ui, |ui| match self.state.tab {
+        egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
+            present::filled(ui, self.state.tab, |ui| match self.state.tab {
                 TAB_SCATTER => self.scatter_tab(ui, paint),
                 TAB_MODES => self.modes_tab(ui, paint),
                 TAB_FORCED => self.forced_tab(ui, paint),
                 _ => {}
-            });
+            })
+        });
     }
 
     fn scatter_tab(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
@@ -830,7 +830,7 @@ impl VariabilityPage {
         let band = paint("mass.0");
         let fill = Color32::from_rgba_unmultiplied(band.r(), band.g(), band.b(), 60);
         let lg = |v: f64| v.max(1e-300).log10();
-        let response = still(ui, "frf", 200.0, "Frequency (Hz)", "|Receptance| (m/N)")
+        let response = still(ui, "frf", present::grows(200.0), "Frequency (Hz)", "|Receptance| (m/N)")
             .logs(true, true)
             .legend()
             .show(ui, |p| {
@@ -864,21 +864,27 @@ impl VariabilityPage {
         rich::tip(response.response, &self.tip("frf_plot"));
         text_table(ui, "variability chains", &cv.head, &cv.rows, "Each mode's spread");
         rich::label(ui, &cv.peak, false);
-        let response = still(ui, "histograms", 180.0, "Frequency deviation (%)", "Chains (density)")
-            .x_unprefixed()
-            .y_unprefixed()
-            .legend()
-            .show(ui, |p| {
-                p.set_plot_bounds_x(-cv.span..=cv.span);
-                for h in &cv.histograms {
-                    let c = paint(&h.role);
-                    let steps = steps(&h.edges, &h.density);
-                    p.line(line(&h.name, &steps, c, 1.5, (false, false)).allow_band(false));
-                    if !h.normal.is_empty() {
-                        p.line(dashed("", &h.normal, c, 1.5, (false, false)));
-                    }
+        let response = still(
+            ui,
+            "histograms",
+            present::grows(180.0),
+            "Frequency deviation (%)",
+            "Chains (density)",
+        )
+        .x_unprefixed()
+        .y_unprefixed()
+        .legend()
+        .show(ui, |p| {
+            p.set_plot_bounds_x(-cv.span..=cv.span);
+            for h in &cv.histograms {
+                let c = paint(&h.role);
+                let steps = steps(&h.edges, &h.density);
+                p.line(line(&h.name, &steps, c, 1.5, (false, false)).allow_band(false));
+                if !h.normal.is_empty() {
+                    p.line(dashed("", &h.normal, c, 1.5, (false, false)));
                 }
-            });
+            }
+        });
         named(&response.response, "Chains (density) against Frequency deviation");
         rich::tip(response.response, &self.tip("hist_plot"));
         rich::label(ui, &cv.note, true);
@@ -918,7 +924,7 @@ impl VariabilityPage {
             .map(|(x, y)| Bar::new(*x, *y).width(0.5).fill(mass).stroke((0.0, mass)))
             .collect();
         let n = mv.n as f64;
-        let response = still(ui, "shape", 220.0, "Blade", "Blade amplitude").show(ui, |p| {
+        let response = still(ui, "shape", present::grows(220.0), "Blade", "Blade amplitude").show(ui, |p| {
             p.set_plot_bounds_x(0.4..=(n + 0.6));
             p.set_plot_bounds_y(-1.1..=1.1);
             p.bar_chart(BarChart::new("", tuned).allow_hover(false));
@@ -927,17 +933,22 @@ impl VariabilityPage {
         named(&response.response, "Blade amplitude against Blade");
         rich::tip(response.response, &tip);
         let lin = (false, false);
-        let response = still(ui, "participation", 220.0, "Mode frequency (Hz)", "Blades moving")
-            .legend()
-            .show(ui, |p| {
-                p.set_plot_bounds_y(0.0..=(n + 1.0));
-                p.points(dots("tuned", &mv.pn_tuned, grey, 4.5, false, lin));
-                p.points(
-                    crate::plots::dots_of("this ring", pairs(&mv.pn_mistuned), mass, 4.5, true)
-                        .shape(MarkerShape::Square),
-                );
-                p.points(dots("", &mv.now, paint("force"), 7.5, false, lin));
-            });
+        let response = still(
+            ui,
+            "participation",
+            present::grows(220.0),
+            "Mode frequency (Hz)",
+            "Blades moving",
+        )
+        .legend()
+        .show(ui, |p| {
+            p.set_plot_bounds_y(0.0..=(n + 1.0));
+            p.points(dots("tuned", &mv.pn_tuned, grey, 4.5, false, lin));
+            p.points(
+                crate::plots::dots_of("this ring", pairs(&mv.pn_mistuned), mass, 4.5, true).shape(MarkerShape::Square),
+            );
+            p.points(dots("", &mv.now, paint("force"), 7.5, false, lin));
+        });
         named(&response.response, "Blades moving against Mode frequency");
         rich::tip(response.response, &tip);
         rich::label(ui, &mv.note, true);
@@ -952,7 +963,14 @@ impl VariabilityPage {
         let tip = self.tip("forced_plot");
         let lin = (false, false);
         let freq = self.live.drive.freq;
-        let response = still(ui, "sweep", 250.0, "Frequency (Hz)", "Blade amplitude (m/N)").show(ui, |p| {
+        let response = still(
+            ui,
+            "sweep",
+            present::grows(250.0),
+            "Frequency (Hz)",
+            "Blade amplitude (m/N)",
+        )
+        .show(ui, |p| {
             if let (Some(lo), Some(hi)) = (fv.f.first(), fv.f.last()) {
                 p.set_plot_bounds_x(*lo..=*hi);
             }
@@ -971,27 +989,33 @@ impl VariabilityPage {
         rich::tip(response.response, &tip);
         let logs = (true, false);
         let (mass, grey) = (paint("mass.0"), paint("grey"));
-        let response = still(ui, "amplification", 250.0, "Mistuning (%)", "Worst blade / tuned")
-            .logs(true, false)
-            .legend_top_left()
-            .show(ui, |p| {
-                p.set_plot_bounds_y(0.9..=(fv.bound + 0.15));
-                p.hline(
-                    HLine::new("", fv.bound)
-                        .color(grey)
-                        .width(1.5)
-                        .style(LineStyle::Dotted { spacing: 4.0 }),
-                );
-                p.line(line("mean", &fv.mean, mass, 2.0, logs));
-                p.points(dots("", &fv.mean, mass, 2.5, true, logs));
-                p.line(line("worst pattern", &fv.top, grey, 2.0, logs));
-                p.points(
-                    crate::plots::dots_of("", crate::plots::points(&fv.top, true, false), grey, 3.0, true)
-                        .shape(MarkerShape::Up),
-                );
-                // in the legend even tuned, where there's no point (`dots` draws an empty series as a placeholder)
-                p.points(dots("this ring", &fv.now, paint("force"), 7.0, true, logs));
-            });
+        let response = still(
+            ui,
+            "amplification",
+            present::grows(250.0),
+            "Mistuning (%)",
+            "Worst blade / tuned",
+        )
+        .logs(true, false)
+        .legend_top_left()
+        .show(ui, |p| {
+            p.set_plot_bounds_y(0.9..=(fv.bound + 0.15));
+            p.hline(
+                HLine::new("", fv.bound)
+                    .color(grey)
+                    .width(1.5)
+                    .style(LineStyle::Dotted { spacing: 4.0 }),
+            );
+            p.line(line("mean", &fv.mean, mass, 2.0, logs));
+            p.points(dots("", &fv.mean, mass, 2.5, true, logs));
+            p.line(line("worst pattern", &fv.top, grey, 2.0, logs));
+            p.points(
+                crate::plots::dots_of("", crate::plots::points(&fv.top, true, false), grey, 3.0, true)
+                    .shape(MarkerShape::Up),
+            );
+            // in the legend even tuned, where there's no point (`dots` draws an empty series as a placeholder)
+            p.points(dots("this ring", &fv.now, paint("force"), 7.0, true, logs));
+        });
         named(&response.response, "Worst blade / tuned against Mistuning");
         rich::tip(response.response, &tip);
         rich::label(ui, &fv.note, true);

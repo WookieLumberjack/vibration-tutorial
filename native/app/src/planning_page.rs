@@ -833,13 +833,13 @@ impl PlanningPage {
             }
         });
         ui.separator();
-        egui::ScrollArea::both()
-            .auto_shrink(false)
-            .show(ui, |ui| match self.state.tab {
+        egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
+            present::filled(ui, self.state.tab, |ui| match self.state.tab {
                 TAB_PLACEMENT => self.placement_tab(ui, paint),
                 TAB_ODS => self.spectrum_tab(ui, paint),
                 _ => {}
-            });
+            })
+        });
     }
 
     fn placement_tab(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
@@ -849,7 +849,7 @@ impl PlanningPage {
         let lin = (false, false);
         let names = along(pv.n);
         let grey = paint("grey");
-        let response = still(ui, "shapes", 170.0, "Mass", "Mode (largest 1)")
+        let response = still(ui, "shapes", present::grows(170.0), "Mass", "Mode (largest 1)")
             .x_names(&names)
             .legend_top_left()
             .show(ui, |p| {
@@ -921,34 +921,40 @@ impl PlanningPage {
         let logs = (true, true);
         let dots_now = view::spectrum_dots(&self.live);
         let freq = self.live.drive.freq;
-        let response = still(ui, "spectrum", 220.0, "Frequency (Hz)", "|X| per N (m/N)")
-            .logs(true, true)
-            .show(ui, |p| {
-                if let Some((c, _)) = curves.first()
-                    && let (Some(lo), Some(hi)) = (c.x.first(), c.x.last())
-                {
-                    p.set_plot_bounds_x(lo.log10()..=hi.log10());
-                }
-                for (c, role) in curves {
-                    p.line(line("", c, paint(role), 1.5, logs));
-                }
-                p.vline(
-                    VLine::new("", freq.log10())
-                        .color(paint("force"))
-                        .width(1.5)
-                        .style(LineStyle::Dashed { length: 6.0 }),
-                );
-                for (i, (x, y)) in dots_now.x.iter().zip(&dots_now.y).enumerate() {
-                    p.points(dots(
-                        "",
-                        &Curve::point(*x, *y),
-                        paint(&format!("mass.{}", i % COLORS)),
-                        4.0,
-                        true,
-                        logs,
-                    ));
-                }
-            });
+        let response = still(
+            ui,
+            "spectrum",
+            present::grows(220.0),
+            "Frequency (Hz)",
+            "|X| per N (m/N)",
+        )
+        .logs(true, true)
+        .show(ui, |p| {
+            if let Some((c, _)) = curves.first()
+                && let (Some(lo), Some(hi)) = (c.x.first(), c.x.last())
+            {
+                p.set_plot_bounds_x(lo.log10()..=hi.log10());
+            }
+            for (c, role) in curves {
+                p.line(line("", c, paint(role), 1.5, logs));
+            }
+            p.vline(
+                VLine::new("", freq.log10())
+                    .color(paint("force"))
+                    .width(1.5)
+                    .style(LineStyle::Dashed { length: 6.0 }),
+            );
+            for (i, (x, y)) in dots_now.x.iter().zip(&dots_now.y).enumerate() {
+                p.points(dots(
+                    "",
+                    &Curve::point(*x, *y),
+                    paint(&format!("mass.{}", i % COLORS)),
+                    4.0,
+                    true,
+                    logs,
+                ));
+            }
+        });
         named(&response.response, "|X| per N against Frequency");
         rich::tip(response.response, &self.tip("spectrum_plot"));
         let Ok(sv) = view::parts_view(&self.live) else {
@@ -965,13 +971,19 @@ impl PlanningPage {
             .map(|(x, y)| Bar::new(x - 1.0, *y).width(0.6).fill(fill).stroke((0.0, fill)))
             .collect();
         let top = sv.parts.y.iter().fold(0.0f64, |m, v| m.max(*v)).max(1e-9);
-        let response = still(ui, "parts", 160.0, "Mode", "Share (of the ODS's largest)")
-            .x_names(&names)
-            .show(ui, |p| {
-                p.set_plot_bounds_x(-0.6..=(n as f64 - 0.4));
-                p.set_plot_bounds_y(0.0..=1.05 * top);
-                p.bar_chart(BarChart::new("", bars).allow_hover(false));
-            });
+        let response = still(
+            ui,
+            "parts",
+            present::grows(160.0),
+            "Mode",
+            "Share (of the ODS's largest)",
+        )
+        .x_names(&names)
+        .show(ui, |p| {
+            p.set_plot_bounds_x(-0.6..=(n as f64 - 0.4));
+            p.set_plot_bounds_y(0.0..=1.05 * top);
+            p.bar_chart(BarChart::new("", bars).allow_hover(false));
+        });
         named(&response.response, "Share (of the ODS's largest) against Mode");
         rich::tip(response.response, &self.tip("parts_plot"));
         rich::label(ui, &sv.note, true);

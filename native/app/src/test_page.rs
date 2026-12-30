@@ -1232,7 +1232,7 @@ impl ModalTestPage {
             (Stability::Frequency, "f held", paint("stab_freq"), false),
             (Stability::Stable, "f and ζ held", paint("stab_stable"), true),
         ];
-        let response = still(ui, "stabilization", h, "Frequency (Hz)", "Model order")
+        let response = still(ui, "stabilization", present::grows(h), "Frequency (Hz)", "Model order")
             .legend()
             .show(ui, |p| {
                 if let Some(sv) = sv {
@@ -1425,7 +1425,7 @@ impl Page for ModalTestPage {
                 egui::ScrollArea::both()
                     .id_salt("tabs scroll")
                     .auto_shrink(false)
-                    .show(ui, |ui| self.tabs(ui, &paint));
+                    .show(ui, |ui| present::filled(ui, self.state.tab, |ui| self.tabs(ui, &paint)));
             });
         present::center(ui, |ui| self.center(ui, &paint));
     }

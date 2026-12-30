@@ -996,7 +996,7 @@ impl OmaPage {
         let (strong, grey, muted, force) = (paint("strong"), paint("grey"), paint("muted"), paint("force"));
         let roles: Vec<Color32> = sv.bells.iter().map(|(_, r)| paint(r)).collect();
         let peak_roles: Vec<Color32> = sv.peaks.iter().map(|(_, _, r)| paint(r)).collect();
-        let response = still(ui, "spectrum", h, "Frequency (Hz)", "Singular value")
+        let response = still(ui, "spectrum", present::grows(h), "Frequency (Hz)", "Singular value")
             .logs(false, true)
             .legend()
             .show(ui, |p| {
@@ -1143,7 +1143,7 @@ impl OmaPage {
             (Stability::Stable, "f and ζ held", paint("stab_stable"), true),
         ];
         let tip = self.tip("stabilization_plot");
-        let response = still(ui, "stabilization", h, "Frequency (Hz)", "Model order")
+        let response = still(ui, "stabilization", present::grows(h), "Frequency (Hz)", "Model order")
             .legend()
             .show(ui, |p| {
                 if let Some(d) = diagram {
@@ -1313,7 +1313,7 @@ impl Page for OmaPage {
                 egui::ScrollArea::both()
                     .id_salt("tabs scroll")
                     .auto_shrink(false)
-                    .show(ui, |ui| self.tabs(ui, &paint));
+                    .show(ui, |ui| present::filled(ui, self.state.tab, |ui| self.tabs(ui, &paint)));
             });
         present::center(ui, |ui| self.center(ui, &paint));
     }

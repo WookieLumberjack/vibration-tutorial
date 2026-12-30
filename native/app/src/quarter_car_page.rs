@@ -599,14 +599,14 @@ impl QuarterCarPage {
             }
         });
         ui.separator();
-        egui::ScrollArea::vertical()
-            .auto_shrink(false)
-            .show(ui, |ui| match self.state.tab {
+        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+            present::filled(ui, self.state.tab, |ui| match self.state.tab {
                 TAB_PSD => self.psd_tab(ui, paint),
                 TAB_TRADE => self.trade_tab(ui, paint),
                 TAB_HALF => self.half_tab(ui, paint),
                 _ => {}
-            });
+            })
+        });
     }
 
     fn psd_tab(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
@@ -642,7 +642,7 @@ impl QuarterCarPage {
             .collect();
         let top = tops.iter().copied().fold(f64::NEG_INFINITY, f64::max);
         let y_name = format!("{}'s PSD ({})", pv.title, pv.unit);
-        let response = still(ui, "car psd", 360.0, "Frequency (Hz)", &y_name)
+        let response = still(ui, "car psd", present::grows(360.0), "Frequency (Hz)", &y_name)
             .logs(true, true)
             .legend()
             .show(ui, |p| {
@@ -712,7 +712,7 @@ impl QuarterCarPage {
         let response = still(
             ui,
             "car trade",
-            300.0,
+            present::grows(300.0),
             "Tire load's RMS (% of static)",
             "Body's RMS acceleration (m/s²)",
         )
@@ -777,23 +777,29 @@ impl QuarterCarPage {
         };
         let lin = (false, false);
         let right = hv.bounce.x.last().copied().unwrap_or(10.0);
-        let response = still(ui, "car half", 240.0, "Frequency (Hz)", "Share of the road")
-            .x_unprefixed()
-            .legend()
-            .show(ui, |p| {
-                p.set_plot_bounds_x(0.0..=right);
-                p.set_plot_bounds_y(0.0..=1.05);
-                for f in &hv.modes {
-                    p.vline(
-                        VLine::new("", *f)
-                            .color(paint("grey"))
-                            .width(1.0)
-                            .style(LineStyle::Dotted { spacing: 4.0 }),
-                    );
-                }
-                p.line(line("to bounce", &hv.bounce, paint("mass.0"), 2.0, lin));
-                p.line(line("to pitch", &hv.pitch, paint("mass.2"), 2.0, lin));
-            });
+        let response = still(
+            ui,
+            "car half",
+            present::grows(240.0),
+            "Frequency (Hz)",
+            "Share of the road",
+        )
+        .x_unprefixed()
+        .legend()
+        .show(ui, |p| {
+            p.set_plot_bounds_x(0.0..=right);
+            p.set_plot_bounds_y(0.0..=1.05);
+            for f in &hv.modes {
+                p.vline(
+                    VLine::new("", *f)
+                        .color(paint("grey"))
+                        .width(1.0)
+                        .style(LineStyle::Dotted { spacing: 4.0 }),
+                );
+            }
+            p.line(line("to bounce", &hv.bounce, paint("mass.0"), 2.0, lin));
+            p.line(line("to pitch", &hv.pitch, paint("mass.2"), 2.0, lin));
+        });
         named(&response.response, "Share of the road against Frequency");
         rich::tip(response.response, &self.tip("half_plot"));
         rich::label(ui, &hv.note, true);

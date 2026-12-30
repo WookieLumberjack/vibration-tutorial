@@ -2062,41 +2062,47 @@ impl FramePage {
             logs(&rv.freqs, &mag(&rv.conventional)),
         );
         let drive = rv.drive_hz.clamp(FREQ_BOUNDS.0, FREQ_BOUNDS.1).log10();
-        let response = still(ui, "frame receptance", h, "Frequency (Hz)", &rv.magnitude_label)
-            .logs(true, true)
-            .legend()
-            .show(ui, move |p| {
-                p.set_plot_bounds_x(fx0..=fx1);
-                if peak > 0.0 {
-                    p.set_plot_bounds_y(peak.log10() - 5.0..=peak.log10() + 0.5);
-                }
-                if has {
-                    p.line(crate::plots::line_of("State space (exact)", exact_m, strong, 2.0));
-                    p.line(
-                        crate::plots::line_of("Conventional (real modes)", conv_m, fit, 2.0)
-                            .style(LineStyle::Dashed { length: 6.0 }),
-                    );
-                }
-                p.vline(VLine::new("", drive).color(force).width(2.0));
-                let r = p.response();
-                let bounds = p.plot_bounds();
-                let line_x = p.screen_from_plot(PlotPoint::new(drive, bounds.max()[1])).x;
-                let near = r
-                    .interact_pointer_pos()
-                    .is_some_and(|at| (at.x - line_x).abs() <= LINE_REACH_PX);
-                let top = p.screen_from_plot(PlotPoint::new(
-                    drive,
-                    bounds.min()[1] + 0.92 * (bounds.max()[1] - bounds.min()[1]),
-                ));
-                (
-                    p.pointer_coordinate(),
-                    r.drag_started(),
-                    r.dragged(),
-                    r.drag_stopped(),
-                    near,
-                    top,
-                )
-            });
+        let response = still(
+            ui,
+            "frame receptance",
+            present::grows(h),
+            "Frequency (Hz)",
+            &rv.magnitude_label,
+        )
+        .logs(true, true)
+        .legend()
+        .show(ui, move |p| {
+            p.set_plot_bounds_x(fx0..=fx1);
+            if peak > 0.0 {
+                p.set_plot_bounds_y(peak.log10() - 5.0..=peak.log10() + 0.5);
+            }
+            if has {
+                p.line(crate::plots::line_of("State space (exact)", exact_m, strong, 2.0));
+                p.line(
+                    crate::plots::line_of("Conventional (real modes)", conv_m, fit, 2.0)
+                        .style(LineStyle::Dashed { length: 6.0 }),
+                );
+            }
+            p.vline(VLine::new("", drive).color(force).width(2.0));
+            let r = p.response();
+            let bounds = p.plot_bounds();
+            let line_x = p.screen_from_plot(PlotPoint::new(drive, bounds.max()[1])).x;
+            let near = r
+                .interact_pointer_pos()
+                .is_some_and(|at| (at.x - line_x).abs() <= LINE_REACH_PX);
+            let top = p.screen_from_plot(PlotPoint::new(
+                drive,
+                bounds.min()[1] + 0.92 * (bounds.max()[1] - bounds.min()[1]),
+            ));
+            (
+                p.pointer_coordinate(),
+                r.drag_started(),
+                r.dragged(),
+                r.drag_stopped(),
+                near,
+                top,
+            )
+        });
         let (pointer, started, dragged, stopped, near, top) = response.inner;
         ui.painter()
             .text(top, Align2::CENTER_CENTER, "◀▶", FontId::proportional(10.0), force);
@@ -2119,7 +2125,7 @@ impl FramePage {
             xy(&phase_x, &degrees(&rv.exact)),
             xy(&phase_x, &degrees(&rv.conventional)),
         );
-        let response = still(ui, "frame phase", h, "Frequency (Hz)", "Phase (°)")
+        let response = still(ui, "frame phase", present::grows(h), "Frequency (Hz)", "Phase (°)")
             .logs(true, false)
             .show(ui, move |p| {
                 p.set_plot_bounds_x(fx0..=fx1);
@@ -2490,7 +2496,7 @@ impl Page for FramePage {
                 egui::ScrollArea::both()
                     .id_salt("tabs scroll")
                     .auto_shrink(false)
-                    .show(ui, |ui| self.tabs(ui, &paint));
+                    .show(ui, |ui| present::filled(ui, self.state.tab, |ui| self.tabs(ui, &paint)));
             });
         present::center(ui, |ui| self.center(ui, &paint));
     }

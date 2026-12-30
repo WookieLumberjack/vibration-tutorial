@@ -1924,7 +1924,7 @@ impl BuilderPage {
         let speed = self.speed_line(paint);
         let (top, hz_top) = (cv.top, cv.hz_top);
         let h = ((ui.available_height() - 60.0) * 0.58).clamp(180.0, 360.0);
-        let r = still(ui, "campbell", h, "Speed (rpm)", "Frequency (Hz)")
+        let r = still(ui, "campbell", present::grows(h), "Speed (rpm)", "Frequency (Hz)")
             .x_unprefixed()
             .legend_top_left()
             .show(ui, move |p| {
@@ -1942,7 +1942,7 @@ impl BuilderPage {
         let (muted, onset) = (paint("muted"), cv.onset);
         let speed = self.speed_line(paint);
         let h = (ui.available_height() - 10.0).clamp(130.0, 260.0);
-        let r = still(ui, "campbell zeta", h, "Speed (rpm)", "Damping ζ (%)")
+        let r = still(ui, "campbell zeta", present::grows(h), "Speed (rpm)", "Damping ζ (%)")
             .x_unprefixed()
             .y_unprefixed()
             .show(ui, move |p| {
@@ -2008,7 +2008,7 @@ impl BuilderPage {
         let speed2 = self.speed_line(paint);
         // three plots: the orbit, the lag, the time strip
         let h = ((ui.available_height() - 60.0) / 3.0).clamp(120.0, 260.0);
-        let r = still(ui, "bode", h, "Speed (rpm)", "Orbit (µm)")
+        let r = still(ui, "bode", present::grows(h), "Speed (rpm)", "Orbit (µm)")
             .logs(false, true)
             .x_unprefixed()
             .y_unprefixed()
@@ -2031,7 +2031,7 @@ impl BuilderPage {
                 p.vline(speed);
             });
         plots::named(&r.response, "Orbit against Speed (rpm)");
-        let r = still(ui, "lag", h, "Speed (rpm)", "Lag (°)")
+        let r = still(ui, "lag", present::grows(h), "Speed (rpm)", "Lag (°)")
             .x_unprefixed()
             .y_unprefixed()
             .show(ui, move |p| {
@@ -2045,7 +2045,7 @@ impl BuilderPage {
                 p.vline(speed2);
             });
         plots::named(&r.response, "Lag against Speed (rpm)");
-        self.strip(ui, (ui.available_height() - 10.0).clamp(110.0, 260.0), paint);
+        self.strip(ui, present::grows(h), paint); // the three share what the tab leaves (#950 U3-10)
     }
 
     /// The probe's x against time, the scrub on it: paused, a press or a drag draws the rotor as it was then.
@@ -2332,7 +2332,7 @@ impl Page for BuilderPage {
             .show(ui, |ui| {
                 egui::ScrollArea::both()
                     .auto_shrink(false)
-                    .show(ui, |ui| self.tabs(ui, &paint));
+                    .show(ui, |ui| present::filled(ui, self.state.tab, |ui| self.tabs(ui, &paint)));
             });
         present::center(ui, |ui| {
             egui::ScrollArea::vertical()

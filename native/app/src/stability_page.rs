@@ -570,7 +570,7 @@ impl StabilityPage {
         let rpm_now = self.session.live.rpm();
         let h = (ui.available_height() - 70.0).max(200.0);
         let lin = (false, false);
-        let response = still(ui, "zeta", h, "Speed (rpm)", "Damping ratio ζ")
+        let response = still(ui, "zeta", present::grows(h), "Speed (rpm)", "Damping ratio ζ")
             .x_unprefixed()
             .show(ui, |p| {
                 let pad = 0.02;
@@ -693,7 +693,7 @@ impl StabilityPage {
         let response = still(
             ui,
             "waterfall",
-            h,
+            present::grows(h),
             "Whirl frequency (− backward, + forward) (Hz)",
             "Time (s)",
         )
@@ -866,7 +866,7 @@ impl Page for StabilityPage {
                 egui::ScrollArea::both()
                     .id_salt("tabs scroll")
                     .auto_shrink(false)
-                    .show(ui, |ui| self.tabs(ui, &paint));
+                    .show(ui, |ui| present::filled(ui, self.state.tab, |ui| self.tabs(ui, &paint)));
             });
         present::center(ui, |ui| self.center(ui, &paint));
     }

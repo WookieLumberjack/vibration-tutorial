@@ -739,7 +739,7 @@ impl PendulumPage {
         let guessed = self.trial_box.guessed;
         let lin = (false, false);
         let h = (ui.available_height() - 60.0).max(200.0);
-        let response = still(ui, "period", h, "Amplitude (°)", "Period (s)")
+        let response = still(ui, "period", present::grows(h), "Amplitude (°)", "Period (s)")
             .legend_top_left()
             .show(ui, |pl| {
                 pl.set_plot_bounds_x(v.x_span.0..=v.x_span.1);
@@ -871,20 +871,22 @@ impl PendulumPage {
         }
         let shown = self.energy_shown;
         let h = (ui.available_height() - 140.0).max(200.0);
-        let response = still(ui, "energy", h, "Time (s)", "Energy (J)").legend().show(ui, |p| {
-            if let Some((lo, hi)) = shown {
-                p.set_plot_bounds_x(lo..=hi);
-            }
-            for (name, y, role) in curves {
-                p.line(line(
-                    name,
-                    &Curve::new(times.clone(), y.clone()),
-                    paint(role),
-                    2.0,
-                    (false, false),
-                ));
-            }
-        });
+        let response = still(ui, "energy", present::grows(h), "Time (s)", "Energy (J)")
+            .legend()
+            .show(ui, |p| {
+                if let Some((lo, hi)) = shown {
+                    p.set_plot_bounds_x(lo..=hi);
+                }
+                for (name, y, role) in curves {
+                    p.line(line(
+                        name,
+                        &Curve::new(times.clone(), y.clone()),
+                        paint(role),
+                        2.0,
+                        (false, false),
+                    ));
+                }
+            });
         rich::tip(response.response, ENERGY_TIP);
         let Some(e) = e else {
             ui.label("Pluck the pendulum to see where the energy goes.");
@@ -978,7 +980,7 @@ impl Page for PendulumPage {
                 egui::ScrollArea::both()
                     .id_salt("tabs scroll")
                     .auto_shrink(false)
-                    .show(ui, |ui| self.tabs(ui, &paint));
+                    .show(ui, |ui| present::filled(ui, self.state.tab, |ui| self.tabs(ui, &paint)));
             });
         present::center(ui, |ui| self.center(ui, &paint));
     }

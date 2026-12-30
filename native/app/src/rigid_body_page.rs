@@ -660,15 +660,15 @@ impl RigidBodyPage {
             }
         });
         ui.separator();
-        egui::ScrollArea::vertical()
-            .auto_shrink(false)
-            .show(ui, |ui| match self.state.tab {
+        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+            present::filled(ui, self.state.tab, |ui| match self.state.tab {
                 TAB_AXES => self.axes_tab(ui, paint),
                 TAB_COMPONENTS => self.components_tab(ui, paint),
                 TAB_ENERGY => self.energy_tab(ui, paint),
                 TAB_ORIENTATION => self.orientation_tab(ui, paint),
                 _ => {}
-            });
+            })
+        });
     }
 
     fn axes_tab(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
@@ -832,7 +832,7 @@ impl RigidBodyPage {
         let snap_line = snap.as_ref().map(|s| s.t);
         let mass: Vec<Color32> = (0..6).map(|k| paint(&format!("mass.{k}"))).collect();
         let strong = paint("strong");
-        let response = still(ui, "components", 240.0, "Time (s)", &y)
+        let response = still(ui, "components", present::grows(240.0), "Time (s)", &y)
             .legend_top_left()
             .show(ui, |p| {
                 if let Some((t, s, _)) = &drawn {
@@ -929,27 +929,29 @@ impl RigidBodyPage {
             .collect();
         let faint = paint("faint");
         let h = (ui.available_height() - 160.0).max(200.0);
-        let response = still(ui, "energy", h, "Time (s)", "Energy (J)").legend().show(ui, |p| {
-            if let Some((lo, hi)) = shown {
-                p.set_plot_bounds_x(lo..=hi);
-            }
-            for (name, y, role) in curves {
-                p.line(line(
-                    name,
-                    &Curve::new(times.clone(), y.clone()),
-                    paint(role),
-                    2.0,
-                    (false, false),
-                ));
-            }
-            for m in &marks {
-                p.vline(
-                    VLine::new("change", *m)
-                        .color(faint)
-                        .style(egui_plot::LineStyle::Dashed { length: 5.0 }),
-                );
-            }
-        });
+        let response = still(ui, "energy", present::grows(h), "Time (s)", "Energy (J)")
+            .legend()
+            .show(ui, |p| {
+                if let Some((lo, hi)) = shown {
+                    p.set_plot_bounds_x(lo..=hi);
+                }
+                for (name, y, role) in curves {
+                    p.line(line(
+                        name,
+                        &Curve::new(times.clone(), y.clone()),
+                        paint(role),
+                        2.0,
+                        (false, false),
+                    ));
+                }
+                for m in &marks {
+                    p.vline(
+                        VLine::new("change", *m)
+                            .color(faint)
+                            .style(egui_plot::LineStyle::Dashed { length: 5.0 }),
+                    );
+                }
+            });
         rich::tip(response.response, ENERGY_TIP);
         let Some(e) = e else {
             ui.label("Let it go to see its energy.");
@@ -1028,7 +1030,7 @@ impl RigidBodyPage {
         let mass = [paint("mass.0"), paint("mass.1"), paint("mass.2")];
         let logs = (false, true);
         let drift = self.drift.as_ref().map(|(d, _)| d);
-        let response = still(ui, "drift", 180.0, "Time (s)", "Off by (°)")
+        let response = still(ui, "drift", present::grows(180.0), "Time (s)", "Off by (°)")
             .logs(false, true)
             .legend()
             .show(ui, |p| {
@@ -1052,7 +1054,7 @@ impl RigidBodyPage {
                 }
             });
         rich::tip(response.response, DRIFT_TIP);
-        let response = still(ui, "strayed", 150.0, "Time (s)", "Not a rotation by")
+        let response = still(ui, "strayed", present::grows(150.0), "Time (s)", "Not a rotation by")
             .logs(false, true)
             .legend()
             .show(ui, |p| {

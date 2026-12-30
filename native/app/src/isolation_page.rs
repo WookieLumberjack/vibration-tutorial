@@ -1099,7 +1099,7 @@ impl IsolationPage {
         let ly = (false, true);
         let h = (ui.available_height() - 70.0).max(200.0);
         let y = format!("{} ({})", v.title, v.unit);
-        let response = still(ui, "floor force", h, "Speed (rpm)", &y)
+        let response = still(ui, "floor force", present::grows(h), "Speed (rpm)", &y)
             .logs(false, true)
             .legend_top_left()
             .show(ui, |p| {
@@ -1246,7 +1246,7 @@ impl Page for IsolationPage {
                 egui::ScrollArea::both()
                     .id_salt("tabs scroll")
                     .auto_shrink(false)
-                    .show(ui, |ui| self.tabs(ui, &paint));
+                    .show(ui, |ui| present::filled(ui, self.state.tab, |ui| self.tabs(ui, &paint)));
             });
         present::center(ui, |ui| self.center(ui, &paint));
     }

@@ -857,14 +857,14 @@ impl UpdatingPage {
             }
         });
         ui.separator();
-        egui::ScrollArea::both()
-            .auto_shrink(false)
-            .show(ui, |ui| match self.state.tab {
+        egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
+            present::filled(ui, self.state.tab, |ui| match self.state.tab {
                 TAB_CORRELATION => self.correlation_tab(ui, paint),
                 TAB_SENSORS => self.sensors_tab(ui, paint),
                 TAB_UPDATING => self.updating_tab(ui, paint),
                 _ => {}
-            });
+            })
+        });
     }
 
     fn correlation_tab(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
@@ -940,7 +940,7 @@ impl UpdatingPage {
             })
             .collect();
         let tip = self.tip("error_plot");
-        let response = still(ui, "errors", 150.0, "Test mode", "Frequency error (%)")
+        let response = still(ui, "errors", present::grows(150.0), "Test mode", "Frequency error (%)")
             .x_names(&names)
             .y_unprefixed()
             .show(ui, |p| {
@@ -1001,7 +1001,7 @@ impl UpdatingPage {
             })
             .collect();
         let tip = self.tip("comac_plot");
-        let response = still(ui, "comac", 180.0, "Sensor", "COMAC")
+        let response = still(ui, "comac", present::grows(180.0), "Sensor", "COMAC")
             .x_names(&names)
             .show(ui, |p| {
                 p.set_plot_bounds_x(-0.6..=(n as f64 - 0.4));
@@ -1041,7 +1041,7 @@ impl UpdatingPage {
             .fold((1.0f64, 1.0f64), |(lo, hi), v| (lo.min(*v), hi.max(*v)));
         let pad = 0.08 * (hi - lo) + 0.02;
         let tip = self.tip("factor_plot");
-        let response = still(ui, "factors", 200.0, "Press", "Model over structure")
+        let response = still(ui, "factors", present::grows(200.0), "Press", "Model over structure")
             .legend()
             .show(ui, |p| {
                 p.set_plot_bounds_x(0.0..=presses);
@@ -1063,7 +1063,7 @@ impl UpdatingPage {
         let cost = Curve::new(uv.cost.x.clone(), uv.cost.y.iter().map(|v| v.max(1e-12)).collect());
         let tip = self.tip("cost_plot");
         let strong = paint("strong");
-        let response = still(ui, "cost", 120.0, "Press", "‖Residual‖")
+        let response = still(ui, "cost", present::grows(120.0), "Press", "‖Residual‖")
             .logs(false, true)
             .show(ui, |p| {
                 p.set_plot_bounds_x(0.0..=presses);

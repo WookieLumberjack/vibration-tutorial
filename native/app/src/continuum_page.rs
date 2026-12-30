@@ -1404,7 +1404,7 @@ impl ContinuumPage {
             .collect();
         let has_curves = !v.curves.is_empty();
         let (chosen, modes) = (v.chosen as f64, v.modes as f64);
-        let response = still(ui, "mesh error", h, "Mode", "Frequency error (%)")
+        let response = still(ui, "mesh error", present::grows(h), "Mode", "Frequency error (%)")
             .legend_top_left()
             .show(ui, move |p| {
                 if has_curves {
@@ -1449,7 +1449,7 @@ impl ContinuumPage {
             .collect();
         let has_conv = !v.convergence.is_empty();
         let elements = (v.elements.max(1) as f64).log10();
-        let response = still(ui, "convergence", h, "Elements N", "|Frequency error|")
+        let response = still(ui, "convergence", present::grows(h), "Elements N", "|Frequency error|")
             .logs(true, true)
             .show(ui, move |p| {
                 if has_conv {
@@ -1616,7 +1616,7 @@ impl Page for ContinuumPage {
                 egui::ScrollArea::both()
                     .id_salt("tabs scroll")
                     .auto_shrink(false)
-                    .show(ui, |ui| self.tabs(ui, &paint));
+                    .show(ui, |ui| present::filled(ui, self.state.tab, |ui| self.tabs(ui, &paint)));
             });
         present::center(ui, |ui| self.center(ui, &paint));
     }

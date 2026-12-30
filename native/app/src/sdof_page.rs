@@ -805,15 +805,15 @@ impl SdofPage {
             }
         });
         ui.separator();
-        egui::ScrollArea::vertical()
-            .auto_shrink(false)
-            .show(ui, |ui| match self.state.tab {
+        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+            present::filled(ui, self.state.tab, |ui| match self.state.tab {
                 TAB_ENERGY => self.energy_tab(ui, paint),
                 TAB_FRF => self.frf_tab(ui, paint),
                 TAB_LOOP => self.loop_tab(ui, paint),
                 TAB_POLES => self.poles_tab(ui, paint),
                 _ => {}
-            });
+            })
+        });
     }
 
     fn energy_tab(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
@@ -832,7 +832,7 @@ impl SdofPage {
             ("stored", ys(|e| &e.stored), "energy.stored"),
         ];
         let times = e.as_ref().map_or(&empty, |e| &e.t);
-        let response = still(ui, "energy", 200.0, "Time (s)", "Energy (J)")
+        let response = still(ui, "energy", present::grows(200.0), "Time (s)", "Energy (J)")
             .legend()
             .show(ui, |p| {
                 for (name, y, role) in curves {
@@ -908,37 +908,43 @@ impl SdofPage {
             (v.y_span.0.log10(), v.y_span.1.log10()),
         );
         let fn_ = v.natural_hz.log10();
-        let response = still(ui, "magnitude", 150.0, "Frequency (Hz)", &v.amplification)
-            .logs(true, true)
-            .show(ui, |p| {
-                p.set_plot_bounds_x(lx.0..=lx.1);
-                p.set_plot_bounds_y(ly.0..=ly.1);
-                if let Some((a, b)) = v.band {
-                    let (a, b) = (a.log10(), b.log10());
-                    p.polygon(
-                        Polygon::new(
-                            "half-power band",
-                            PlotPoints::from(vec![[a, ly.0], [b, ly.0], [b, ly.1], [a, ly.1]]),
-                        )
-                        .fill_color(paint("fit").gamma_multiply(0.18))
-                        .stroke(crate::look::stroke(1.0, paint("fit"))),
-                    );
-                }
-                p.vline(
-                    VLine::new("fn", fn_)
-                        .color(paint("muted"))
-                        .style(egui_plot::LineStyle::Dotted { spacing: 4.0 }),
+        let response = still(
+            ui,
+            "magnitude",
+            present::grows(150.0),
+            "Frequency (Hz)",
+            &v.amplification,
+        )
+        .logs(true, true)
+        .show(ui, |p| {
+            p.set_plot_bounds_x(lx.0..=lx.1);
+            p.set_plot_bounds_y(ly.0..=ly.1);
+            if let Some((a, b)) = v.band {
+                let (a, b) = (a.log10(), b.log10());
+                p.polygon(
+                    Polygon::new(
+                        "half-power band",
+                        PlotPoints::from(vec![[a, ly.0], [b, ly.0], [b, ly.1], [a, ly.1]]),
+                    )
+                    .fill_color(paint("fit").gamma_multiply(0.18))
+                    .stroke(crate::look::stroke(1.0, paint("fit"))),
                 );
-                p.line(dashed("viscous ghost", &v.ghost, paint("grey"), 1.0, ll));
-                p.line(line("theory", &v.theory, paint("strong"), 1.5, ll));
-                p.points(dots("earlier", &v.earlier, paint("grey"), 3.0, false, ll));
-                p.line(line("joined", &v.joined, paint("mass.0"), 1.5, ll));
-                p.points(dots("points", &v.points, paint("mass.0"), 4.0, true, ll));
-                p.points(dots("drive", &v.drive, paint("force"), 6.0, false, ll));
-            });
+            }
+            p.vline(
+                VLine::new("fn", fn_)
+                    .color(paint("muted"))
+                    .style(egui_plot::LineStyle::Dotted { spacing: 4.0 }),
+            );
+            p.line(dashed("viscous ghost", &v.ghost, paint("grey"), 1.0, ll));
+            p.line(line("theory", &v.theory, paint("strong"), 1.5, ll));
+            p.points(dots("earlier", &v.earlier, paint("grey"), 3.0, false, ll));
+            p.line(line("joined", &v.joined, paint("mass.0"), 1.5, ll));
+            p.points(dots("points", &v.points, paint("mass.0"), 4.0, true, ll));
+            p.points(dots("drive", &v.drive, paint("force"), 6.0, false, ll));
+        });
         rich::tip(response.response, FRF_TIP);
         let lin_y = (true, false);
-        let response = still(ui, "lag", 100.0, "Frequency (Hz)", "Lag (°)")
+        let response = still(ui, "lag", present::grows(100.0), "Frequency (Hz)", "Lag (°)")
             .logs(true, false)
             .y_ticks(&[0.0, 45.0, 90.0, 135.0, 180.0])
             .show(ui, |p| {
@@ -1018,23 +1024,29 @@ impl SdofPage {
         );
         let lin = (false, false);
         if let Ok(l) = damping::loop_view(&self.state, &t, &x, &v, &f, period) {
-            still(ui, "loop", 190.0, "Displacement x (m)", &format!("{} (N)", l.axis))
-                .legend()
-                .show(ui, |p| {
-                    // every law in the legend, drawn or not, as the Python's items
-                    let none = Curve::empty();
-                    for m in Model::ALL {
-                        let c = l.theory.iter().find(|(law, _)| *law == m).map_or(&none, |(_, c)| c);
-                        p.line(line(sdof::short(m), c, paint(law_role(m)), 1.5, lin));
-                    }
-                    p.line(dashed("", &l.spring, paint("grey"), 1.0, lin)); // kx: in no legend, as the Python's
-                    p.line(line("This run", &l.live, paint("mass.0"), 2.5, lin));
-                });
+            still(
+                ui,
+                "loop",
+                present::grows(190.0),
+                "Displacement x (m)",
+                &format!("{} (N)", l.axis),
+            )
+            .legend()
+            .show(ui, |p| {
+                // every law in the legend, drawn or not, as the Python's items
+                let none = Curve::empty();
+                for m in Model::ALL {
+                    let c = l.theory.iter().find(|(law, _)| *law == m).map_or(&none, |(_, c)| c);
+                    p.line(line(sdof::short(m), c, paint(law_role(m)), 1.5, lin));
+                }
+                p.line(dashed("", &l.spring, paint("grey"), 1.0, lin)); // kx: in no legend, as the Python's
+                p.line(line("This run", &l.live, paint("mass.0"), 2.5, lin));
+            });
             rich::label(ui, &l.note, true);
         }
         if let Ok(loss) = damping::loss_view(&self.state) {
             let ll = (true, true);
-            still(ui, "loss", 130.0, "Frequency / fₙ", "Loss factor η")
+            still(ui, "loss", present::grows(130.0), "Frequency / fₙ", "Loss factor η")
                 .logs(true, true)
                 .legend()
                 .show(ui, |p| {
@@ -1062,40 +1074,46 @@ impl SdofPage {
                 .fold(1e-6_f64, |m, v| m.max(v.abs()));
         let range = self.pole_drag.map_or((-reach, 0.1 * reach, -reach, reach), |d| d.2);
         let lin = (false, false);
-        let response = still(ui, "poles", 200.0, "Real part (1/s)", "Imaginary part (rad/s)")
-            .with(|p| p.data_aspect(1.0))
-            .show(ui, |plot| {
-                plot.set_plot_bounds_x(range.0..=range.1);
-                plot.set_plot_bounds_y(range.2..=range.3);
-                for ray in &pv.rays {
-                    plot.line(dashed("ζ", ray, paint("faint"), 1.0, lin));
-                }
-                plot.line(line("ωₙ", &pv.arc, paint("faint"), 1.0, lin));
-                plot.points(
-                    crate::plots::dots_of(
-                        "poles",
-                        plots::points(&pv.poles, false, false),
-                        paint("force"),
-                        7.0,
-                        true,
-                    ) // the Python's DragPoint, 14 px across
-                    .filled(true)
-                    .shape(egui_plot::MarkerShape::Circle),
-                );
-                let r = plot.response();
-                let screen = |i: usize| plot.screen_from_plot(egui_plot::PlotPoint::new(pv.poles.x[i], pv.poles.y[i]));
-                let near = r
-                    .interact_pointer_pos()
-                    .and_then(|at| (0..2).find(|&i| screen(i).distance(at) < 14.0));
-                (
-                    plot.pointer_coordinate(),
-                    r.drag_started(),
-                    r.dragged(),
-                    r.drag_stopped(),
-                    r.clicked(),
-                    near,
-                )
-            });
+        let response = still(
+            ui,
+            "poles",
+            present::grows(200.0),
+            "Real part (1/s)",
+            "Imaginary part (rad/s)",
+        )
+        .with(|p| p.data_aspect(1.0))
+        .show(ui, |plot| {
+            plot.set_plot_bounds_x(range.0..=range.1);
+            plot.set_plot_bounds_y(range.2..=range.3);
+            for ray in &pv.rays {
+                plot.line(dashed("ζ", ray, paint("faint"), 1.0, lin));
+            }
+            plot.line(line("ωₙ", &pv.arc, paint("faint"), 1.0, lin));
+            plot.points(
+                crate::plots::dots_of(
+                    "poles",
+                    plots::points(&pv.poles, false, false),
+                    paint("force"),
+                    7.0,
+                    true,
+                ) // the Python's DragPoint, 14 px across
+                .filled(true)
+                .shape(egui_plot::MarkerShape::Circle),
+            );
+            let r = plot.response();
+            let screen = |i: usize| plot.screen_from_plot(egui_plot::PlotPoint::new(pv.poles.x[i], pv.poles.y[i]));
+            let near = r
+                .interact_pointer_pos()
+                .and_then(|at| (0..2).find(|&i| screen(i).distance(at) < 14.0));
+            (
+                plot.pointer_coordinate(),
+                r.drag_started(),
+                r.dragged(),
+                r.drag_stopped(),
+                r.clicked(),
+                near,
+            )
+        });
         rich::tip(response.response.clone(), POLES_TIP);
         let (at, started, dragged, stopped, clicked, near) = response.inner;
         if started && let Some(i) = near {
@@ -1124,12 +1142,18 @@ impl SdofPage {
         if let Ok(o) = self.state.oscillator() {
             let curve = sdof::phase_plane(&r.column(X, from), &r.column(V, from), o.omega_n());
             let now = Curve::point(self.session.live.x(), self.session.live.v() / o.omega_n());
-            let response = still(ui, "plane", 190.0, "Displacement (m)", "Velocity / ωₙ (m)")
-                .with(|p| p.data_aspect(1.0))
-                .show(ui, |p| {
-                    p.line(line("path", &curve, paint("mass.0"), 1.5, lin));
-                    p.points(dots("now", &now, paint("mass.0"), 5.0, true, lin));
-                });
+            let response = still(
+                ui,
+                "plane",
+                present::grows(190.0),
+                "Displacement (m)",
+                "Velocity / ωₙ (m)",
+            )
+            .with(|p| p.data_aspect(1.0))
+            .show(ui, |p| {
+                p.line(line("path", &curve, paint("mass.0"), 1.5, lin));
+                p.points(dots("now", &now, paint("mass.0"), 5.0, true, lin));
+            });
             rich::tip(response.response, PLANE_TIP);
         }
     }

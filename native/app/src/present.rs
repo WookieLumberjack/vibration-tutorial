@@ -14,7 +14,8 @@
 //! it) and skip the pane it folds.
 //!
 //! A page's center goes through `center`, which measures the height it leaves empty: its last plots take what's left
-//! (`rest`), so a tall window has none to spare. A right pane may be dragged to `RIGHT_SHARE` of a wide window.
+//! (`rest`), so a tall window has none to spare. A right pane's tab does the same through `filled` and `grows`, which
+//! measure what it leaves rather than guess it. A right pane may be dragged to `RIGHT_SHARE` of a wide window.
 //!
 //! Working on it: `tests/shell.rs` checks F5's levels, *Show panes*, and that every page folds its panes;
 //! `tests/fill.rs` that every page's center fills a tall window and fits 1280 × 800.
@@ -183,6 +184,49 @@ pub fn measured<R>(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui) -> R) -> R {
     let end = ui.cursor().top() - ui.spacing().item_spacing.y;
     crate::shown::record("center gap", &format!("{:.0}", bottom - end));
     r
+}
+
+thread_local! {
+    /// While a right pane's tab is laid out (`filled`): each growing plot's share of the height, and how many asked.
+    static FILL: std::cell::Cell<Option<(f32, usize)>> = const { std::cell::Cell::new(None) };
+}
+
+/// A right pane's tab `tab`, laid out by `add_contents` in its scroll area, so that its plots that grow (`grows`)
+/// take the height the tab would leave empty under them (#950 U3-10, as `center` does for the center). What's left
+/// is measured each frame and shared among them the next, kept per tab in egui's memory: a tab whose contents
+/// outgrow the pane keeps its plots' least heights, and scrolls. The gap is recorded for the tests (`shown`, as
+/// "right gap").
+pub fn filled<R>(ui: &mut Ui, tab: usize, add_contents: impl FnOnce(&mut Ui) -> R) -> R {
+    let id = ui.make_persistent_id(("fill", tab));
+    let (extra, asked) = ui.data(|d| d.get_temp::<(f32, usize)>(id)).unwrap_or((0.0, 0));
+    let bottom = ui.max_rect().bottom();
+    FILL.set(Some((extra / asked.max(1) as f32, 0)));
+    let r = add_contents(ui);
+    let now = FILL.take().map_or(0, |(_, n)| n);
+    let end = ui.cursor().top() - ui.spacing().item_spacing.y;
+    let gap = bottom - end;
+    crate::shown::record("right gap", &format!("{gap:.0}"));
+    // stacked, n plots that each took extra / n leave the gap less extra; side by side, less one share: either way
+    // this settles, at once or halving what's left each frame
+    let next = if now == 0 { 0.0 } else { (extra + gap).max(0.0) };
+    if (next - extra).abs() > 0.5 || now != asked {
+        ui.data_mut(|d| d.insert_temp(id, (next, now)));
+        // laid out again before it's painted (egui's second pass), so the change never shows and costs no frame
+        ui.ctx().request_discard("a right pane's plots grow into what's left");
+    }
+    r
+}
+
+/// The height of a plot in a right pane's tab that takes what the tab leaves empty: `least`, and its share of the
+/// height left under the tab last frame (`filled`). Outside `filled`, `least`.
+pub fn grows(least: f32) -> f32 {
+    match FILL.get() {
+        Some((share, n)) => {
+            FILL.set(Some((share, n + 1)));
+            least + share
+        }
+        None => least,
+    }
 }
 
 #[cfg(test)]

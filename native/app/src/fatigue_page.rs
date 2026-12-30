@@ -559,14 +559,14 @@ impl FatiguePage {
             self.forget_tabs();
         }
         ui.separator();
-        egui::ScrollArea::vertical()
-            .auto_shrink(false)
-            .show(ui, |ui| match self.state.tab {
+        egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+            present::filled(ui, self.state.tab, |ui| match self.state.tab {
                 TAB_RAINFLOW => self.rainflow_tab(ui, paint),
                 TAB_RANGES => self.ranges_tab(ui, paint),
                 TAB_DAMAGE => self.damage_tab(ui, paint),
                 _ => {}
-            });
+            })
+        });
     }
 
     fn rainflow_tab(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
@@ -582,18 +582,24 @@ impl FatiguePage {
         let most = rv.reversals.y.iter().map(|v| v.abs()).fold(0.0, f64::max);
         let top = (3.5 * sigma).max(most) * 1.05;
         let pad = 0.02 * (rv.span.1 - rv.span.0);
-        let response = still(ui, "fatigue rainflow", 300.0, "Reversal", "Stress (MPa)")
-            .x_unprefixed()
-            .legend()
-            .show(ui, |p| {
-                p.set_plot_bounds_x(rv.span.0 - pad..=rv.span.1 + pad);
-                p.set_plot_bounds_y(-top..=top);
-                p.line(line("reversals read", &rv.reversals, paint("mass.0"), 1.5, lin));
-                p.points(dots("", &rv.reversals, paint("mass.0"), 2.5, true, lin));
-                p.line(line("a full cycle counted", &pairs(&rv.full), paint("force"), 2.5, lin));
-                p.line(dashed("half a cycle", &pairs(&rv.half), paint("force"), 1.5, lin));
-                p.points(dots("still on the stack", &rv.open, paint("strong"), 6.5, false, lin));
-            });
+        let response = still(
+            ui,
+            "fatigue rainflow",
+            present::grows(300.0),
+            "Reversal",
+            "Stress (MPa)",
+        )
+        .x_unprefixed()
+        .legend()
+        .show(ui, |p| {
+            p.set_plot_bounds_x(rv.span.0 - pad..=rv.span.1 + pad);
+            p.set_plot_bounds_y(-top..=top);
+            p.line(line("reversals read", &rv.reversals, paint("mass.0"), 1.5, lin));
+            p.points(dots("", &rv.reversals, paint("mass.0"), 2.5, true, lin));
+            p.line(line("a full cycle counted", &pairs(&rv.full), paint("force"), 2.5, lin));
+            p.line(dashed("half a cycle", &pairs(&rv.half), paint("force"), 1.5, lin));
+            p.points(dots("still on the stack", &rv.open, paint("strong"), 6.5, false, lin));
+        });
         named(&response.response, "Stress against Reversal");
         rich::tip(response.response, &self.tip("rainflow_plot"));
         rich::label(ui, &rv.note, true);
@@ -638,7 +644,7 @@ impl FatiguePage {
                 .copied()
                 .filter(|v| v.is_finite())
                 .fold(0.0, f64::max);
-            let mut plot = still(ui, id, 190.0, "Stress range (MPa)", y_name)
+            let mut plot = still(ui, id, present::grows(190.0), "Stress range (MPa)", y_name)
                 .x_unprefixed()
                 .y_unprefixed();
             if legend {
@@ -709,7 +715,7 @@ impl FatiguePage {
             ys.iter().copied().fold(0.0, f64::max),
         );
         let pad = 0.02 * (hi.log10() - lo.log10());
-        let response = still(ui, "fatigue sn", 190.0, "Cycles", "Stress range (MPa)")
+        let response = still(ui, "fatigue sn", present::grows(190.0), "Cycles", "Stress range (MPa)")
             .logs(true, true)
             .decades()
             .legend()
@@ -739,20 +745,25 @@ impl FatiguePage {
             .unwrap_or(0.0)
             .max(dv.counted.y.iter().copied().fold(0.0, f64::max));
         let top = if top > 0.0 { top } else { 1e-6 };
-        let response = still(ui, "fatigue damage", 170.0, "Time counted (s)", "Miner's sum")
-            .x_unprefixed()
-            .y_unprefixed()
-            .legend_top_left()
-            .show(ui, |p| {
-                p.set_plot_bounds_x(-0.02 * right..=1.02 * right);
-                p.set_plot_bounds_y(-0.05 * top..=1.05 * top);
-                p.line(
-                    line("narrow band", &dv.narrow, paint("mass.2"), 1.5, lin)
-                        .style(LineStyle::Dotted { spacing: 4.0 }),
-                );
-                p.line(dashed("Dirlik", &dv.dirlik, paint("strong"), 1.5, lin));
-                p.line(line("counted", &dv.counted, paint("mass.0"), 2.0, lin));
-            });
+        let response = still(
+            ui,
+            "fatigue damage",
+            present::grows(170.0),
+            "Time counted (s)",
+            "Miner's sum",
+        )
+        .x_unprefixed()
+        .y_unprefixed()
+        .legend_top_left()
+        .show(ui, |p| {
+            p.set_plot_bounds_x(-0.02 * right..=1.02 * right);
+            p.set_plot_bounds_y(-0.05 * top..=1.05 * top);
+            p.line(
+                line("narrow band", &dv.narrow, paint("mass.2"), 1.5, lin).style(LineStyle::Dotted { spacing: 4.0 }),
+            );
+            p.line(dashed("Dirlik", &dv.dirlik, paint("strong"), 1.5, lin));
+            p.line(line("counted", &dv.counted, paint("mass.0"), 2.0, lin));
+        });
         named(&response.response, "Miner's sum against Time counted");
         rich::tip(response.response, &self.tip("damage_plot"));
         rich::label(ui, &dv.note, true);
