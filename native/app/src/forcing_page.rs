@@ -517,7 +517,7 @@ impl ForcingPage {
                 .tip(&tips["freq"])
                 .enabled(!tuned)
                 .show(ui);
-            wave |= controls::Count::new("f₀ = fₙ /", &mut s.tune, (0, 9))
+            wave |= controls::Count::new("Harmonic on fₙ:", &mut s.tune, (0, 9))
                 .zero_reads("off")
                 .tip(&tips["tune"])
                 .show(ui);

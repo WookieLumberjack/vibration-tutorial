@@ -713,7 +713,7 @@ TIPS = {
     "freq": "<p>How often it repeats, f₀ = 1/T₀. Changed as it runs, the wave carries on from where it is in its period.</p>",
     "duty": "<p>The fraction d of each period the rectangular pulses are on.</p>",
     "harmonics": "<p>How many harmonics N the Harmonics tab shows.</p>",
-    "tune": "<p>Set f₀ to f<sub>n</sub> divided by this, so that harmonic sits on resonance (0: the frequency box's).</p>",
+    "tune": "<p>Which harmonic sits on resonance: f₀ is set to f<sub>n</sub> divided by it (off: the frequency box's).</p>",
     "wave_on": "<p>Switch the wave on from now, or off.</p>",
     "theory": "<p>Draw the theory over what's measured: the pulse spectrum's curves; the series' lines and |H|.</p>",
 }

@@ -654,7 +654,7 @@ impl PendulumPage {
             let lean = p.leaning();
             return if lean != 0.0 {
                 format!(
-                    "Unstable upright: it falls, and with damping settles leaning at ±{}° (kₜθ = mgd sin θ). The \
+                    "Unstable upright: it falls, and with damping settles leaning at ±{}° (kₜθ = mgL sin θ). The \
                      linearized ghost just runs away.",
                     number(lean.to_degrees(), 3)
                 )

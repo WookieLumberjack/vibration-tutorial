@@ -587,6 +587,9 @@ impl BasesPage {
         // the axes drawn well past the view: its 1:1 aspect widens it beyond ±span on a wide window
         let s = p.span * AXIS_REACH;
         let pressed = ui.input(|i| i.pointer.press_origin());
+        // the modes' labels, painted over the plot on a backdrop: the orbit runs where they sit (#950 A11)
+        let mode_labels = std::cell::RefCell::new(Vec::new());
+        let labels_at = &mode_labels;
         let response = still(ui, "plane", h, &ax, &ay)
             .with(|plot| plot.data_aspect(1.0).show_grid(false))
             .show(ui, move |pu| {
@@ -604,7 +607,9 @@ impl BasesPage {
                     );
                     let name = format!("mode {}", k + 1);
                     crate::shown::record("label", &name);
-                    pu.text(Text::new("", PlotPoint::new(at[0], at[1]), name).color(muted));
+                    labels_at
+                        .borrow_mut()
+                        .push((pu.screen_from_plot(PlotPoint::new(at[0], at[1])), name));
                 }
                 if rail.len() == 2 {
                     pu.line(crate::plots::drawn_line(seg(rail), structure, 5.0));
@@ -664,6 +669,16 @@ impl BasesPage {
                     .flatten();
                 (started, now, r.drag_stopped())
             });
+        {
+            let painter = ui.painter_at(*response.transform.frame());
+            let font = egui::FontId::proportional(13.0);
+            for (at, name) in mode_labels.take() {
+                let galley = painter.layout_no_wrap(name, font.clone(), muted);
+                let rect = egui::Align2::CENTER_CENTER.anchor_size(at, galley.size()).expand(2.0);
+                painter.rect_filled(rect, 2.0, background.gamma_multiply(0.85));
+                painter.galley(rect.min + egui::vec2(2.0, 2.0), galley, muted);
+            }
+        }
         rich::tip(response.response.clone(), PLANE_TIP);
         crate::plots::named(
             &response.response,

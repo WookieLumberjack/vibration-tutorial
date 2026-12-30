@@ -288,8 +288,27 @@ fn outline(body: &Body) -> Vec<Vec<V3>> {
     }
 }
 
+thread_local! {
+    /// The labels drawn so far this drawing, so the next steps clear of them (`label`).
+    static PLACED: std::cell::RefCell<Vec<Rect>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// A label centered at `at`, moved right past any drawn before it in this drawing: L, ω, a principal axis and
+/// space's Z all end at one tip when the body spins about that axis, and their names piled up (#950 A11).
 fn label(painter: &egui::Painter, at: Pos2, text: &str, color: Color32) {
-    painter.text(at, Align2::CENTER_CENTER, text, FontId::proportional(14.0), color);
+    let galley = painter.layout_no_wrap(text.to_string(), FontId::proportional(14.0), color);
+    let mut rect = Align2::CENTER_CENTER.anchor_size(at, galley.size());
+    PLACED.with(|placed| {
+        let mut placed = placed.borrow_mut();
+        for _ in 0..8 {
+            match placed.iter().find(|r| r.intersects(rect)) {
+                Some(r) => rect = rect.translate(egui::vec2(r.right() + 2.0 - rect.left(), 0.0)),
+                None => break,
+            }
+        }
+        placed.push(rect);
+    });
+    painter.galley(rect.min, galley, color);
     crate::shown::record("label", text);
 }
 
@@ -428,6 +447,7 @@ impl BodyView {
         let reach = self.reach();
         let screen = Screen::new(rect, 1.5 * reach, self.orbit);
         let painter = ui.painter_at(rect);
+        PLACED.with(|p| p.borrow_mut().clear());
         let (_, _, toward) = self.orbit.axes();
         let light = self.orbit.light();
         let body = self.body;
@@ -725,6 +745,7 @@ impl FrameView {
         }
         let screen = Screen::new(rect, 1.35 * reach, self.orbit);
         let painter = ui.painter_at(rect);
+        PLACED.with(|p| p.borrow_mut().clear());
         for line in outline(body) {
             painter.add(Shape::line(
                 line.iter().map(|p| screen.at(p)).collect(),
