@@ -337,6 +337,28 @@ fn a_finished_group_recaps_once_and_its_review_is_kept() {
 }
 
 #[test]
+fn a_done_groups_recap_reopens_from_the_course_list() {
+    let course = vib_app::data::course();
+    let path = folder("reopen").join(FILE);
+    let mut saved = done(&course[0].pages);
+    saved.recapped = [course[0].name.clone()].into(); // shown in an earlier run
+    std::fs::write(&path, serde_json::to_string(&saved).unwrap()).unwrap();
+    let mut h = harness(Settings::at(path));
+    h.state_mut().set_list(true);
+    h.run();
+    assert_eq!(h.state().recap_showing(), None, "not put up again by itself");
+    let buttons = h.query_all_by_label("Recap").count();
+    assert_eq!(buttons, 1, "only the group done has one (its header open)");
+    h.get_by_label("Recap").click();
+    h.run();
+    assert_eq!(
+        h.state().recap_showing(),
+        Some(course[0].name.as_str()),
+        "back on asking"
+    );
+}
+
+#[test]
 fn every_page_done_shows_the_courses_end_once() {
     let pages: Vec<_> = vib_app::data::course().into_iter().flat_map(|g| g.pages).collect();
     let path = folder("end").join(FILE);

@@ -96,6 +96,10 @@ fn the_glossary_index_and_search_are_written() {
     assert!(!glossary.contains("check-yourself"), "no quiz in the glossary");
     let index = page("index.html");
     assert!(index.contains("<a href=\"sdof_page.html\">Single oscillator</a>"));
+    // each group's recap folded under its pages, to come back to (#950 B8, C-4)
+    let recaps = index.matches("<summary>Recap: ").count();
+    assert_eq!(recaps, Course::load(Sources::repo()).groups.len(), "a recap a group");
+    assert!(index.contains("<summary>Recap: One oscillator</summary><p>One mass on a spring"));
     let search = page("search-index.js");
     let json = search
         .strip_prefix("window.NOTES_SEARCH = ")

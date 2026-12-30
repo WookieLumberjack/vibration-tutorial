@@ -16,10 +16,12 @@ A group opens at the page it last showed. *Keys* lists every key, with the app's
 The first time a page shows, a strip over it says what the page builds on and offers its first goal, with *Try it*
 to pick that goal's Thing to try, as picking it in *Things to try* does (asking its prediction first, once you've
 played). F1 opens the page's notes. Once every page of a group is done, a strip offers the
-group's recap and *Review*, a round of the group's problems mixed together. *Path*, over the course list, follows
-one of the shorter paths instead of the whole course: *Previous* and *Next* step along its pages, the page's number
-counts them, the pages off it are muted, and a group recaps once its pages on the path are done. Once the whole path
-is done, a strip says so and offers a *Review* of its problems. The theme, the size, the path, the pages you've
+group's recap and *Review*, a round of the group's problems mixed together; afterward, *Recap* inside the group in the
+course list puts it up again, and the notes' Contents fold each group's recap under its pages. *Path*, over the
+course list, follows one of the shorter paths instead of the whole course: *Previous* and *Next* step along its
+pages, the page's number counts them, the pages off it are muted, and a group recaps once its pages on the path are
+done. Once the whole path is done, a strip says so and offers a *Review* of its problems. The theme, the size, the
+path, the pages you've
 seen, the Things to try you've tried and the problems you've solved are kept between runs.
 
 ## The notes

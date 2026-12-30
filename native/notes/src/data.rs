@@ -104,6 +104,9 @@ pub struct Page {
 pub struct Group {
     pub name: String,
     pub pages: Vec<Page>,
+    /// What the group built, as the app's recap strip says it (#950 B8, C-4).
+    #[serde(default)]
+    pub recap: String,
 }
 
 #[derive(Debug, Deserialize)]

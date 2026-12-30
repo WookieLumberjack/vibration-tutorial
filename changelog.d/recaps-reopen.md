@@ -1,0 +1,1 @@
+- A group's recap can be read again: *Recap* inside a finished group in the course list puts its strip back up, and the notes' Contents fold each group's recap under its pages (#950)
