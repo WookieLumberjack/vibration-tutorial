@@ -1037,8 +1037,8 @@ impl ControlPage {
                         p.line(line(if k == 0 { &name } else { "" }, piece, color, 1.5, lx));
                     }
                 }
-                p.points(dots("", &dv.earlier, paint("faint"), 3.0, true, lx));
-                p.points(dots("", &dv.now, paint("strong"), 4.0, true, lx));
+                p.points(dots("before a change", &dv.earlier, paint("faint"), 3.0, true, lx));
+                p.points(dots("measured", &dv.now, paint("strong"), 4.0, true, lx));
             });
         named(&response.response, &format!("Damping ratio ζ (%) against {x_label}")); // the unit kept, as the Python's
         rich::tip(response.response, &self.tip("damping_plot"));

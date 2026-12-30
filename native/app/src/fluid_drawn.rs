@@ -527,7 +527,9 @@ impl FluidView {
         };
         let px = |d: f64| (s * d) as f32;
         let p = &self.params;
-        let water = paint.water.gamma_multiply(45.0 / 255.0);
+        // a gas tinted faintly, not as water (#950 A11: in air the cylinder still sat in blue)
+        let dense = if p.fluid < 100.0 { 0.2 } else { 1.0 };
+        let water = paint.water.gamma_multiply(dense * 45.0 / 255.0);
         let structure = look::stroke(2.0, paint.structure);
         let font = FontId::proportional(crate::look::TEXT_PX);
         let text = |at: (f64, f64), align: Align2, t: &str, c: Color32| {
@@ -575,7 +577,10 @@ impl FluidView {
                             let (gx, gy) = (x - h + d * i as f64, -h + d * j as f64);
                             let cell =
                                 Rect::from_two_pos(to((gx - d / 2.0, gy - d / 2.0)), to((gx + d / 2.0, gy + d / 2.0)));
-                            mesh.add_colored_rect(cell.expand(0.3), paint.water.gamma_multiply(*v as f32 * fade));
+                            mesh.add_colored_rect(
+                                cell.expand(0.3),
+                                paint.water.gamma_multiply(*v as f32 * fade * dense),
+                            );
                         }
                     }
                     painter.add(Shape::mesh(mesh));
