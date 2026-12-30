@@ -72,7 +72,7 @@ TRIALS = (
         "Watch the convolution build",
         "A 0.2 s rectangular pulse of 1 N. The Convolution tab is the integral at the instant shown: the force, "
         "the impulse response flipped and slid to that instant, and their product, whose signed area is the "
-        "response there. Pause and drag the time line back: the area follows the response.",
+        "response there. Pause and drag the time line back: <then>the area follows the response.",
         kind=PulseKind.RECTANGLE,
         duration=0.2,
         start=APPLY,

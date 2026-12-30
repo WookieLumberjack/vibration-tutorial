@@ -228,7 +228,7 @@ fn reading_html(course: &Course, keys: &[String]) -> String {
 }
 
 /// The trials as the notes list them: a trial with a prediction by its question alone, as its note gives the
-/// answer away (`trials_text.trials_html`).
+/// answer away (`trials_text.trials_html`); another's result folded under *What happens*.
 pub fn trials_html(trials: &[Trial]) -> String {
     let items: String = trials
         .iter()
@@ -241,7 +241,16 @@ pub fn trials_html(trials: &[Trial]) -> String {
                     crc32fast::hash(prompt.as_bytes())
                 ) + "</li>"
             }
-            None => format!("<li><b>{}.</b> {}</li>", t.name, maths::markup(&t.note)),
+            // what it shows folded under what it sets up, as the app holds it back (`<then>`, #950 B8)
+            None => match t.note.split_once("<then>") {
+                Some((setup, result)) => format!(
+                    "<li><b>{}.</b> {} <details class=\"quiz-answer\"><summary>What happens</summary><p>{}</p></details></li>",
+                    t.name,
+                    maths::markup(setup.trim_end()),
+                    maths::markup(result.trim_start())
+                ),
+                None => format!("<li><b>{}.</b> {}</li>", t.name, maths::markup(&t.note)),
+            },
         })
         .collect();
     format!("<ol>{items}</ol>")

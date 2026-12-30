@@ -64,7 +64,7 @@ TRIALS = (
     ContinuumState(
         "A string in beads",
         "A guitar's low E string, 648 mm at 73 N, plucked near one end, beside the same string as 12 beads (lumped "
-        "masses). Both start from the same shape, but the beads' harmonics are flat, more the higher they go (the "
+        "masses). Both start from the same shape, <then>but the beads' harmonics are flat, more the higher they go (the "
         "6th 10.0 % low), so their kink falls behind the string's and smears. Drag the string to pluck it again, "
         "or add elements.",
         start=Start.PLUCK,
@@ -94,7 +94,7 @@ TRIALS = (
     ),
     ContinuumState(
         "Past the cut-off",
-        "Shaken at 700 Hz, above the beads' cut-off at 629.5 Hz: the string carries the wave, but on the beads "
+        "Shaken at 700 Hz, above the beads' cut-off at 629.5 Hz: <then>the string carries the wave, but on the beads "
         "the shaking dies within a few beads, each swinging against its neighbors. Its point lands hollow, at "
         "<m>κ = π/Δx</m>: a wave that doesn't travel.",
         shake=True,
@@ -103,7 +103,7 @@ TRIALS = (
     ),
     ContinuumState(
         "A ruler's overtones",
-        "300 mm of a 1 mm steel ruler over a desk's edge, flicked at its tip: 9.28 Hz, then 58.2 and 163 Hz, "
+        "300 mm of a 1 mm steel ruler over a desk's edge, flicked at its tip: <then>9.28 Hz, then 58.2 and 163 Hz, "
         "not whole multiples. A beam's waves are dispersive, <m>ω = κ<sup>2</sup>√(EI/ρA)</m>, so the short ones run "
         "ahead and the flick's shape doesn't come back.",
         start=Start.PLUCK,
@@ -113,7 +113,7 @@ TRIALS = (
     ContinuumState(
         "A thick beam",
         "A steel beam 100 mm deep on a 1 m span, by Timoshenko's theory (shear and the sections' turning), "
-        "shaken at 5 kHz. Its wave is 17.0 rad/m, shorter than the mesh's 14.5 (its elements are "
+        "shaken at 5 kHz. <then>Its wave is 17.0 rad/m, shorter than the mesh's 14.5 (its elements are "
         "Euler–Bernoulli's): it travels slower. Clear <i>Thick</i> and the beam's point joins the mesh's on "
         "Euler–Bernoulli's parabola.",
         shake=True,
@@ -147,7 +147,7 @@ TRIALS = (
     ),
     ContinuumState(
         "Two masses a cell",
-        "The beads alternating light and heavy (3 to 1): a chain with two masses a cell. Its waves come in two "
+        "The beads alternating light and heavy (3 to 1): a chain with two masses a cell. <then>Its waves come in two "
         "branches with a gap between, 363.5 to 629.5 Hz here. Shaken at 500 Hz, in the gap, no wave travels: "
         "the shaking dies along the chain. Drag the frequency below or above the gap.",
         masses=Masses.TWO,
@@ -159,7 +159,7 @@ TRIALS = (
     ContinuumState(
         "A plate's nodal lines",
         "A steel plate 600 × 400 mm, 3 mm thick, simply supported, pushed at a point at 266 Hz, near its mode "
-        "(2, 2) at 266.3 Hz: the steady pattern is that mode's, still along the two nodal lines that cross it. "
+        "(2, 2) at 266.3 Hz: <then>the steady pattern is that mode's, still along the two nodal lines that cross it. "
         "Drag the frequency to 368.8 Hz, mode (3, 2), and see the lines move. The Modes per hertz tab counts "
         "its modes.",
         shake=True,

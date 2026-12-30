@@ -41,7 +41,7 @@ TRIALS = (
         "Velocity feedback at the tip",
         "The uniform chain (four 1 kg masses, 400 N/m), a velocity sensor and a force actuator both on "
         "<m>m<sub>4</sub></m>, <m>u</m> = −<m>k<sub>v</sub>ẋ<sub>4</sub></m> with <m>k<sub>v</sub></m> = 20 N·s/m: an active damper to the "
-        "ground. Tap the chain and every mode rings down faster, mode 1 most (<m>ζ</m> from 1.74 % to 71.9 %). For "
+        "ground. Tap the chain and <then>every mode rings down faster, mode 1 most (<m>ζ</m> from 1.74 % to 71.9 %). For "
         "light gain each mode gains Δ<m>ζ</m> = <m>k<sub>v</sub>φ<sub>r</sub></m>(4)²/2<m>ω<sub>r</sub></m>, so the modes that "
         "move the tip most are damped most. Tap again at other gains to build the Damping tab's curves.",
     ),
@@ -153,7 +153,7 @@ TRIALS = (
     _trial(
         "A hard tap",
         "Collocated at 20 N·s/m again, but the actuator can push only 0.05 N, and the tap asks it for 1 N "
-        "(20 N·s/m × the tip's 0.05 m/s). For the first 1.5 s it pushes its limit, a constant force against the motion "
+        "(20 N·s/m × the tip's 0.05 m/s). <then>For the first 1.5 s it pushes its limit, a constant force against the motion "
         "like the Single oscillator's Coulomb friction, and the loop is open: at 1 s the tip still swings 1.7 mm, "
         "where with no limit it swings 0.1 mm. Once the swing is small enough the loop closes and the ring dies as "
         "fast as before. A loop designed for small motion damps a big one less.",
@@ -162,7 +162,7 @@ TRIALS = (
     _trial(
         "Active against a tuned mass damper",
         "A Den Hartog tuned mass damper hung on <m>m<sub>4</sub></m> with 5 % of mode 1's modal mass there (116 g), "
-        "the loop off, the tip driven by a sine near mode 1. Sweep: the absorber cuts the tip's receptance peak from "
+        "the loop off, the tip driven by a sine near mode 1. Sweep: <then>the absorber cuts the tip's receptance peak from "
         "0.257 to 0.051 m/N. Switch the loop on at 2.3 N·s/m and take the absorber off: velocity feedback does the "
         "same (0.051 m/N), and ten times the gain does much better and damps every mode, not just the one the "
         "absorber is tuned to; but it needs power, a sensor and a stable loop.",

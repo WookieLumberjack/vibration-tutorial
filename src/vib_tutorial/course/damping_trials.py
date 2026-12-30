@@ -69,7 +69,7 @@ TRIALS = (
     SdofTrial(
         "With the spring: what a test machine draws",
         "The whole force, spring and damping together, as a test machine measures it on a sample: the loop is the "
-        "spring's line <m>kx</m> (dashed) opened out by the damping. The tilt is the stiffness (4 N at 10 mm), the "
+        "spring's line <m>kx</m> (dashed) opened out by the damping. <then>The tilt is the stiffness (4 N at 10 mm), the "
         "width the loss (0.4 N): a lightly damped part draws a thin loop.",
         drive=True,
         tune=True,
@@ -145,7 +145,7 @@ TRIALS = (
     ),
     SdofTrial(
         "Relaxing well above resonance",
-        "The Zener element's peak moved to <m>10f<sub>n</sub></m>. Below it, its loss grows in proportion to "
+        "The Zener element's peak moved to <m>10f<sub>n</sub></m>. <then>Below it, its loss grows in proportion to "
         "frequency, as a viscous damper's does: through the oscillator's band it is a viscous damper. It needs a "
         "stiffer arm for the same damping at <m>f<sub>n</sub></m>.",
         model=Model.ZENER,
@@ -157,7 +157,7 @@ TRIALS = (
         "Hysteretic damping's stand-in, swept",
         "Hysteretic damping (<m>η</m> = 0.1) has no model in time that respects cause and effect, so the page runs "
         "its stand-in: a viscous damper with the same loss at the frequency it runs at, <m>c = ηk/Ω</m>, changed "
-        "as the drive's frequency is. Swept, its points land on the hysteretic curve: over the viscous ghost's above "
+        "as the drive's frequency is. <then>Swept, its points land on the hysteretic curve: over the viscous ghost's above "
         "<m>f<sub>n</sub></m>, where viscous damping's loss grows with the frequency, and under it below.",
         model=Model.HYSTERETIC,
         drive=True,

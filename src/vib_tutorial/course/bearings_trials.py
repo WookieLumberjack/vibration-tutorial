@@ -171,7 +171,7 @@ TRIALS = (
     ),
     BearingsTrial(
         name="Up the locus",
-        note="Hold 500, 1000, 2000 and 3000 rpm in turn, a few seconds each: each speed lands a point, ε = 0.61 at "
+        note="Hold 500, 1000, 2000 and 3000 rpm in turn, a few seconds each: <then>each speed lands a point, ε = 0.61 at "
         "46° from the load line rising to 0.248 at 72°, on the short bearing's locus (Show the theory). Faster, the "
         "journal climbs toward the center and swings round: a short bearing's journal always lies on this one "
         "curve, wherever its speed and load put it.",
@@ -243,7 +243,7 @@ TRIALS = (
         preset=MAGNETIC,
         note="The magnets pull the journal toward whichever is nearer, a negative stiffness k<sub>m</sub> of 20.1 "
         "kN/m. With the proportional gain at 0.8 A/mm the current can't outpull them (k<sub>i</sub>k<sub>p</sub> "
-        "&lt; k<sub>m</sub>): the journal falls and lands on its backup bearing within a second. 1 A/mm is the "
+        "&lt; k<sub>m</sub>): <then>the journal falls and lands on its backup bearing within a second. 1 A/mm is the "
         "least, and the integral's and the amplifier's lags ask for more.",
         target_rpm=0.0,
         kp=800.0,
@@ -253,7 +253,7 @@ TRIALS = (
     BearingsTrial(
         name="A slow amplifier",
         preset=MAGNETIC,
-        note="The shaker pushes journal A at 100 Hz: once it has run half a second the Magnetic tab lands the "
+        note="The shaker pushes journal A at 100 Hz: once it has run half a second <then>the Magnetic tab lands the "
         "bearing's push back as a spring, 58.8 kN/m, and a damper, 85.9 N·s/m. Try 300, 1000 and 1500 Hz: the "
         "spring stiffens, but the damper falls, and past 1297 Hz the amplifier's lag turns it negative. Now slow "
         "the amplifier to 100 Hz: its lag turns the damping negative at every frequency, and the rotor whirls at "

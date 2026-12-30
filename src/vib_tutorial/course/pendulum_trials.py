@@ -67,7 +67,7 @@ TRIALS = (
     ),
     PendulumTrial(
         "Nearly over the top, dying away",
-        "From 175°, with a little damping (<m>ζ</m> = 0.003). The bob nearly balances upside down and lingers "
+        "From 175°, with a little damping (<m>ζ</m> = 0.003). <then>The bob nearly balances upside down and lingers "
         "there, and so near the top even a little damping takes a lot: its first whole swing is down to about 150° "
         "and takes 3.5 s, 1.76 times the small swing's 2.006 s. Then each swing lands its period on the Period tab "
         "as it dies away, and the points trace the period's curve down toward <m>T<sub>0</sub></m> by themselves "

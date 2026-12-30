@@ -240,7 +240,7 @@ TRIALS = (
     ),
     GyroTrial(
         "No gravity: nutation is the free wobble",
-        "With g = 0 and let go precessing at 5 rad/s, nothing acts on it, so <b>L</b> stays put, 28.5° from the "
+        "With g = 0 and let go precessing at 5 rad/s, nothing acts on it, so <then><b>L</b> stays put, 28.5° from the "
         "vertical, and the axis turns round L once every 2π<m>I₁</m>/|<b>L</b>| = 65.0 ms. Seen from the vertical, its tilt "
         "nods between 27.0° and 30°: nutation is this free wobble, which gravity's precession carries round. Set g "
         "back to 9.81 as it runs and watch gravity carry it round.",

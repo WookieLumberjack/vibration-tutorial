@@ -146,7 +146,7 @@ TRIALS = (
     CouplingTrial(
         "An absorber is already a 2-DOF model",
         "The Vibration absorber chain, split after m1: A is the machine, B the absorber, tuned to it with "
-        "<m>μ</m> = 0.1. The 2-DOF model is the chain itself, so the errors are 0. The two modes sit "
+        "<m>μ</m> = 0.1. <then>The 2-DOF model is the chain itself, so the errors are 0. The two modes sit "
         "<m>√0.1</m> ≈ 32% of <m>f<sub>A</sub></m> apart, one either side.",
         **chain("absorber"),
         split=1,
@@ -223,7 +223,7 @@ TRIALS = (
     ),
     CouplingTrial(
         "A mode left out (8 masses)",
-        "Eight masses split after m6, A's mode 2 coupled with B's mode 1. The pair now stands for the "
+        "Eight masses split after m6, A's mode 2 coupled with B's mode 1. <then>The pair now stands for the "
         "chain's modes 2 and 3, but the lower is 14% too low with a MAC of 0.63: A's mode 1 moves the tip "
         "too and couples to B's just as much, but it is left out. The bound still holds by mode number: "
         "the 2-DOF mode 1 is above the chain's mode 1. The Mode shapes tab shows the mismatch.",

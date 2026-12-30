@@ -6,7 +6,7 @@
       "springs": [],
       "dampers": [],
       "name": "A short record",
-      "note": "Ten minutes instead of an hour: four blocks to average, so s₁ is rough and EFDD's damping scatters from record to record (mode 1's comes out about half the exact one on the first). Press <i>Record again</i> a few times and watch the Modes tab.",
+      "note": "Ten minutes instead of an hour: four blocks to average, so <then>s₁ is rough and EFDD's damping scatters from record to record (mode 1's comes out about half the exact one on the first). Press <i>Record again</i> a few times and watch the Modes tab.",
       "forces": 0,
       "colour": "WHITE",
       "corner": 1.6,
@@ -155,7 +155,7 @@
         2.0
       ],
       "name": "Colored forces",
-      "note": "Forces low-passed at 1.6 Hz, just above mode 1: the higher modes are barely driven, and the top of the band sinks into the sensors' noise. EFDD loses mode 4 and takes a bump of noise near the band's edge for a mode (an extra, with next to no damping); SSI, fitting the correlations, still finds all four.",
+      "note": "Forces low-passed at 1.6 Hz, just above mode 1: <then>the higher modes are barely driven, and the top of the band sinks into the sensors' noise. EFDD loses mode 4 and takes a bump of noise near the band's edge for a mode (an extra, with next to no damping); SSI, fitting the correlations, still finds all four.",
       "forces": 0,
       "colour": "LOW_PASS",
       "corner": 1.6,
@@ -191,7 +191,7 @@
         2.0
       ],
       "name": "Noisy sensors",
-      "note": "Noise at twice each channel's RMS fills the troughs between the peaks: modes 3 and 4's bells drown in it, and EFDD's damping for them comes out a hundred times too low. SSI's, from the correlations the noise barely touches past zero lag, holds.",
+      "note": "Noise at twice each channel's RMS fills the troughs between the peaks: <then>modes 3 and 4's bells drown in it, and EFDD's damping for them comes out a hundred times too low. SSI's, from the correlations the noise barely touches past zero lag, holds.",
       "forces": 0,
       "colour": "WHITE",
       "corner": 1.6,
@@ -227,7 +227,7 @@
         2.0
       ],
       "name": "SSI on close, damped modes",
-      "note": "On the uniform chain modes 3 and 4 are close and heavily damped: their bells overlap and cut each other short, and EFDD's damping for mode 4 comes out less than half the exact one. SSI fits every mode at once, and gets it within a few percent. Its poles are on the Stabilization tab.",
+      "note": "On the uniform chain modes 3 and 4 are close and heavily damped: <then>their bells overlap and cut each other short, and EFDD's damping for mode 4 comes out less than half the exact one. SSI fits every mode at once, and gets it within a few percent. Its poles are on the Stabilization tab.",
       "forces": 0,
       "colour": "WHITE",
       "corner": 1.6,
@@ -321,7 +321,7 @@
         2.0
       ],
       "name": "A machine near a mode",
-      "note": "The sine 2 % above mode 2, three times as strong: FDD's peak there is the sine's (crossed out, kurtosis near 1.5), and mode 2 hides under it. SSI fits mode 2 beside the sine.",
+      "note": "The sine 2 % above mode 2, three times as strong: <then>FDD's peak there is the sine's (crossed out, kurtosis near 1.5), and mode 2 hides under it. SSI fits mode 2 beside the sine.",
       "forces": 0,
       "colour": "WHITE",
       "corner": 1.6,

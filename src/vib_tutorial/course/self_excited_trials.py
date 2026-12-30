@@ -87,7 +87,7 @@ TRIALS = (
         "A 1 kg block on a 400 N/m spring and a 0.5 N·s/m damper (<m>ζ</m> = 1.25 %) rides a belt at 0.1 m/s. "
         "Its friction falls as the slip grows: moving with the belt it slips less and is pushed harder, moving "
         "back it slips more and is pushed less. That fall is a negative damping, 3.98 N·s/m here against the "
-        "damper's 0.5: tapped, the swing grows (<m>ζ</m> = −0.087 lands on the Onset tab), until the block sticks "
+        "damper's 0.5: <then>tapped, the swing grows (<m>ζ</m> = −0.087 lands on the Onset tab), until the block sticks "
         "to the belt and slips back: stick-slip, 7.47 mm at 2.92 Hz.",
         start_mm=0.02,
         tab=TAB_ONSET,
@@ -95,7 +95,7 @@ TRIALS = (
     SelfTrial(
         "Stick-slip",
         "At 0.02 m/s the block rides the belt, stuck, until the spring's pull beats the static friction, "
-        "<m>Nμ<sub>s</sub></m> = 3.92 N, then slips back and sticks again: 3.49 mm at 1.88 Hz, well below its own "
+        "<m>Nμ<sub>s</sub></m> = 3.92 N, then slips back and sticks again: <then>3.49 mm at 1.88 Hz, well below its own "
         "3.18 Hz, as it spends part of each cycle stuck. In the phase plane the stuck part is flat, at the belt's "
         "speed. Speed the belt up as it runs and the swing grows, until, past about 0.2 m/s, it dies away and the "
         "block slides steadily.",
@@ -109,7 +109,7 @@ TRIALS = (
         "Moving up, it sees the wind come from a little above, and a square's force at that angle pushes it "
         "further up (Den Hartog's d<m>C<sub>L</sub></m>/d<m>α</m> + <m>C<sub>D</sub></m> &lt; 0): a negative "
         "damping, ½<m>ρUDA<sub>1</sub></m>, that beats the structure's 2<m>mζω<sub>n</sub></m> above "
-        "<m>U<sub>g</sub></m> = 3.81 m/s. At 4.5 m/s, <m>ζ</m> = −0.0009, and the swing grows slowly (speed the "
+        "<m>U<sub>g</sub></m> = 3.81 m/s. <then>At 4.5 m/s, <m>ζ</m> = −0.0009, and the swing grows slowly (speed the "
         "run up), to 0.20 <m>D</m>. Tap it at other speeds to build the Onset plot.",
         body=GALLOP,
         speed=4.5,
@@ -142,7 +142,7 @@ TRIALS = (
         "Lock-in",
         "A 50 mm cylinder, 20 kg a meter (mass ratio 10.2), on a spring at 1 Hz in water, in a 0.275 m/s current: "
         "a reduced velocity <m>U</m>/<m>f<sub>n</sub>D</m> of 5.5. Its wake would shed at St <m>U</m>/<m>D</m> = "
-        "1.1 Hz, but the cylinder's motion pulls the wake to its own frequency: it swings 0.21 <m>D</m> at 1.01 "
+        "1.1 Hz, <then>but the cylinder's motion pulls the wake to its own frequency: it swings 0.21 <m>D</m> at 1.01 "
         "<m>f<sub>n</sub></m>. Step the current up and down: over a band of speeds the frequency stays near "
         "<m>f<sub>n</sub></m>: lock-in.",
         body=VIV,
@@ -178,7 +178,7 @@ TRIALS = (
     SelfTrial(
         "A wing speeding up",
         "A wing section, plunge at 3 Hz and pitch at 6 Hz in still air, its center of mass 0.2 semichords behind "
-        "its elastic axis. Its steady lift is a stiffness growing as <m>U</m>²: tapped at 18 m/s, its two modes "
+        "its elastic axis. Its steady lift is a stiffness growing as <m>U</m>²: tapped at 18 m/s, <then>its two modes "
         "ring at 3.33 and 5.25 Hz (2.93 and 6.71 Hz at rest), closing in, the plunge-like one's damping falling "
         "(<m>ζ</m> = 0.0086). Speed it up and tap again: at 20.7 m/s, nearly met, its damping crosses zero, "
         "flutter, well below the 39.2 m/s at which the pitch spring alone would give out. Past it the swing grows "

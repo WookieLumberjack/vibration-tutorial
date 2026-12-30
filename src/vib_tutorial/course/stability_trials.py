@@ -186,7 +186,7 @@ TRIALS = (
         name="A shaft stiffer one way",
         preset=ASYMMETRIC,
         note="A two-pole rotor's shaft, 15% stiffer about one axis than across it, laid horizontal. Held at 1580 "
-        "rpm, between its two axes' critical speeds (1491 and 1665 rpm), it grows, locked to the speed, until the "
+        "rpm, between its two axes' critical speeds (1491 and 1665 rpm), <then>it grows, locked to the speed, until the "
         "run trips: from 1527 to 1631 rpm the damping can't hold it. Run it up to 3000 rpm instead and it passes "
         "through the band before it grows far; on the way its weight drives 2X, largest at 785 rpm, half the "
         "criticals.",
@@ -199,7 +199,7 @@ TRIALS = (
         name="Partial rub",
         preset=PARTIAL_RUB,
         note="A seal ring 385 µm round the disk, which sags 378 µm under its weight: above the critical it "
-        "brushes the bottom of the ring. Past about 4000 rpm it hits only every other turn, and the Waterfall "
+        "brushes the bottom of the ring. <then>Past about 4000 rpm it hits only every other turn, and the Waterfall "
         "shows ½X, 36.7 Hz at 4400 rpm, forward and backward alike: it bounces.",
         target_rpm=4400.0,
         top_rpm=6000.0,

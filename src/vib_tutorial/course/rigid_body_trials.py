@@ -73,7 +73,7 @@ TRIALS = (
     ),
     RigidTrial(
         "ω and L point apart",
-        "Spun 30° off its least axis, the box's <m>ω</m> isn't along <m>L = Iω</m>: <m>L</m> stays fixed in space "
+        "Spun 30° off its least axis, the box's <m>ω</m> isn't along <m>L = Iω</m>: <then><m>L</m> stays fixed in space "
         "(no torque) while <m>ω</m> wanders round it, its trail a loop about <m>L</m>.",
         spin_axis=0,
         nudge=30.0,
@@ -82,7 +82,7 @@ TRIALS = (
     ),
     RigidTrial(
         "An off-center mass tilts the principal axes",
-        "A 300 g point mass 10 cm along x and 8 cm along y: <m>G</m> moves toward it, and in the box's own axes the "
+        "A 300 g point mass 10 cm along x and 8 cm along y: <then><m>G</m> moves toward it, and in the box's own axes the "
         "tensor gets products of inertia. On the Principal axes tab, drag the frame's arrows to turn it until the "
         "products vanish: about 18° about z, where it clicks onto the principal axes and the diagonal is the "
         "principal moments. Drag the point mass on the body and the axes turn with it.",
@@ -122,7 +122,7 @@ TRIALS = (
     ),
     RigidTrial(
         "A kick from rest",
-        "The box with a 300 g point mass at (100, 0, 50) mm, at rest, kicked 0.02 N·m·s about Z. <m>L</m> jumps to "
+        "The box with a 300 g point mass at (100, 0, 50) mm, at rest, kicked 0.02 N·m·s about Z. <then><m>L</m> jumps to "
         "it and stays, but Z isn't a principal axis of this lopsided box, so <m>ω</m> isn't along <m>L</m> (about "
         "4° off) and it wobbles as it spins up to about 1.56 rad/s. The kick's work is all the energy it has. "
         "Kick it again, about another axis or the body's own, as it turns.",
@@ -139,7 +139,7 @@ TRIALS = (
     ),
     RigidTrial(
         "Euler's rates blow up at the lock",
-        "The box turning steadily at 2 rad/s about its x, which carries its z within 1.7° of Z, at 0.1× speed. Its "
+        "The box turning steadily at 2 rad/s about its x, which carries its z within 1.7° of Z, at 0.1× speed. <then>Its "
         "<m>ω</m> is steady, but <m>φ̇</m> = (<m>ω₁</m> sin <m>ψ</m> + <m>ω₂</m> cos <m>ψ</m>)/sin <m>θ</m> climbs "
         "to about 67 rad/s, 33 times <m>ω</m>, as <m>θ</m> passes its least, and <m>φ</m> and <m>ψ</m> swing "
         "through half a turn in a moment; through Z itself they'd be unbounded: gimbal lock, where <m>φ</m> and "
@@ -156,7 +156,7 @@ TRIALS = (
     RigidTrial(
         "Step it three ways",
         "The box tipped 50° and spun 20° off its least axis, stepped torque-free at a coarse 1/20 of a turn as a "
-        "rotation matrix, as Euler angles and as a quaternion, for 10 s (the Orientation tab's last part). The "
+        "rotation matrix, as Euler angles and as a quaternion, for 10 s (the Orientation tab's last part). <then>The "
         "quaternion ends about 0.05° off, the matrix about 0.3° and no longer quite a rotation, and the Euler "
         "angles about 13°: the nearer they pass to the lock, the worse they step. Then try the rates trial's "
         "start, which passes it within 1.7°.",

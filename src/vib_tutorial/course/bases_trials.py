@@ -60,7 +60,7 @@ TRIALS = (
     BasesTrial(
         "The arrows along the modes",
         "The same pluck, described along the modes: <m>v<sub>1</sub></m> at 45°, in phase, and "
-        "<m>v<sub>2</sub></m> at 135°, opposed. Both matrices are diagonal, <m>VᵀMV</m> = 1 kg and <m>VᵀKV</m> = "
+        "<m>v<sub>2</sub></m> at 135°, opposed. <then>Both matrices are diagonal, <m>VᵀMV</m> = 1 kg and <m>VᵀKV</m> = "
         "400 and 600 N/m on the diagonal, and each coordinate's trace is one clean sine: 3.183 Hz and 3.898 Hz. "
         "On the Coupling tab the cross term is zero: the energy in each mode stays there, and none passes across. The motion is the same; "
         "only its description changed.",
@@ -92,7 +92,7 @@ TRIALS = (
     ),
     BasesTrial(
         "Unequal masses",
-        "<m>m<sub>2</sub></m> = 2 kg, the mode lines drawn and the arrows on them. Both matrices are still "
+        "<m>m<sub>2</sub></m> = 2 kg, the mode lines drawn and the arrows on them. <then>Both matrices are still "
         "diagonal, but the modes are no longer at right angles: mode 1 at 69.6°, mode 2 at 169.5°, 80.1° apart. "
         "They are orthogonal through <m>M</m>, <m>v<sub>1</sub>ᵀMv<sub>2</sub> = 0</m>, not in the plane. The "
         "frequencies are 2.421 and 3.624 Hz.",
@@ -104,7 +104,7 @@ TRIALS = (
     ),
     BasesTrial(
         "Coupled through the masses",
-        "<m>m<sub>2</sub></m> = 2 kg again, the arrows at 45° and 135°. With the walls' springs equal these are "
+        "<m>m<sub>2</sub></m> = 2 kg again, the arrows at 45° and 135°. <then>With the walls' springs equal these are "
         "the springs' own directions: <m>VᵀKV</m> is diagonal, 400 and 600 N/m, but <m>VᵀMV</m> isn't, "
         "−0.5 kg off its diagonal, and the coordinates are coupled through the masses (dynamic coupling). Turn "
         "the arrows to 69.6° and 169.5° to uncouple both.",
@@ -140,7 +140,7 @@ TRIALS = (
     ),
     BasesTrial(
         "A stiffer coupling turns the modes",
-        "<m>m<sub>2</sub></m> = 2 kg and the coupling spring 400 N/m, the mode lines drawn. Mode 1 has turned "
+        "<m>m<sub>2</sub></m> = 2 kg and the coupling spring 400 N/m, the mode lines drawn. <then>Mode 1 has turned "
         "from 69.6° to 53.8°: a stiffer coupling spring makes the masses move more nearly together. The "
         "frequencies are 2.534 and 4.896 Hz. Drag the ring on the coupling spring and watch the mode lines "
         "turn as it runs.",

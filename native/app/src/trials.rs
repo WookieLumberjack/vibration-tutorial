@@ -4,6 +4,11 @@
 //! Python shows them, and *Just run it* always beside them; a line invites the next such question. A `Placement`
 //! is answered by a line the reader drags on the page's plot (the page draws it; `placing` is its value), then
 //! *That's my guess*. The trials themselves come from `native/data/<page>.json`.
+//!
+//! A note's result is held back (#950 B8, C-8): `<then>` in a note splits what the trial sets up from what it
+//! shows, and the second part waits until the reader has watched: the run paused, `RESULT_AFTER_S` of it run (or as
+//! long since the pick on a page with nothing to run), or *What happens* clicked. A trial whose prediction was just
+//! asked shows it whole, the answer given. The shell tells the box how the page is running each frame (`watch`).
 
 use std::collections::BTreeSet;
 
@@ -101,6 +106,21 @@ pub fn tips(data: &Value) -> std::collections::HashMap<String, String> {
         .unwrap_or_default()
 }
 
+/// `<then>` in a trial's note: what comes before it is shown at the pick, what comes after once the reader has
+/// watched.
+pub const THEN: &str = "<then>";
+
+/// The seconds a trial's run goes (or a page with nothing to run is looked at) before its result shows.
+pub const RESULT_AFTER_S: f64 = 8.0;
+
+/// A trial's note split at `THEN`: what it sets up, and what it shows (empty without one).
+pub fn split(note: &str) -> (&str, &str) {
+    match note.split_once(THEN) {
+        Some((setup, result)) => (setup.trim_end(), result.trim_start()),
+        None => (note, ""),
+    }
+}
+
 pub struct TrialBox {
     pub names: Vec<String>,
     pub notes: Vec<String>,
@@ -114,6 +134,9 @@ pub struct TrialBox {
     pub picked: Option<usize>,
     note: String,
     verdict: String,
+    held: String,       // the picked trial's result, until the reader has watched (`watch`)
+    since: Option<f64>, // when its watching started (the run going, or the pick on a page with no run)
+    was_running: bool,  // whether the page ran last frame
 }
 
 impl TrialBox {
@@ -131,7 +154,65 @@ impl TrialBox {
             picked: None,
             note: String::new(),
             verdict: String::new(),
+            held: String::new(),
+            since: None,
+            was_running: false,
         }
+    }
+
+    /// Trial `i`'s note shown: whole when `whole` (its prediction just asked), else what it sets up, its result held.
+    fn show(&mut self, i: usize, whole: bool) {
+        let (setup, result) = split(&self.notes[i]);
+        if whole || result.is_empty() {
+            self.note = format!("{setup} {result}").trim().to_string();
+            self.held.clear();
+        } else {
+            self.note = setup.to_string();
+            self.held = result.to_string();
+        }
+        self.since = None;
+    }
+
+    /// The note showing under the combo.
+    pub fn note(&self) -> &str {
+        &self.note
+    }
+
+    /// The held result, if any (shown under *What happens* once it's let go).
+    pub fn held(&self) -> &str {
+        &self.held
+    }
+
+    /// Let the held result go: shown after what the trial sets up.
+    pub fn reveal(&mut self) {
+        if !self.held.is_empty() {
+            self.note = format!("{} {}", self.note, std::mem::take(&mut self.held));
+        }
+    }
+
+    /// The page as it is this frame, `now` s on the app's clock: whether it has a run, and whether it's running. A
+    /// held result goes once the run is paused after going, or has gone `RESULT_AFTER_S` (with no run, that long
+    /// since the pick). The seconds until it goes, while it's waiting on the clock (for the shell to wake then).
+    pub fn watch(&mut self, motion: bool, running: bool, now: f64) -> Option<f64> {
+        let paused = self.was_running && !running;
+        self.was_running = running;
+        if self.held.is_empty() {
+            return None;
+        }
+        if paused {
+            self.reveal();
+            return None;
+        }
+        if !motion || running {
+            let since = *self.since.get_or_insert(now);
+            if now - since >= RESULT_AFTER_S {
+                self.reveal();
+                return None;
+            }
+            return Some(RESULT_AFTER_S - (now - since));
+        }
+        self.since = None; // not running: the clock waits for the run
+        None
     }
 
     /// The box over a page's exported trials (`data["trials"]`, each one's prediction under "predict"), with the names
@@ -174,7 +255,7 @@ impl TrialBox {
     /// Trial `i`'s note shown, as a page's `load_trial` shows it, nothing asked.
     pub fn show_note(&mut self, i: usize) {
         self.asking = None;
-        self.note = self.notes[i].clone();
+        self.show(i, false);
     }
 
     fn run(&mut self, i: usize, asked: bool) -> Run {
@@ -187,7 +268,7 @@ impl TrialBox {
         }
         self.tried.insert(i);
         self.asking = None;
-        self.note = self.notes[i].clone();
+        self.show(i, asked && !self.verdict.is_empty());
         Run::Trial(i)
     }
 
@@ -280,6 +361,8 @@ impl TrialBox {
 
     pub fn clear(&mut self) {
         self.note.clear();
+        self.held.clear();
+        self.since = None;
         self.verdict.clear();
         self.asking = None;
         self.placing = None;
@@ -390,6 +473,14 @@ impl TrialBox {
         }
         if !self.note.is_empty() {
             rich::label(ui, &self.note, false);
+        }
+        if !self.held.is_empty() {
+            let r = ui.small_button("What happens").on_hover_text(
+                "Show what the trial shows; it shows by itself once you've watched it run, or paused it",
+            );
+            if r.clicked() {
+                self.reveal();
+            }
         }
         out
     }

@@ -197,7 +197,7 @@ TRIALS = (
         name="Tap it at speed",
         preset=OFF_CENTER,
         note="The disk at <m>a</m>/<m>L</m> = 0.3 tilts as it whirls. Tap it at rest, then at 3000 and 6000 rpm, each time held "
-        "a second: the Campbell tab lands what it rings at. The first mode hardly moves, but the disk's tilting "
+        "a second: the Campbell tab lands what it rings at. <then>The first mode hardly moves, but the disk's tilting "
         "mode splits: 360 Hz at rest, 289 Hz backward and 465 Hz forward at 6000 rpm. <i>Show the theory</i> "
         "draws the branches.",
         target_rpm=3000.0,
@@ -225,7 +225,7 @@ TRIALS = (
     JeffcottTrial(
         name="A shaft with its own mass",
         preset=LONG,
-        note="A 2 kg disk on a 1 m shaft that weighs more than it does. Running up to 8000 rpm, it passes two "
+        note="A 2 kg disk on a 1 m shaft that weighs more than it does. Running up to 8000 rpm, <then>it passes two "
         "criticals, 1589 and 6582 rpm: the second is the shaft's own bending, which a massless shaft (the "
         "Jeffcott model) would miss.",
         target_rpm=8000.0,
