@@ -126,7 +126,26 @@
       "mode": 1,
       "tab": 0,
       "theory": true,
-      "predict": null
+      "predict": {
+        "prompt": "The string and its 12 beads shaken at 700 Hz, above the beads' cut-off of 629.5 Hz. What do the beads do?",
+        "choices": [
+          "They carry the wave as the string does",
+          "The shaking dies within a few beads",
+          "They resonate, and the swing grows"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "Above the cut-off a chain of beads carries no wave: each bead swings against its neighbors, and the shaking dies within a few beads.",
+          "",
+          "No mode lies up there to resonate: the beads' highest frequency is the cut-off, and above it the shaking dies along the chain."
+        ],
+        "order": [
+          1,
+          0,
+          2
+        ]
+      }
     },
     {
       "name": "A ruler's overtones",

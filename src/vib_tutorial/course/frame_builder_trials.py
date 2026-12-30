@@ -263,6 +263,21 @@ TRIALS = (
         force=100.0,
         freq_hz=41.78,
         grid=0.125,
+        predict=Prediction(
+            "The cantilever with 1 % damping, shaken from rest at its first mode, swings toward 14.8 mm. After 20 "
+            "cycles (0.48 s), how far has it got?",
+            (
+                "All the way, 14.8 mm",
+                "Most of the way, 10.6 mm",
+                "A tenth of the way, 1.5 mm",
+            ),
+            1,
+            why=(
+                "It grows as 1 − e^(−ζω₁t), and 1/ζω₁ is 0.38 s: 0.48 s takes it 72 % of the way, not all of it.",
+                "",
+                "With 1/ζω₁ = 0.38 s it builds faster than that: 0.48 s takes it 72 % of the way, 10.6 mm.",
+            ),
+        ),
     ),
     FrameState(
         "A tuned mass damper",

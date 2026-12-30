@@ -100,6 +100,22 @@ TRIALS = (
         shake=True,
         freq_hz=700.0,
         theory=True,
+        predict=Prediction(
+            "The string and its 12 beads shaken at 700 Hz, above the beads' cut-off of 629.5 Hz. What do the beads do?",
+            (
+                "They carry the wave as the string does",
+                "The shaking dies within a few beads",
+                "They resonate, and the swing grows",
+            ),
+            1,
+            why=(
+                "Above the cut-off a chain of beads carries no wave: each bead swings against its neighbors, and "
+                "the shaking dies within a few beads.",
+                "",
+                "No mode lies up there to resonate: the beads' highest frequency is the cut-off, and above it the "
+                "shaking dies along the chain.",
+            ),
+        ),
     ),
     ContinuumState(
         "A ruler's overtones",

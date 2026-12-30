@@ -244,7 +244,26 @@
       "force": "HARMONIC",
       "tune": 4,
       "mode": 0,
-      "predict": null
+      "predict": {
+        "prompt": "Cut at m4, one mode kept each side, the reduced model's mode 4 comes out 7 % high. Driven at the full chain's mode 4, how does the model's tip compare with the chain's?",
+        "choices": [
+          "About the same",
+          "It moves less, and lags behind",
+          "It moves far more"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "The model resonates at 4.11 Hz, not 3.84: driven below its own resonance it moves 30 % less, and the error is about half the motion.",
+          "",
+          "Far more would need the model to resonate at the drive; it resonates at 4.11 Hz, above it, so it moves less."
+        ],
+        "order": [
+          2,
+          1,
+          0
+        ]
+      }
     },
     {
       "masses": [
