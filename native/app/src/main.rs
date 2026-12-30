@@ -138,6 +138,11 @@ fn main() -> eframe::Result {
         viewport,
         ..Default::default()
     };
+    // macOS full screen (its own Space) kept every other refresh at wgpu's 2 frames queued: 30 fps on a 60 Hz display
+    // with 2 ms of work a frame (a Mac run, #950 P3-1); at 3 it holds 60, windowed or full, and keeps vsync
+    if cfg!(target_os = "macos") {
+        options.wgpu_options.surface.desired_maximum_frame_latency = Some(3);
+    }
     surface_from_env(&mut options.wgpu_options.surface);
     let result = eframe::run_native(
         "Vibration tutorial",
@@ -167,9 +172,9 @@ fn main() -> eframe::Result {
     result
 }
 
-/// How frames are presented, for trying the frame pacing on a platform (#950 P3-1: wgpu on macOS ran at 30 fps on a
-/// 60 Hz display): `VIB_PRESENT` = `vsync` (the default, wgpu's AutoVsync), `fifo`, `novsync` or `immediate`, and
-/// `VIB_FRAME_LATENCY` = the frames the display may queue (wgpu's default 2). Unset, eframe's defaults.
+/// How frames are presented, for trying the frame pacing on a platform (#950 P3-1: wgpu on macOS ran at 30 fps in full
+/// screen): `VIB_PRESENT` = `vsync` (the default, wgpu's AutoVsync), `fifo`, `novsync` or `immediate`, and
+/// `VIB_FRAME_LATENCY` = the frames the display may queue (3 on macOS, else wgpu's 2). Unset, the defaults.
 fn surface_from_env(surface: &mut eframe::egui_wgpu::SurfaceConfig) {
     use eframe::wgpu::PresentMode;
     if let Ok(mode) = std::env::var("VIB_PRESENT") {
