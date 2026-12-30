@@ -282,16 +282,12 @@ impl RotorView {
                 paint.muted,
             );
         }
-        for (label, zb) in ["A", "B"].iter().zip(bearings) {
-            crate::shown::record("label", label);
-            painter.text(
-                to_screen([0.0, -h - 0.05, zb]),
-                Align2::CENTER_TOP,
-                *label,
-                font.clone(),
-                paint.muted,
-            );
-        }
+        // the bearings' names are drawn after the disk, on a backdrop: an overhung disk hid B's (#950 A11)
+        let bearing_labels: Vec<(&str, Pos2)> = ["A", "B"]
+            .iter()
+            .zip(bearings)
+            .map(|(label, zb)| (*label, to_screen([0.0, -h - 0.05, zb])))
+            .collect();
 
         // the magnification: shrink at once, grow slowly
         let q = &body.q;
@@ -408,6 +404,13 @@ impl RotorView {
                 continue;
             }
             painter.circle(to_screen(*p), 4.0, paint.mass[i], look::stroke(1.0, paint.background));
+        }
+        for (label, at) in bearing_labels {
+            crate::shown::record("label", label);
+            let galley = painter.layout_no_wrap(label.to_string(), font.clone(), paint.muted);
+            let rect = Align2::CENTER_TOP.anchor_size(at, galley.size());
+            painter.rect_filled(rect.expand(2.0), 2.0, paint.background.gamma_multiply(0.85));
+            painter.galley(rect.min, galley, paint.muted);
         }
 
         // handling: the disk pushed, a part picked, or the view turned

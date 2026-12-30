@@ -861,8 +861,10 @@ fn axis_label((name, unit): &(String, Option<String>), log: bool, range: Option<
     let Some(unit) = unit else {
         return (name.clone(), 1.0);
     };
+    // a unit SI prefixes don't apply to stays as written: Jeffcott's small phases read "(m°)" (#950 A11)
+    let unprefixable = unit.starts_with('°') || unit == "%" || unit == "dB" || unit == "deg";
     let (scale, prefix) = match range {
-        Some([lo, hi]) if !log => si_scale(lo.abs().max(hi.abs())),
+        Some([lo, hi]) if !log && !unprefixable => si_scale(lo.abs().max(hi.abs())),
         _ => (1.0, ""),
     };
     if name.is_empty() {

@@ -184,9 +184,11 @@ pub fn machine(ui: &mut egui::Ui, height: f32, b: &BodyView, tip: &str, paint: &
             glow,
         );
     }
+    // above the bearing, where the casing has room: under it the label crossed the casing's edge and the spall's
+    // flash (#950 A11)
     label(
-        at(BEARING_X, -OUTER - 0.12),
-        Align2::CENTER_TOP,
+        at(BEARING_X, OUTER + 0.08),
+        Align2::CENTER_BOTTOM,
         "Bearing (magnified)".to_string(),
         font.clone(),
         muted,
