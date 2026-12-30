@@ -351,7 +351,11 @@ fn a_done_groups_recap_reopens_from_the_course_list() {
     assert_eq!(buttons, 1, "only the group done has one (its header open)");
     h.get_by_label("Recap").click();
     h.run();
-    assert_eq!(h.state().recap_showing(), Some(course[0].name.as_str()), "back on asking");
+    assert_eq!(
+        h.state().recap_showing(),
+        Some(course[0].name.as_str()),
+        "back on asking"
+    );
 }
 
 #[test]
