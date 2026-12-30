@@ -214,3 +214,17 @@ fn every_trials_panels_are_the_pythons() {
         assert_eq!(readout(&m), out["readout"].as_str().unwrap(), "{name}: the readout");
     }
 }
+
+#[test]
+fn the_orbit_holds_two_turns_at_any_speed() {
+    // at 60 rpm a fixed 0.2 s showed a fifth of a turn
+    use vib_models::diagnostics_views::{ORBIT_MAX_S, ORBIT_S, orbit_seconds};
+    assert_eq!(orbit_seconds(60.0), 2.0, "two turns at 1 Hz");
+    assert_eq!(
+        orbit_seconds(1300.0),
+        ORBIT_S,
+        "fast: the 0.2 s already holds four turns"
+    );
+    assert_eq!(orbit_seconds(10.0), ORBIT_MAX_S, "very slow: at most 4 s");
+    assert_eq!(orbit_seconds(0.0), ORBIT_MAX_S, "stopped");
+}

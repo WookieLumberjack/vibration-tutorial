@@ -42,8 +42,22 @@ pub const MAP_TOP_HZ: f64 = 300.0;
 pub const MAP_TOP_ORDER: f64 = 6.0;
 /// The maps' grid of speeds.
 pub const MAP_SPEEDS: usize = 160;
-/// s of the probes' record the orbit shows.
+/// s of the probes' record the orbit shows, at least: more at a slow speed, so it holds `ORBIT_REVS` turns
+/// (`orbit_seconds`).
 pub const ORBIT_S: f64 = 0.2;
+/// The turns the orbit holds at least (at 60 rpm a fixed 0.2 s showed a fifth of one).
+pub const ORBIT_REVS: f64 = 2.0;
+/// s of the record the orbit shows at most (stopped, or turning very slowly).
+pub const ORBIT_MAX_S: f64 = 4.0;
+
+/// s of the probes' record the orbit shows at `rpm`: `ORBIT_REVS` turns, between `ORBIT_S` and `ORBIT_MAX_S`.
+pub fn orbit_seconds(rpm: f64) -> f64 {
+    if rpm <= 0.0 {
+        ORBIT_MAX_S
+    } else {
+        (ORBIT_REVS * 60.0 / rpm).clamp(ORBIT_S, ORBIT_MAX_S)
+    }
+}
 /// Revolutions of a run-up before its maps are drawn.
 pub const MIN_REVS: f64 = 16.0;
 
@@ -459,7 +473,7 @@ pub fn gear_bearing(live: &LiveMachine, band: (f64, f64), view: usize) -> GearVi
 // ----------------------------------------------------------------- the Shaft tab
 #[derive(Debug, Clone, PartialEq)]
 pub struct ShaftView {
-    /// µm: the probes at the disk over the last ORBIT_S, about where it hangs.
+    /// µm: the probes at the disk over the last `orbit_seconds`, about where it hangs.
     pub orbit_x: Vec<f64>,
     pub orbit_y: Vec<f64>,
     /// The 1X vector (µm, its x probe's), a revolution a point.
@@ -472,7 +486,7 @@ pub struct ShaftView {
 }
 
 pub fn shaft(live: &LiveMachine) -> ShaftView {
-    let (_, x, y) = live.orbit(ORBIT_S);
+    let (_, x, y) = live.orbit(orbit_seconds(live.rpm()));
     let (_, _, v) = live.trend("x");
     let sweep = &live.live.sweeps.last().expect("a sweep from the start").sweep;
     let order = |k: usize| -> Vec<f64> { sweep.trace(DISK, "y", k).1.iter().map(|z| z.norm() * 1e6).collect() };

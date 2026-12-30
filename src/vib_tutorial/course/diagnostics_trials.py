@@ -79,7 +79,7 @@ ENVELOPE_TIP = (
     "<p>The spectrum of the envelope of the record band-passed to the shaded band: the strikes' rate. Dotted: the "
     "defect's frequency and its harmonics; dots: its sidebands.</p>"
 )
-ORBIT_TIP = "<p>The disk's center as the two probes read it over the last fifth of a second.</p>"
+ORBIT_TIP = "<p>The disk's center as the two probes read it over its last two turns (a fifth of a second at least, 4 s at most).</p>"
 TREND_TIP = (
     "<p>The probe's 1X vector, a revolution a point, since the shaft last changed: its length the amplitude, its "
     "angle the phase. A rub's or a hot journal's bow makes it spiral, against the spin.</p>"
