@@ -94,7 +94,8 @@ pub fn search_index(course: &Course, documents: &[(String, String)]) -> String {
     format!("window.NOTES_SEARCH = {};\n", Value::Array(rows))
 }
 
-/// The index: the course's groups and pages in order, each linking to its notes, and the glossary.
+/// The index: the course's groups and pages in order, each linking to its notes, each group's recap folded under
+/// its pages, and the glossary.
 pub fn contents(course: &Course) -> String {
     let mut parts = vec![
         "<h1>Vibration tutorial: the notes</h1>".to_string(),
@@ -114,7 +115,17 @@ pub fn contents(course: &Course) -> String {
                 )
             })
             .collect();
-        parts.push(format!("<h2>{}</h2>\n<ul>{items}</ul>", escape(&group.name)));
+        // the group's recap, as the app's strip shows it once the group is done, to come back to (#950 B8, C-4)
+        let recap = if group.recap.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "<details class=\"quiz-answer\"><summary>Recap: {}</summary><p>{}</p></details>",
+                escape(&group.name),
+                maths::markup(&group.recap)
+            )
+        };
+        parts.push(format!("<h2>{}</h2>\n<ul>{items}</ul>{recap}", escape(&group.name)));
     }
     document("Vibration tutorial: the notes", &parts.join("\n"), false, "")
 }

@@ -16,7 +16,8 @@ A group opens at the page it last showed. *Keys* lists every key, with the app's
 The first time a page shows, a strip over it says what the page builds on and offers its first goal, with *Try it*
 to pick that goal's Thing to try, as picking it in *Things to try* does (asking its prediction first, once you've
 played). F1 opens the page's notes. Once every page of a group is done, a strip offers the
-group's recap and *Review*, a round of the group's problems mixed together. The theme, the size, the pages you've
+group's recap and *Review*, a round of the group's problems mixed together; afterward, *Recap* inside the group in the
+course list puts it up again, and the notes' Contents fold each group's recap under its pages. The theme, the size, the pages you've
 seen, the Things to try you've tried and the problems you've solved are kept between runs.
 
 ## The notes

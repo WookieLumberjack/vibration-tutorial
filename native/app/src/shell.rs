@@ -7,7 +7,8 @@
 //! - Pages folds the course list away, giving the page its width (230 px, much of a 1280 px screen); folded, the
 //!   run bar names the group and the page showing.
 //! - Once every page of a group is done, a strip puts up the group's recap (`group_recap`, once a group, kept in
-//!   the settings) with Review: a round of the group's problems mixed together in Practice (`practice`). Once every
+//!   the settings) with Review: a round of the group's problems mixed together in Practice (`practice`); a done
+//!   group's *Recap* in the course list puts it up again, and the notes' contents fold each group's. Once every
 //!   page is done, another (`course_end`, once) points to the closing note in the last page's notes.
 //! - A group's header shows its progress (`group_label`): "n/N" pages done once one is, a ✓ once all are; a
 //!   page is done when every goal is met (`page_done`), and the run bar's group name carries the same.
@@ -1240,13 +1241,26 @@ impl Shell {
             let done: Vec<bool> = (0..self.order.len()).map(|i| self.page_done(i)).collect();
             let mut at = 0;
             let labels: Vec<String> = (0..self.groups.len()).map(|g| self.group_label(g)).collect();
+            let done_groups: Vec<bool> = (0..self.groups.len())
+                .map(|g| matches!(self.group_progress(g), (d, t) if t > 0 && d == t))
+                .collect();
             let mut chosen = None;
+            let mut recap = None;
             for (g, group) in self.groups.iter().enumerate() {
                 let open = self.group_of[self.current] == g;
                 egui::CollapsingHeader::new(&labels[g])
                     .id_salt(("group", g))
                     .open(open.then_some(true))
                     .show(ui, |ui| {
+                        // a group done: its recap again, as the strip showed it (#950 B8, C-4)
+                        if done_groups[g]
+                            && ui
+                                .small_button("Recap")
+                                .on_hover_text("What this group built, and its Review")
+                                .clicked()
+                        {
+                            recap = Some(g);
+                        }
                         for (k, page) in group.pages.iter().enumerate() {
                             let title = if done[at + k] {
                                 format!("✓ {}", page.title)
@@ -1268,6 +1282,9 @@ impl Shell {
             }
             if let Some(i) = chosen {
                 self.go(i);
+            }
+            if recap.is_some() {
+                self.recap = recap;
             }
         });
     }
