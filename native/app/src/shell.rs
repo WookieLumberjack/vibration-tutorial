@@ -1687,6 +1687,7 @@ impl eframe::App for Shell {
                 ctx.request_repaint(); // every frame, as the display allows, while the scenarios run
             }
         }
+        present::ask_discard(&ctx); // once everything's drawn (`present::discard_after`)
         if let Some(startup) = &mut self.startup {
             if startup.frame() {
                 self.startup = None;

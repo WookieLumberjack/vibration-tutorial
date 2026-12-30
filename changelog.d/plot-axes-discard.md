@@ -1,0 +1,1 @@
+- A page's plots no longer jump for a frame while its text changes: Pendulums' Energy tab moved its center plots 2 or 3 times a second (#950)

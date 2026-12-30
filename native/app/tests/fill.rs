@@ -110,3 +110,43 @@ fn every_right_panes_tab_fills_a_tall_window() {
         bad.len()
     );
 }
+
+/// Pendulums' Energy tab, running, keeps its plots still (a Mac run, 2026-12-30): the tab's text under its plot wraps
+/// to a line more and back as its numbers change, and its plot grew and shrank with it, each time asking egui for a
+/// second pass, in which the center's plots kept their axes as none wide and were painted collapsed for a frame.
+#[test]
+fn a_running_pages_plots_hold_still() {
+    use egui_kittest::kittest::Queryable;
+    let mut h = Harness::builder().with_size([1710.0, 1068.0]).build_eframe(|cc| {
+        look::install_fonts(&cc.egui_ctx);
+        Shell::new(None, Box::new(|_| {}))
+    });
+    h.state_mut().set_list(false);
+    h.state_mut().show("pendulum_page");
+    let page = h.state_mut().page_mut();
+    let trial = page
+        .trial_names()
+        .iter()
+        .position(|n| n.contains("Nearly over the top"))
+        .expect("the trial");
+    page.load_trial(trial);
+    let tab = page
+        .tab_names()
+        .iter()
+        .position(|t| t.contains("Energy"))
+        .expect("the tab");
+    page.set_tab(tab);
+    page.set_running(true);
+    h.run_steps(5);
+    let rects = |h: &Harness<'_, Shell>| -> Vec<String> {
+        ["against Time", "Moment"]
+            .iter()
+            .map(|name| format!("{:?}", h.query_all_by_label_contains(name).next().expect(name).rect()))
+            .collect()
+    };
+    let first = rects(&h);
+    for frame in 0..240 {
+        h.step();
+        assert_eq!(rects(&h), first, "frame {frame}: a plot moved");
+    }
+}

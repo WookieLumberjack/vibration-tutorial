@@ -191,6 +191,29 @@ thread_local! {
     static FILL: std::cell::Cell<Option<(f32, usize)>> = const { std::cell::Cell::new(None) };
 }
 
+thread_local! {
+    /// Why this pass should be laid out again (`discard_after`), asked of egui at the frame's end (`ask_discard`).
+    static DISCARD: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
+}
+
+/// Lay this pass out again before it's painted (egui's second pass, `request_discard`), asked once the frame is
+/// drawn (`ask_discard`), not now: egui hides what's drawn after the request for the rest of the pass, so a plot drawn
+/// after it keeps its axes as none wide and the second pass paints it collapsed (a Mac run, 2026-12-30: the center's
+/// plots jumped 2 or 3 times a second on Pendulums' Energy tab).
+pub fn discard_after(reason: &'static str) {
+    DISCARD.set(Some(reason));
+}
+
+/// Ask egui for the second pass `discard_after` wanted, if any: at the end of the shell's frame.
+pub fn ask_discard(ctx: &egui::Context) {
+    if let Some(reason) = DISCARD.take() {
+        ctx.request_discard(reason);
+    }
+}
+
+/// The room a right pane's tab may leave under its plots before they grow into it (px): more than a line of text.
+const GROW_SLACK: f32 = 24.0;
+
 /// A right pane's tab `tab`, laid out by `add_contents` in its scroll area, so that its plots that grow (`grows`)
 /// take the height the tab would leave empty under them (#950 U3-10, as `center` does for the center). What's left
 /// is measured each frame and shared among them the next, kept per tab in egui's memory: a tab whose contents
@@ -209,10 +232,13 @@ pub fn filled<R>(ui: &mut Ui, tab: usize, add_contents: impl FnOnce(&mut Ui) -> 
     // stacked, n plots that each took extra / n leave the gap less extra; side by side, less one share: either way
     // this settles, at once or halving what's left each frame
     let next = if now == 0 { 0.0 } else { (extra + gap).max(0.0) };
-    if (next - extra).abs() > 0.5 || now != asked {
+    // shrunk at once when the tab overflows, grown back only past a line's room: text under the plots that wraps to
+    // one line more, then one less, as its numbers change would otherwise move them every few frames
+    let moved = (next - extra).abs() > 0.5 && (gap < -0.5 || gap > GROW_SLACK || now == 0);
+    if moved || now != asked {
         ui.data_mut(|d| d.insert_temp(id, (next, now)));
         // laid out again before it's painted (egui's second pass), so the change never shows and costs no frame
-        ui.ctx().request_discard("a right pane's plots grow into what's left");
+        discard_after("a right pane's plots grow into what's left");
     }
     r
 }
