@@ -844,7 +844,7 @@ impl ControlPage {
             ui,
             height,
             0.6,
-            |ui| {
+            |ui, height| {
                 ui.vertical(|ui| self.traces(ui, height, paint, scrubbed));
             },
             |ui| {

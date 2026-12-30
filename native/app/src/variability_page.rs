@@ -574,12 +574,15 @@ impl VariabilityPage {
             strong: paint("strong"),
             background: paint("background"),
         };
-        // the Python's center column: the ring 4 parts, the motion 2, the blades 2, the rows between
+        // the Python's center column: the ring 4 parts, the motion 2, the blades 2, the rows between; in a center
+        // narrow enough that the motion's forces go under it (`drawn::stacks`), the ring 2.5 and the motion 3
+        let stacked = crate::drawn::stacks(ui.available_width());
         let parts = (ui.available_height() - 140.0).max(400.0) / 8.0;
+        let ring = if stacked { 2.5 } else { 4.0 };
         let tip = self.tip("ring");
         let did = self
             .ring_view
-            .ui(ui, (4.0 * parts).clamp(220.0, 420.0), picture, &ring_paint, &tip);
+            .ui(ui, (ring * parts).clamp(170.0, 420.0), picture, &ring_paint, &tip);
         self.hand(did);
 
         let speed_tip = self.tip("speed");
@@ -610,15 +613,21 @@ impl VariabilityPage {
             self.labels_at = t;
         }
         let forces_tip = self.tip("forces_plot");
-        // the motion and the blades share the height left, half each (#950, after B7)
-        let rest = present::rest(ui, present::READOUT_PX, 270.0) - ui.spacing().item_spacing.y;
-        let height = 0.5 * rest;
+        // the motion and the blades share the height left, half each (#950, after B7), the motion 3 : 2 stacked
+        let bv = view::blades_view(&self.live);
+        let readout = view::readout(&self.live, &bv);
+        // the readout's own lines kept (in a narrow center it wraps to three or four), and 16 px more stacked:
+        // the blade's six force rows and the blades' key row take that past their shares
+        let slack = if stacked { 16.0 } else { 0.0 };
+        let below = rich::label_height(ui, &readout).max(present::READOUT_PX) + slack;
+        let rest = present::rest(ui, below, 270.0) - ui.spacing().item_spacing.y;
+        let height = if stacked { 0.6 * rest } else { 0.5 * rest };
         let labels = self.labels.clone();
         crate::drawn::beside(
             ui,
             height,
             0.6,
-            |ui| {
+            |ui, height| {
                 self.trace(ui, height, blade, paint, scrubbed);
             },
             |ui| {
@@ -629,9 +638,8 @@ impl VariabilityPage {
                 rich::tip(r, &forces_tip);
             },
         );
-        let bv = view::blades_view(&self.live);
         self.blades(ui, rest - height, &bv, paint);
-        rich::label(ui, &view::readout(&self.live, &bv), false);
+        rich::label(ui, &readout, false);
     }
 
     fn hand(&mut self, did: Vec<RingDid>) {

@@ -1162,7 +1162,19 @@ impl Shell {
             ui.separator();
             let names: Vec<String> = self.themes.iter().map(|t| t.name.clone()).collect();
             let label = ui.label("Theme");
+            // each box as wide as its longest choice, not egui's 100 px: at 1280 px the bar keeps to one row
+            let font = egui::TextStyle::Button.resolve(ui.style());
+            let widest = |items: &mut dyn Iterator<Item = String>| {
+                items
+                    .map(|t| ui.painter().layout_no_wrap(t, font.clone(), egui::Color32::WHITE).size().x)
+                    .fold(0.0, f32::max)
+                    + ui.spacing().icon_width
+                    + 2.0 * ui.spacing().button_padding.x
+            };
+            let theme_w = widest(&mut names.iter().cloned());
+            let size_w = widest(&mut SIZES.iter().map(|&s| format!("{} %", size_percent(s))));
             egui::ComboBox::from_id_salt("theme")
+                .width(theme_w)
                 .selected_text(&names[self.theme])
                 .show_ui(ui, |ui| {
                     for (i, name) in names.iter().enumerate() {
@@ -1171,7 +1183,7 @@ impl Shell {
                 })
                 .response
                 .labelled_by(label.id);
-            self.size_box(ui);
+            self.size_box(ui, size_w);
             ui.toggle_value(&mut self.show_keys, "Keys");
             let notes = self.notes_url().is_some();
             let hint = if notes {
@@ -1272,10 +1284,11 @@ impl Shell {
 
     /// Size: the whole app larger or smaller, text, lines and plots alike (egui's zoom factor), as the Python's Size
     /// box scales its window; Ctrl+= / − / 0 step it too. Kept between runs.
-    fn size_box(&mut self, ui: &mut egui::Ui) {
+    fn size_box(&mut self, ui: &mut egui::Ui, width: f32) {
         let label = ui.label("Size");
         let mut picked = None;
         egui::ComboBox::from_id_salt("size")
+            .width(width)
             .selected_text(format!("{} %", size_percent(self.size)))
             .show_ui(ui, |ui| {
                 for s in SIZES {

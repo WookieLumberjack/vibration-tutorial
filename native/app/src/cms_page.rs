@@ -497,7 +497,8 @@ impl CmsPage {
         ui.separator();
         match self.shown.tab {
             TAB_MODES => {
-                let height = (ui.available_height() - 40.0).max(400.0);
+                // the two plots and the spacing between them in what's left (40 px of it the FRF's key)
+                let height = (ui.available_height() - 40.0 - ui.spacing().item_spacing.y).max(400.0);
                 if let Some(view) = &self.views.shape {
                     shape_ui(ui, view, height * 0.4, paint);
                 } else {

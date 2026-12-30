@@ -708,25 +708,35 @@ const BESIDE_PLOT: f32 = 300.0;
 /// The free-body diagram's width beside a plot (`beside`).
 const BESIDE_FORCES: f32 = 230.0;
 
+/// Whether `beside` stacks the plot and its diagram in a pane `width` px wide (the page's drawing then gives up some
+/// height, so the two keep theirs).
+pub fn stacks(width: f32) -> bool {
+    width < BESIDE_PLOT + BESIDE_FORCES
+}
+
 /// A time plot and its free-body diagram, `height` tall: side by side, the plot taking `share` of the width and
 /// the diagram at least `BESIDE_FORCES`, where the pane holds both; else the diagram under the plot, the two in
-/// `height` (#950 A11: at 1280 px with the course list shown, side by side squeezed the plot to a sliver).
+/// `height` (#950 A11: at 1280 px with the course list shown, side by side squeezed the plot to a sliver). `plot`
+/// is given its height: all of `height` beside, its part of it stacked.
 pub fn beside(
     ui: &mut egui::Ui,
     height: f32,
     share: f32,
-    plot: impl FnOnce(&mut egui::Ui),
+    plot: impl FnOnce(&mut egui::Ui, f32),
     forces: impl FnOnce(&mut egui::Ui),
 ) {
     let width = ui.available_width();
-    if width >= BESIDE_PLOT + BESIDE_FORCES {
+    if !stacks(width) {
         ui.horizontal(|ui| {
-            ui.allocate_ui(vec2((share * width).min(width - BESIDE_FORCES), height), plot);
+            ui.allocate_ui(vec2((share * width).min(width - BESIDE_FORCES), height), |ui| {
+                plot(ui, height)
+            });
             ui.allocate_ui(vec2(ui.available_width(), height), forces);
         });
     } else {
         let forces_h = (0.38 * height).max(120.0); // the two in `height`, the plot the larger
-        ui.allocate_ui(vec2(width, (height - forces_h).max(120.0)), plot);
+        let plot_h = (height - forces_h - ui.spacing().item_spacing.y).max(120.0);
+        ui.allocate_ui(vec2(width, plot_h), |ui| plot(ui, plot_h));
         ui.allocate_ui(vec2(width, forces_h), forces);
     }
 }

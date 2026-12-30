@@ -179,6 +179,14 @@ pub fn label(ui: &mut egui::Ui, text: &str, weak: bool) -> egui::Response {
     ui.add(egui::Label::new(job).wrap())
 }
 
+/// The height `label` would take for `text` across the width left in `ui`: room to keep for a readout that may
+/// wrap past two lines in a narrow center.
+pub fn label_height(ui: &egui::Ui, text: &str) -> f32 {
+    let v = ui.visuals();
+    let job = job(text, v.text_color(), v.strong_text_color(), ui.available_width());
+    ui.fonts_mut(|f| f.layout_job(job)).size().y
+}
+
 /// As `label`, on one line, never wrapped: a control's short name in a grid (#950 A11: Shock's "Duration:" wrapped
 /// in its narrow column).
 pub fn line(ui: &mut egui::Ui, text: &str, weak: bool) -> egui::Response {

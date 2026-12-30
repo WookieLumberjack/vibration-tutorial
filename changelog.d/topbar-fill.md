@@ -1,0 +1,1 @@
+- At 1280 px the top bar keeps to one row on every page, and Active control's forces diagram, Variability's blades and readout and Test planning's shapes fit the window instead of running past its bottom (#950).
