@@ -111,7 +111,26 @@
       "alpha": -0.1,
       "tab": 0,
       "theory": false,
-      "predict": null
+      "predict": {
+        "prompt": "Explicit Euler at fifty steps a period, plenty for any other scheme. What happens to the swing?",
+        "choices": [
+          "It holds, close to the exact one",
+          "It shrinks slowly",
+          "It grows, until it blows up"
+        ],
+        "answer": 2,
+        "ordered": false,
+        "why": [
+          "Euler steps along the tangent, which always points out of the circle the motion goes round: the amplitude grows by 0.8 % a step, 48 % a period.",
+          "Shrinking is RK4's error; explicit Euler's spectral radius is above 1 at every Δt for an undamped oscillator, so it grows.",
+          ""
+        ],
+        "order": [
+          1,
+          0,
+          2
+        ]
+      }
     },
     {
       "name": "A stiff mode beside the slow one",

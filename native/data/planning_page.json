@@ -87,7 +87,26 @@
       "reference": 7,
       "speed": 3.0,
       "tab": 0,
-      "predict": null
+      "predict": {
+        "prompt": "Three sensors spread evenly, at masses 3, 5 and 8, instead of effective independence's 2, 5 and 8. How does their Fisher information compare with EfI's 10.5 % of all eight's?",
+        "choices": [
+          "More: even spacing sees every mode",
+          "Less: about three quarters of it",
+          "The same: one sensor moved changes little"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "Even spacing isn't chosen for these modes: at masses 3, 5 and 8, modes 2 and 3 look alike (MAC 0.188), and the information falls to 7.75 %.",
+          "",
+          "One sensor moved one mass changes a good deal: 7.75 % against 10.5 %, and modes 2 and 3 are harder to tell apart."
+        ],
+        "order": [
+          1,
+          0,
+          2
+        ]
+      }
     },
     {
       "masses": [

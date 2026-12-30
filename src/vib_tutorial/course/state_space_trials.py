@@ -138,6 +138,22 @@ TRIALS = (
         c=20.0,
         basis=STATE,
         start=STATE_TWO,
+        predict=Prediction(
+            "Each damper raised to 20 N·s/m, started in state-space mode 2. What does mode 2's plane show now?",
+            (
+                "Its point spirals in faster",
+                "Its point slides into the center without turning",
+                "Its point spirals out",
+            ),
+            1,
+            why=(
+                "Past 18.8 N·s/m mode 2's eigenvalues are both real, −15.4 and −31.4 /s: no imaginary part, so no "
+                "turning, only two decays.",
+                "",
+                "The dampers only take energy out: both eigenvalues are negative, so it shrinks; past 18.8 N·s/m it "
+                "stops turning as well.",
+            ),
+        ),
     ),
 )
 

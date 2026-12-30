@@ -85,6 +85,22 @@ TRIALS = (
         per_period=50.0,
         scheme_a=Scheme.EULER,
         scheme_b=Scheme.CENTRAL,
+        predict=Prediction(
+            "Explicit Euler at fifty steps a period, plenty for any other scheme. What happens to the swing?",
+            (
+                "It holds, close to the exact one",
+                "It shrinks slowly",
+                "It grows, until it blows up",
+            ),
+            2,
+            why=(
+                "Euler steps along the tangent, which always points out of the circle the motion goes round: the "
+                "amplitude grows by 0.8 % a step, 48 % a period.",
+                "Shrinking is RK4's error; explicit Euler's spectral radius is above 1 at every Δt for an undamped "
+                "oscillator, so it grows.",
+                "",
+            ),
+        ),
     ),
     IntegrationTrial(
         "A stiff mode beside the slow one",

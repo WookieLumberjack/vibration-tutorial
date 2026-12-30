@@ -155,6 +155,23 @@ TRIALS = (
         tab=1,
         force=HARMONIC,
         tune=4,
+        predict=Prediction(
+            "Cut at m4, one mode kept each side, the reduced model's mode 4 comes out 7 % high. Driven at the full "
+            "chain's mode 4, how does the model's tip compare with the chain's?",
+            (
+                "About the same",
+                "It moves less, and lags behind",
+                "It moves far more",
+            ),
+            1,
+            why=(
+                "The model resonates at 4.11 Hz, not 3.84: driven below its own resonance it moves 30 % less, and "
+                "the error is about half the motion.",
+                "",
+                "Far more would need the model to resonate at the drive; it resonates at 4.11 Hz, above it, so it "
+                "moves less.",
+            ),
+        ),
     ),
     CmsTrial(
         "Free interface: Rubin",
