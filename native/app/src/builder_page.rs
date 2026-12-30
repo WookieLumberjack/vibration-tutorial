@@ -20,6 +20,7 @@
 //! Working on it: `tests/builder_page.rs` runs it headless (a trial, a part built and moved, a push and a tap, a
 //! box changed as it runs, Undo and Redo, the sweeps' tabs, a practice setup, every control named).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -1695,7 +1696,7 @@ impl BuilderPage {
                         for piece in pieces(pts) {
                             let l = crate::plots::drawn_line(piece, c, w).allow_band(false);
                             pu.line(match style {
-                                Some(s) => l.style(s),
+                                Some(s) => l.styled(s),
                                 None => l,
                             });
                         }
@@ -1892,7 +1893,7 @@ impl BuilderPage {
         VLine::new("", self.rpm_now())
             .color(paint("grey"))
             .width(1.5)
-            .style(LineStyle::Dashed { length: 6.0 })
+            .styled(LineStyle::Dashed { length: 6.0 })
     }
 
     fn campbell(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
@@ -1999,7 +2000,7 @@ impl BuilderPage {
                     VLine::new("", *rpm)
                         .color(if *forward { force } else { grey })
                         .width(1.0)
-                        .style(LineStyle::Dotted { spacing: 4.0 }),
+                        .styled(LineStyle::Dotted { spacing: 4.0 }),
                 );
             }
         };
@@ -2068,7 +2069,7 @@ impl BuilderPage {
                     p.vline(
                         VLine::new("change", *e)
                             .color(faint)
-                            .style(LineStyle::Dashed { length: 5.0 }),
+                            .styled(LineStyle::Dashed { length: 5.0 }),
                     );
                 }
                 if let Some(s) = scrub_at {

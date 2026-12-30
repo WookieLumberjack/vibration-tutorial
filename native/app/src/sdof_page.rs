@@ -13,6 +13,7 @@
 //! predictions after play, every control named). Not yet here: Practice and Defaults (shell-wide, next), and the
 //! frame budget (this page is cheap).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 
 use eframe::egui::{self, Color32};
@@ -670,7 +671,7 @@ impl SdofPage {
         let response = plot.show(ui, |p| {
             p.set_plot_bounds_x(x0..=x1);
             if let Some((lo, hi)) = placing {
-                p.set_plot_bounds_y(lo..=hi); // the curves hidden while the reader guesses
+                crate::plots::bounds_y(p, lo..=hi); // the curves hidden while the reader guesses
             } else {
                 if let Some(g) = &ghost {
                     p.line(line("viscous ghost", g, paint("grey"), 1.5, lin));
@@ -682,7 +683,7 @@ impl SdofPage {
                 p.vline(
                     VLine::new("change", *m)
                         .color(paint("faint"))
-                        .style(egui_plot::LineStyle::Dashed { length: 5.0 }),
+                        .styled(egui_plot::LineStyle::Dashed { length: 5.0 }),
                 );
             }
             if let Some(s) = scrub_at {
@@ -693,7 +694,7 @@ impl SdofPage {
                     HLine::new("your guess", g)
                         .color(paint("fit"))
                         .width(2.0)
-                        .style(egui_plot::LineStyle::Dashed { length: 8.0 }),
+                        .styled(egui_plot::LineStyle::Dashed { length: 8.0 }),
                 );
             }
             (p.pointer_coordinate(), p.response().dragged() || p.response().clicked())
@@ -724,7 +725,7 @@ impl SdofPage {
                 p.vline(
                     VLine::new("change", *m)
                         .color(paint("faint"))
-                        .style(egui_plot::LineStyle::Dashed { length: 5.0 }),
+                        .styled(egui_plot::LineStyle::Dashed { length: 5.0 }),
                 );
             }
         });
@@ -918,7 +919,7 @@ impl SdofPage {
         .logs(true, true)
         .show(ui, |p| {
             p.set_plot_bounds_x(lx.0..=lx.1);
-            p.set_plot_bounds_y(ly.0..=ly.1);
+            crate::plots::bounds_y(p, ly.0..=ly.1);
             if let Some((a, b)) = v.band {
                 let (a, b) = (a.log10(), b.log10());
                 p.polygon(
@@ -933,7 +934,7 @@ impl SdofPage {
             p.vline(
                 VLine::new("fn", fn_)
                     .color(paint("muted"))
-                    .style(egui_plot::LineStyle::Dotted { spacing: 4.0 }),
+                    .styled(egui_plot::LineStyle::Dotted { spacing: 4.0 }),
             );
             p.line(dashed("viscous ghost", &v.ghost, paint("grey"), 1.0, ll));
             p.line(line("theory", &v.theory, paint("strong"), 1.5, ll));
@@ -949,11 +950,11 @@ impl SdofPage {
             .y_ticks(&[0.0, 45.0, 90.0, 135.0, 180.0])
             .show(ui, |p| {
                 p.set_plot_bounds_x(lx.0..=lx.1);
-                p.set_plot_bounds_y(-9.0..=189.0);
+                crate::plots::bounds_y(p, -9.0..=189.0);
                 p.vline(
                     VLine::new("fn", fn_)
                         .color(paint("muted"))
-                        .style(egui_plot::LineStyle::Dotted { spacing: 4.0 }),
+                        .styled(egui_plot::LineStyle::Dotted { spacing: 4.0 }),
                 );
                 p.line(line("theory", &v.theory_lag, paint("strong"), 1.5, lin_y));
                 p.points(dots("earlier", &v.earlier_lags, paint("grey"), 3.0, false, lin_y));
@@ -1084,7 +1085,7 @@ impl SdofPage {
         .with(|p| p.data_aspect(1.0))
         .show(ui, |plot| {
             plot.set_plot_bounds_x(range.0..=range.1);
-            plot.set_plot_bounds_y(range.2..=range.3);
+            crate::plots::bounds_y(plot, range.2..=range.3);
             for ray in &pv.rays {
                 plot.line(dashed("ζ", ray, paint("faint"), 1.0, lin));
             }

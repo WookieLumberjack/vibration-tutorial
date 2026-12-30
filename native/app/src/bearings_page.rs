@@ -15,6 +15,7 @@
 //! Working on it: `tests/bearings_page.rs` runs it headless (a held speed's locus point, a box changed as it runs, a
 //! push by hand, the shaker's point, a landing, another rotor, a practice setup, every control named).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::f64::consts::TAU;
 use std::time::Instant;
@@ -699,7 +700,7 @@ impl BearingsPage {
                     p.vline(
                         VLine::new("change", *m)
                             .color(paint("faint"))
-                            .style(egui_plot::LineStyle::Dashed { length: 5.0 }),
+                            .styled(egui_plot::LineStyle::Dashed { length: 5.0 }),
                     );
                 }
                 if let Some(s) = scrub_at {
@@ -777,7 +778,7 @@ impl BearingsPage {
         .with(|p| p.data_aspect(1.0))
         .show(ui, |p| {
             p.set_plot_bounds_x(-1.07..=1.07);
-            p.set_plot_bounds_y(-1.07..=1.07);
+            crate::plots::bounds_y(p, -1.07..=1.07);
             p.line(line("", &circle, paint("strong"), 1.5, lin));
             if !theory.x.is_empty() {
                 p.line(dashed("", &theory, paint("mass.1"), 1.5, lin));
@@ -864,7 +865,7 @@ impl BearingsPage {
             .logs(true, false)
             .show(ui, |p| {
                 p.set_plot_bounds_x((lo - pad)..=(hi + pad));
-                p.set_plot_bounds_y((y0 - ypad)..=(y1 + ypad));
+                crate::plots::bounds_y(p, (y0 - ypad)..=(y1 + ypad));
                 p.hline(HLine::new("", 0.0).color(paint("muted")).width(1.0));
                 for at in [mv.band.0, mv.band.1] {
                     if at.is_finite() && at > 0.0 {
@@ -872,7 +873,7 @@ impl BearingsPage {
                             VLine::new("", at.log10())
                                 .color(paint("force"))
                                 .width(1.0)
-                                .style(egui_plot::LineStyle::Dotted { spacing: 4.0 }),
+                                .styled(egui_plot::LineStyle::Dotted { spacing: 4.0 }),
                         );
                     }
                 }

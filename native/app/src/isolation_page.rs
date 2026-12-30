@@ -15,6 +15,7 @@
 //! Working on it: `tests/isolation_page.rs` runs it headless (a dwell landing T both ways, a run up building the
 //! floor force, a pull, the grips, a change mid-run, a challenge met, every control named).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -831,7 +832,7 @@ impl IsolationPage {
                 p.vline(
                     VLine::new("change", *m)
                         .color(paint("faint"))
-                        .style(egui_plot::LineStyle::Dashed { length: 5.0 }),
+                        .styled(egui_plot::LineStyle::Dashed { length: 5.0 }),
                 );
             }
             if let Some(s) = scrub_at {
@@ -982,15 +983,15 @@ impl IsolationPage {
                 p.set_plot_bounds_x(lx.0..=lx.1);
                 if let Some((lo, hi)) = placing {
                     // the curves and points hidden while the reader guesses
-                    p.set_plot_bounds_y(lo.log10()..=hi.log10());
+                    crate::plots::bounds_y(p, lo.log10()..=hi.log10());
                 } else {
-                    p.set_plot_bounds_y(ly.0..=ly.1);
+                    crate::plots::bounds_y(p, ly.0..=ly.1);
                     p.hline(HLine::new("", 0.0).color(paint("faint")).width(1.0));
                     p.vline(
                         VLine::new("", 2f64.sqrt().log10())
                             .color(paint("faint"))
                             .width(1.0)
-                            .style(egui_plot::LineStyle::Dotted { spacing: 3.0 }),
+                            .styled(egui_plot::LineStyle::Dotted { spacing: 3.0 }),
                     );
                     for (curve, z) in v.family.iter().zip(FAMILY) {
                         let role = if z > 0.0 { "grey" } else { "faint" };
@@ -1009,7 +1010,7 @@ impl IsolationPage {
                         HLine::new("your guess", g.log10())
                             .color(paint("strong"))
                             .width(2.0)
-                            .style(egui_plot::LineStyle::Dashed { length: 6.0 }),
+                            .styled(egui_plot::LineStyle::Dashed { length: 6.0 }),
                     );
                 }
                 let r = p.response();
@@ -1111,7 +1112,7 @@ impl IsolationPage {
                     VLine::new("", fn_rpm)
                         .color(paint("faint"))
                         .width(1.0)
-                        .style(egui_plot::LineStyle::Dotted { spacing: 3.0 }),
+                        .styled(egui_plot::LineStyle::Dotted { spacing: 3.0 }),
                 );
             });
         rich::tip(response.response, FORCE_TIP);

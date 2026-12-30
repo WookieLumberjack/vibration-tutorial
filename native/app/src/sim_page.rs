@@ -17,6 +17,7 @@
 //! Working on it: `tests/sim_page.rs` runs it headless (a trial, the force applied, a mode released, a mass
 //! dragged, a damper's values landed, a preset, Defaults, every control named).
 
+use crate::plots::Styled;
 use std::collections::{HashMap, VecDeque};
 use std::time::Instant;
 
@@ -1371,7 +1372,11 @@ impl SimPage {
                         p.line(line(&names[j], c, colors[j], 1.0, lin));
                     }
                     for m in &marks {
-                        p.vline(VLine::new("", *m).color(faint).style(LineStyle::Dashed { length: 5.0 }));
+                        p.vline(
+                            VLine::new("", *m)
+                                .color(faint)
+                                .styled(LineStyle::Dashed { length: 5.0 }),
+                        );
                     }
                     if let Some(s) = scrub {
                         p.vline(VLine::new("", s).color(strong).width(1.5));
@@ -1401,7 +1406,11 @@ impl SimPage {
                 p.hline(egui_plot::HLine::new("", 0.0).color(faint).width(1.0));
                 p.line(line("", &force_curve, force, 1.0, lin));
                 for m in &marks {
-                    p.vline(VLine::new("", *m).color(faint).style(LineStyle::Dashed { length: 5.0 }));
+                    p.vline(
+                        VLine::new("", *m)
+                            .color(faint)
+                            .styled(LineStyle::Dashed { length: 5.0 }),
+                    );
                 }
                 if let Some(s) = scrub {
                     p.vline(VLine::new("", s).color(strong).width(1.5));
@@ -1605,7 +1614,7 @@ impl SimPage {
         .x_names(&names)
         .show(ui, move |p| {
             p.set_plot_bounds_x(-0.05 * n as f64..=1.05 * n as f64);
-            p.set_plot_bounds_y(-1.1..=1.1);
+            crate::plots::bounds_y(p, -1.1..=1.1);
             for (c, color, legend, wide) in &shapes {
                 let name = legend.clone().unwrap_or_default();
                 p.line(line(&name, c, *color, if *wide { 4.0 } else { 2.0 }, (false, false)));
@@ -1642,8 +1651,8 @@ impl SimPage {
             .with(|p| p.data_aspect(1.0).width(side))
             .show(ui, move |p| {
                 p.set_plot_bounds_x(-1.15..=1.15);
-                p.set_plot_bounds_y(-1.15..=1.15);
-                p.line(crate::plots::drawn_line(circle, faint, 1.5).style(LineStyle::Dotted { spacing: 4.0 }));
+                crate::plots::bounds_y(p, -1.15..=1.15);
+                p.line(crate::plots::drawn_line(circle, faint, 1.5).styled(LineStyle::Dotted { spacing: 4.0 }));
                 p.hline(egui_plot::HLine::new("", 0.0).color(faint).width(1.0));
                 p.vline(VLine::new("", 0.0).color(faint).width(1.0));
                 for (i, zi) in zs.iter().enumerate() {
@@ -1742,7 +1751,7 @@ impl SimPage {
                         let c = Curve::new(x, y);
                         let l = line(if k == 0 { name } else { "" }, &c, style.0, style.1, logs);
                         match style.2 {
-                            Some(st) => l.style(st),
+                            Some(st) => l.styled(st),
                             None => l,
                         }
                     })
@@ -1797,14 +1806,14 @@ impl SimPage {
                     p.line(l);
                 }
                 for (x, c) in &lines {
-                    p.vline(VLine::new("", *x).color(*c).style(LineStyle::Dotted { spacing: 4.0 }));
+                    p.vline(VLine::new("", *x).color(*c).styled(LineStyle::Dotted { spacing: 4.0 }));
                 }
                 if let Some(x) = drive_line {
                     p.vline(
                         VLine::new("", x)
                             .color(force)
                             .width(2.0)
-                            .style(LineStyle::Dashed { length: 8.0 }),
+                            .styled(LineStyle::Dashed { length: 8.0 }),
                     );
                 }
             });
@@ -1820,7 +1829,7 @@ impl SimPage {
                         VLine::new("", x)
                             .color(force)
                             .width(2.0)
-                            .style(LineStyle::Dashed { length: 8.0 }),
+                            .styled(LineStyle::Dashed { length: 8.0 }),
                     );
                 }
             });
@@ -1888,7 +1897,7 @@ impl SimPage {
             .legend_top_left()
             .show(ui, move |p| {
                 p.set_plot_bounds_x(xr.0 - pad..=xr.1 + pad);
-                p.set_plot_bounds_y(yr.0..=yr.1);
+                crate::plots::bounds_y(p, yr.0..=yr.1);
                 for (m, color) in &drawn {
                     if let Some((c, z)) = &m.exact {
                         for l in finite_lines(c, z, *color, 1.5, None) {
@@ -1923,11 +1932,15 @@ impl SimPage {
                 if approx {
                     p.line(
                         crate::plots::line_of("Approximation", Vec::<[f64; 2]>::new(), grey, 1.5)
-                            .style(LineStyle::Dashed { length: 6.0 }),
+                            .styled(LineStyle::Dashed { length: 6.0 }),
                     );
                 }
                 if let Some(x) = marker {
-                    p.vline(VLine::new("", x).color(muted).style(LineStyle::Dotted { spacing: 4.0 }));
+                    p.vline(
+                        VLine::new("", x)
+                            .color(muted)
+                            .styled(LineStyle::Dotted { spacing: 4.0 }),
+                    );
                 }
             });
         rich::tip(response.response, &tip);
@@ -1949,7 +1962,7 @@ fn finite_lines(
         if run.len() > 1 {
             let l = crate::plots::line_of("", std::mem::take(run), color, width);
             out.push(match style {
-                Some(s) => l.style(s),
+                Some(s) => l.styled(s),
                 None => l,
             });
         }

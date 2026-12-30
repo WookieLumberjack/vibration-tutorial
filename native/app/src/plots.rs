@@ -10,6 +10,12 @@
 //!   each decade's 1, 2 and 5 labeled (`log_spacer`); an axis may have ticks of its own (`Still::y_ticks`).
 //! - **Legends.** In the order the page adds the series, and moved to the corner with least of the data under them
 //!   (`best_corner`, the Python's `legend_place` on egui's four corners), staying while their corner stays clear.
+//!   Where every corner covers data, the plot makes room on the legend's side: a margin, or, on a y range the page
+//!   sets, a wider range (`bounds_y`, which every page sets its y range through). Each entry shows a sample of its
+//!   series, a stroke as it's drawn or its marker, over egui_plot's dot (`samples`; a series' dashes go through
+//!   `Styled::styled`, and a named mark with no data, a bar chart, through `listed`, so the entries line up). A
+//!   plot too short for a legend inside puts it in a row above (`Still::legend_above`). `tests/legends.rs` checks
+//!   every legend's entries match.
 //! - **Held curves.** *Hold curves* (H) copies every curve of every plot showing into a gray dashed one behind
 //!   them, to compare a change against (`hold_next`); *Clear held* (Shift+H) and Defaults take them off
 //!   (`clear_held`).
@@ -45,6 +51,7 @@ pub struct Still<'a> {
     x_label: (String, Option<String>),
     logs: (bool, bool),
     legend: bool,
+    above: bool, // its legend a key row above it, out of a plot too short for one inside (`legend_above`)
     legend_first: usize, // the corner a legend starts in (`CORNERS`), as the Python's offset puts it
     y_ticks: Option<Vec<f64>>,
     x_prefixed: bool,
@@ -79,6 +86,7 @@ pub fn still<'a>(ui: &Ui, id: &str, height: f32, x: &str, y: &str) -> Still<'a> 
         y_label: split_unit(y),
         logs: (false, false),
         legend: false,
+        above: false,
         legend_first: 0,
         y_ticks: None,
         x_prefixed: true,
@@ -99,6 +107,13 @@ impl<'a> Still<'a> {
     /// With a legend naming its series.
     pub fn legend(mut self) -> Self {
         self.legend = true;
+        self
+    }
+
+    /// With its legend a row above it, each series' sample and name, for a plot too short for a legend inside to
+    /// clear its data (#950 B9).
+    pub fn legend_above(mut self) -> Self {
+        self.above = true;
         self
     }
 
@@ -178,10 +193,15 @@ impl<'a> Still<'a> {
         // room for a legend that covered data in every corner (`best_corner`): a margin above and below, so a
         // top corner sits clear of it (#950 A11), kept while the plot shows the same series
         let room_id = id.with("legend room");
+        let mut room_y = None; // for a page that sets its y range (`bounds_y`): the room, and whether it's on top
         if self.legend
             && let Some((room, _)) = ctx.data(|d| d.get_temp::<(f32, Vec<String>)>(room_id))
         {
             plot = plot.set_margin_fraction(Vec2::new(0.05, room));
+            let corner = ctx
+                .data(|d| d.get_temp::<usize>(id.with("legend corner")))
+                .unwrap_or(self.legend_first);
+            room_y = Some((room, corner < 2));
         }
         // pyqtgraph's range where the data give none: 0 to 1 with nothing drawn, ±0.5 about a flat series
         match ctx.data(|d| d.get_temp::<Extent>(id.with("extent"))) {
@@ -293,20 +313,28 @@ impl<'a> Still<'a> {
                 lead = ctx.data(|d| d.get_temp::<Vec<Held>>(entries_id)).unwrap_or_default();
                 lead.reverse();
             }
-            plot = plot.legend(Legend::default().follow_insertion_order(true).position(CORNERS[corner]));
+            // opaque, so its samples (`samples`) cover the dots it draws
+            plot = plot.legend(
+                Legend::default()
+                    .follow_insertion_order(true)
+                    .position(CORNERS[corner])
+                    .background_alpha(1.0),
+            );
         }
         // a menu item picked last frame acts on this frame's curves, kept for it
         let action = ctx.data_mut(|d| d.remove_temp::<MenuAction>(id.with("menu")));
         let holding = HOLDING.get() || action == Some(MenuAction::Hold);
-        let keep = holding || self.legend || matches!(action, Some(MenuAction::Copy | MenuAction::SaveCsv));
+        let keep =
+            holding || self.legend || self.above || matches!(action, Some(MenuAction::Copy | MenuAction::SaveCsv));
         let held = ctx
             .data(|d| d.get_temp::<Vec<Held>>(id.with("held")))
             .unwrap_or_default();
         let has_held = !held.is_empty();
         let grey = GREY.get();
-        let outer = LEGEND.replace(self.legend);
+        let outer = LEGEND.replace(self.legend || self.above);
+        let outer_room = ROOM.replace(room_y);
         let outer_kept = KEPT.replace(keep.then(Vec::new));
-        let outer_whole = WHOLE.replace(keep && !(self.legend && !holding && action.is_none()));
+        let outer_whole = WHOLE.replace(keep && !((self.legend || self.above) && !holding && action.is_none()));
         let outer_extent = EXTENT.replace(Some([
             f64::INFINITY,
             f64::NEG_INFINITY,
@@ -315,10 +343,19 @@ impl<'a> Still<'a> {
         ]));
         // the series the page built for this plot before showing it, kept as if built here
         for h in PENDING.with(|p| std::mem::take(&mut *p.borrow_mut())) {
-            if self.legend {
+            if self.legend || self.above {
                 crate::shown::record("series", &h.name); // a name shows only in a legend
             }
-            self::keep(&h.name, &h.points, h.line, h.color);
+            if h.listed {
+                self::listed(&h.name, h.color, h.look);
+            } else {
+                self::keep(&h.name, &h.points, h.line, h.color, h.look);
+            }
+        }
+        let led = lead.clone(); // (no points: last frame's entries)
+        if self.above {
+            let entries: Vec<Held> = ctx.data(|d| d.get_temp(entries_id)).unwrap_or_default();
+            key_row(ui, &entries);
         }
         // in a scope, so its whole rect (the axes too) is known, for a PNG
         let shown = ui.scope(|ui| {
@@ -360,6 +397,7 @@ impl<'a> Still<'a> {
             plot_menu(&ctx, &response.response, id, has_held);
         }
         LEGEND.set(outer);
+        ROOM.set(outer_room);
         let kept = KEPT.replace(outer_kept).unwrap_or_default();
         WHOLE.set(outer_whole);
         let extent = match EXTENT.replace(outer_extent) {
@@ -396,9 +434,11 @@ impl<'a> Still<'a> {
                 .unwrap_or_default()
         };
         match action {
-            Some(MenuAction::Copy) => ctx.copy_text(csv(&kept, &held(), &self.x_label, &self.y_label, self.logs)),
+            Some(MenuAction::Copy) => {
+                ctx.copy_text(csv(&data(&kept), &held(), &self.x_label, &self.y_label, self.logs))
+            }
             Some(MenuAction::SaveCsv) => {
-                let text = csv(&kept, &held(), &self.x_label, &self.y_label, self.logs);
+                let text = csv(&data(&kept), &held(), &self.x_label, &self.y_label, self.logs);
                 saved_note(save(&name, "csv", text.as_bytes()));
             }
             Some(MenuAction::SavePng) => {
@@ -417,11 +457,29 @@ impl<'a> Still<'a> {
         if holding && !kept.is_empty() {
             ctx.data_mut(|d| {
                 let all = d.get_temp_mut_or_default::<Vec<Held>>(id.with("held"));
-                all.extend(kept.iter().cloned());
+                all.extend(kept.iter().filter(|k| !k.listed).cloned());
             });
             HELD.with(|h| h.borrow_mut().push(id.with("held")));
         }
+        if self.above {
+            let mut entries: Vec<Held> = Vec::new();
+            for k in kept.iter().filter(|k| !k.name.is_empty()) {
+                if !entries.iter().any(|e| e.name == k.name) {
+                    entries.push(Held {
+                        points: Vec::new(),
+                        ..k.clone()
+                    });
+                }
+            }
+            let was: Vec<Held> = ctx.data(|d| d.get_temp(entries_id)).unwrap_or_default();
+            if was.iter().map(|e| &e.name).ne(entries.iter().map(|e| &e.name)) {
+                ctx.request_discard("a plot's key row follows its series");
+            }
+            ctx.data_mut(|d| d.insert_temp(entries_id, entries));
+        }
         if self.legend {
+            let corner = ctx.data(|d| d.get_temp::<usize>(corner_id)).unwrap_or(first);
+            samples(ui, &response, id, corner, led.iter().chain(kept.iter()));
             let entries = kept.iter().filter(|k| !k.name.is_empty()).count();
             let widest = kept.iter().map(|k| k.name.chars().count()).max().unwrap_or(0);
             let size = Vec2::new(widest as f32 * 7.0 + 34.0, entries as f32 * 19.0 + 8.0);
@@ -474,6 +532,144 @@ impl<'a> Still<'a> {
     }
 }
 
+/// The y range `range` set on the plot being drawn, as egui_plot's `set_plot_bounds_y`, widened on its legend's side
+/// by the room it makes where its legend covered data in every corner (the margin that makes it otherwise is lost on
+/// a range the page sets; #950 B9). Every page sets a plot's y range through this.
+pub fn bounds_y(p: &mut PlotUi, range: std::ops::RangeInclusive<f64>) {
+    let (lo, hi) = (*range.start(), *range.end());
+    match ROOM.get() {
+        Some((room, top)) if room > 0.0 && room < 1.0 && hi > lo => {
+            let more = (hi - lo) * room as f64 / (1.0 - room as f64);
+            if top {
+                p.set_plot_bounds_y(lo..=hi + more);
+            } else {
+                p.set_plot_bounds_y(lo - more..=hi);
+            }
+        }
+        _ => p.set_plot_bounds_y(range),
+    }
+}
+
+/// The series kept, without the legend's named marks (`listed`): what a CSV writes.
+fn data(kept: &[Held]) -> Vec<Held> {
+    kept.iter().filter(|k| !k.listed).cloned().collect()
+}
+
+/// Each legend entry's dot painted over by a sample of its series, a short stroke as it's drawn (solid, dashed,
+/// dotted) or its marker (filled or hollow), as pyqtgraph's legend draws them (#950 B9): the entries are egui_plot's
+/// widgets just laid out, matched to the plot's series by order; where they don't match one to one, the dots stay.
+fn samples<'h>(
+    ui: &Ui,
+    response: &PlotResponse<impl Sized>,
+    id: Id,
+    corner: usize,
+    series: impl Iterator<Item = &'h Held>,
+) {
+    // egui_plot's entries: one a name, in the order added, its first series' look
+    let mut entries: Vec<&Held> = Vec::new();
+    for h in series.filter(|h| !h.name.is_empty()) {
+        if !entries.iter().any(|e| e.name == h.name) {
+            entries.push(h);
+        }
+    }
+    if entries.is_empty() {
+        return;
+    }
+    let frame = *response.transform.frame();
+    let plot_id = response.response.id;
+    let layer = ui.layer_id();
+    // the legend's entries: clickable widgets inside the plot, one row each, sharing a parent
+    let rows: Option<Option<Vec<Rect>>> = ui.ctx().viewport(|v| {
+        let mut groups: Vec<(Id, Vec<Rect>)> = Vec::new();
+        for w in v.this_pass.widgets.get_layer(layer) {
+            if w.id == plot_id || !w.sense.senses_click() || !frame.intersects(w.rect) || w.rect.height() > 40.0 {
+                continue;
+            }
+            match groups.iter_mut().find(|(p, _)| *p == w.parent_id) {
+                Some((_, g)) => g.push(w.rect),
+                None => groups.push((w.parent_id, vec![w.rect])),
+            }
+        }
+        // (none: egui_plot drew no legend, its series all empty)
+        (!groups.is_empty()).then(|| groups.into_iter().map(|(_, g)| g).find(|g| g.len() == entries.len()))
+    });
+    let Some(rows) = rows else {
+        return;
+    };
+    let Some(rows) = rows else {
+        crate::shown::record("legend unmatched", &entries[0].name); // its dots stay (`tests/legends.rs`)
+        return;
+    };
+    let hidden = PlotMemory::load(ui.ctx(), id)
+        .map(|m| m.hidden_items)
+        .unwrap_or_default();
+    let right = matches!(CORNERS[corner], Corner::RightTop | Corner::RightBottom);
+    let painter = ui.painter(); // clipped as the legend is (a tall one runs past the frame)
+    let bg = ui.visuals().extreme_bg_color;
+    for (h, r) in entries.iter().zip(rows) {
+        let size = r.height();
+        let cx = if right {
+            r.right() - size / 2.0
+        } else {
+            r.left() + size / 2.0
+        };
+        let icon = Rect::from_center_size(egui::pos2(cx, r.center().y), Vec2::splat(size));
+        painter.rect_filled(icon, 0.0, bg);
+        let color = if hidden.contains(&egui_plot::ItemId::new(h.name.as_str())) {
+            h.color.gamma_multiply(0.25)
+        } else {
+            h.color
+        };
+        sample(painter, icon, h.look, color);
+    }
+}
+
+/// A series' sample in `icon`: a short stroke as it's drawn, or its marker.
+fn sample(painter: &egui::Painter, icon: Rect, look: Look, color: Color32) {
+    let size = icon.height();
+    let (a, b) = (icon.left_center() + Vec2::X, icon.right_center() - Vec2::X);
+    match look {
+        Look::Line { width, style } => {
+            let stroke = egui::Stroke::new(width.max(1.0), color);
+            match style {
+                LineStyle::Solid => {
+                    painter.line_segment([a, b], stroke);
+                }
+                LineStyle::Dashed { length } => {
+                    let gap = length * (std::f32::consts::GOLDEN_RATIO - 1.0);
+                    painter.extend(egui::Shape::dashed_line(&[a, b], stroke, length, gap));
+                }
+                LineStyle::Dotted { spacing } => {
+                    painter.extend(egui::Shape::dotted_line(&[a, b], color, spacing, width.max(1.0)));
+                }
+            }
+        }
+        Look::Dots { radius, filled } => {
+            let radius = radius.min(size * 0.4);
+            if filled {
+                painter.circle_filled(icon.center(), radius, color);
+            } else {
+                painter.circle_stroke(icon.center(), radius, egui::Stroke::new(1.0, color));
+            }
+        }
+    }
+}
+
+/// A plot's legend as a row above it (`Still::legend_above`): each series' sample, then its name, wrapping; the row
+/// kept while it waits for its series, so the plot doesn't jump.
+fn key_row(ui: &mut Ui, entries: &[Held]) {
+    ui.horizontal_wrapped(|ui| {
+        let h = ui.text_style_height(&egui::TextStyle::Body);
+        ui.set_min_height(h);
+        for e in entries {
+            let (icon, _) = ui.allocate_exact_size(Vec2::new(1.5 * h, h), egui::Sense::hover());
+            sample(ui.painter(), icon, e.look, e.color);
+            ui.label(&e.name);
+            ui.add_space(8.0);
+        }
+    });
+}
+
 /// A series drawn, kept while a plot needs it: its name, its points (in plot units: log₁₀ on a log axis), and
 /// whether it's a line or markers.
 #[derive(Clone, Default)]
@@ -482,6 +678,25 @@ struct Held {
     points: Vec<[f64; 2]>,
     line: bool,
     color: Color32,
+    look: Look,
+    listed: bool, // only a legend entry (a named mark: a change, a guess), no data of its own
+}
+
+/// How a series is drawn, for its legend's sample (`samples`): egui_plot's legend draws a dot of its color alone,
+/// the same for a solid line and a dashed one (#950 B9).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Look {
+    Line { width: f32, style: LineStyle },
+    Dots { radius: f32, filled: bool },
+}
+
+impl Default for Look {
+    fn default() -> Self {
+        Look::Line {
+            width: 1.0,
+            style: LineStyle::Solid,
+        }
+    }
 }
 
 /// What a plot drew last frame: nothing, or its data's span (x min, x max, y min, y max).
@@ -494,6 +709,9 @@ enum Extent {
 thread_local! {
     /// The span of what the plot being drawn has drawn.
     static EXTENT: Cell<Option<[f64; 4]>> = const { Cell::new(None) };
+    /// The room the plot being drawn makes for its legend where it covered data in every corner (a share of its
+    /// height, and whether on top), for a y range the page sets (`bounds_y`).
+    static ROOM: Cell<Option<(f32, bool)>> = const { Cell::new(None) };
     /// Whether the plot being drawn shows a legend, so its series' names show.
     static LEGEND: Cell<bool> = const { Cell::new(false) };
     /// The series the plot being drawn has drawn, while it keeps them.
@@ -540,7 +758,7 @@ pub fn frame_start(grey: Color32) {
     GREY.set(grey);
 }
 
-fn keep(name: &str, points: &[[f64; 2]], line: bool, color: Color32) {
+fn keep(name: &str, points: &[[f64; 2]], line: bool, color: Color32, look: Look) {
     // whole for a Hold, a copy or a save; for the legend's corner alone, thinned, as a long record kept every frame
     // was copied whole and every segment of it walked (#950 P3-6); built before its plot, whole (its plot's ask unknown)
     let held = |whole: bool| Held {
@@ -552,6 +770,8 @@ fn keep(name: &str, points: &[[f64; 2]], line: bool, color: Color32) {
         },
         line,
         color,
+        look,
+        listed: false,
     };
     let Some(mut e) = EXTENT.get() else {
         // built before its plot's `show` (a page building its lines first, then showing them): the next plot takes it
@@ -945,7 +1165,7 @@ const CORNERS: [Corner; 4] = [
 ];
 const CELL: f32 = 4.0; // px a side
 const KEEP: usize = 2; // cells a legend may cover before it looks for a better corner
-const MAX_ROOM: f32 = 0.4; // the most of a plot's height a legend's room takes, either side
+const MAX_ROOM: f32 = 0.5; // the most of a plot's height a legend's room takes, either side
 
 /// The 4 px cells the series cover on screen inside `frame` (where a legend can go): their points, and the lines
 /// between a line's points, clipped to it. A plot whose bounds just jumped draws its data far outside for a frame:
@@ -1165,7 +1385,91 @@ pub fn line(name: &str, c: &Curve, color: Color32, width: f32, logs: (bool, bool
 }
 
 pub fn dashed(name: &str, c: &Curve, color: Color32, width: f32, logs: (bool, bool)) -> Line<'static> {
-    line(name, c, color, width, logs).style(LineStyle::Dashed { length: 6.0 })
+    line(name, c, color, width, logs).styled(LineStyle::Dashed { length: 6.0 })
+}
+
+/// A line's style, set as egui_plot's `style` is, and given to its legend's sample (`samples`): every series and named
+/// mark on a plot with a legend is styled through this, not `style`.
+pub trait Styled: Sized {
+    fn styled(self, style: LineStyle) -> Self;
+}
+
+impl Styled for Line<'_> {
+    fn styled(self, style: LineStyle) -> Self {
+        restyle(egui_plot::PlotItem::name(&self), style);
+        self.style(style)
+    }
+}
+
+impl Styled for egui_plot::VLine {
+    fn styled(self, style: LineStyle) -> Self {
+        let (name, color) = (egui_plot::PlotItem::name(&self), egui_plot::PlotItem::color(&self));
+        listed(name, color, mark_look(style));
+        self.style(style)
+    }
+}
+
+impl Styled for egui_plot::HLine {
+    fn styled(self, style: LineStyle) -> Self {
+        let (name, color) = (egui_plot::PlotItem::name(&self), egui_plot::PlotItem::color(&self));
+        listed(name, color, mark_look(style));
+        self.style(style)
+    }
+}
+
+fn mark_look(style: LineStyle) -> Look {
+    Look::Line {
+        width: crate::look::line_scale(),
+        style,
+    }
+}
+
+/// The last series kept under `name` drawn in `style` (its legend's sample).
+fn restyle(name: &str, style: LineStyle) {
+    if name.is_empty() {
+        return;
+    }
+    let set = |all: &mut Vec<Held>| {
+        if let Some(h) = all.iter_mut().rev().find(|h| h.name == name)
+            && let Look::Line { width, .. } = h.look
+        {
+            h.look = Look::Line { width, style };
+        }
+    };
+    if EXTENT.get().is_none() {
+        PENDING.with(|p| set(&mut p.borrow_mut()));
+    } else {
+        KEPT.with(|k| {
+            if let Some(kept) = k.borrow_mut().as_mut() {
+                set(kept);
+            }
+        });
+    }
+}
+
+/// A legend entry with no data of its own (a named mark: a vertical line, a bar chart), in the order it's added to
+/// the plot, so the legend's samples (`samples`) line up with egui_plot's entries.
+pub fn listed(name: &str, color: Color32, look: Look) {
+    if name.is_empty() {
+        return;
+    }
+    let held = Held {
+        name: name.to_string(),
+        color,
+        look,
+        line: matches!(look, Look::Line { .. }),
+        listed: true,
+        ..Held::default()
+    };
+    if EXTENT.get().is_none() {
+        PENDING.with(|p| p.borrow_mut().push(held));
+    } else {
+        KEPT.with(|k| {
+            if let Some(kept) = k.borrow_mut().as_mut() {
+                kept.push(held);
+            }
+        });
+    }
 }
 
 pub fn dots(name: &str, c: &Curve, color: Color32, radius: f32, filled: bool, logs: (bool, bool)) -> Points<'static> {
@@ -1179,10 +1483,15 @@ pub fn line_of(name: &str, pts: Vec<[f64; 2]>, color: Color32, width: f32) -> Li
     if LEGEND.get() {
         crate::shown::record("series", name); // a name shows only in a legend
     }
-    keep(name, &pts, true, color); // every point: a held curve and a CSV keep the data whole
+    let width = width * crate::look::line_scale();
+    let look = Look::Line {
+        width,
+        style: LineStyle::Solid,
+    };
+    keep(name, &pts, true, color, look); // every point: a held curve and a CSV keep the data whole
     Line::new(name.to_string(), shown(name, decimated(pts, MOST_POINTS)))
         .color(color)
-        .width(width * crate::look::line_scale())
+        .width(width)
         .allow_hover(false)
 }
 
@@ -1191,10 +1500,11 @@ pub fn dots_of(name: &str, pts: Vec<[f64; 2]>, color: Color32, radius: f32, fill
     if LEGEND.get() {
         crate::shown::record("series", name); // a name shows only in a legend
     }
-    keep(name, &pts, false, color);
+    let radius = radius * crate::look::marker_scale();
+    keep(name, &pts, false, color, Look::Dots { radius, filled });
     Points::new(name.to_string(), shown(name, pts))
         .color(color)
-        .radius(radius * crate::look::marker_scale())
+        .radius(radius)
         .filled(filled)
         .allow_hover(false)
 }
@@ -1553,6 +1863,7 @@ mod tests {
             points,
             line: true,
             color: Color32::RED,
+            ..Held::default()
         };
         let kept = [
             curve("x₁", vec![[0.0, 1.0], [1.0, 2.0]]),
@@ -1761,7 +2072,7 @@ mod tests {
             ]));
             KEPT.replace(Some(Vec::new()));
             WHOLE.set(whole);
-            keep("x", &pts, true, Color32::RED);
+            keep("x", &pts, true, Color32::RED, Look::default());
             let held = KEPT.replace(None).unwrap();
             EXTENT.set(None);
             WHOLE.set(false);

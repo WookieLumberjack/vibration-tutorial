@@ -19,6 +19,7 @@
 //! Working on it: `tests/duffing_page.rs` (every control named, a dwell landing a point, a sweep, a pluck on the
 //! backbone, a pump's point and a chart click, the grips, the predictions after play, Defaults, a practice setup).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -842,7 +843,7 @@ impl DuffingPage {
                 p.vline(
                     VLine::new("change", *m)
                         .color(paint("faint"))
-                        .style(LineStyle::Dashed { length: 5.0 }),
+                        .styled(LineStyle::Dashed { length: 5.0 }),
                 );
             }
             if let Some(s) = scrub_at {
@@ -933,8 +934,8 @@ impl DuffingPage {
                             let name = if i == 0 { shown(key) } else { "" };
                             let l = line(name, piece, c, w, lin);
                             p.line(match (broken, key) {
-                                (true, "backbone") => l.style(LineStyle::Dotted { spacing: 4.0 }),
-                                (true, _) => l.style(LineStyle::Dashed { length: 6.0 }),
+                                (true, "backbone") => l.styled(LineStyle::Dotted { spacing: 4.0 }),
+                                (true, _) => l.styled(LineStyle::Dashed { length: 6.0 }),
                                 _ => l,
                             });
                         }

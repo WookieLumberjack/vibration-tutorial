@@ -20,6 +20,7 @@
 //! Working on it: `tests/quarter_car_page.rs` (every control named, it drives and counts, the grips, the bump, the
 //! switch to the half car, the tabs, the trials and predictions after play, Reset and Defaults, a practice setup).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -563,7 +564,7 @@ impl QuarterCarPage {
                     p.vline(
                         VLine::new("", *m)
                             .color(paint("grey"))
-                            .style(LineStyle::Dashed { length: 6.0 }),
+                            .styled(LineStyle::Dashed { length: 6.0 }),
                     );
                 }
                 p.line(line("road", &tv.road, paint("structure"), 1.5, lin));
@@ -653,7 +654,7 @@ impl QuarterCarPage {
                         VLine::new("", m.log10())
                             .color(paint("grey"))
                             .width(1.0)
-                            .style(LineStyle::Dotted { spacing: 4.0 }),
+                            .styled(LineStyle::Dotted { spacing: 4.0 }),
                     );
                 }
                 if !pv.theory.is_empty() {
@@ -720,7 +721,7 @@ impl QuarterCarPage {
         .legend()
         .show(ui, |p| {
             p.set_plot_bounds_x(0.0..=(80.0f64).min(1.2 * most_x));
-            p.set_plot_bounds_y(0.0..=(5.0 * now_y).min(most_y));
+            crate::plots::bounds_y(p, 0.0..=(5.0 * now_y).min(most_y));
             for (k, (c, factor)) in tv.curves.iter().zip(SPRING_FACTORS).enumerate() {
                 let name = if factor == 0.5 {
                     "½ × the spring".to_string()
@@ -788,13 +789,13 @@ impl QuarterCarPage {
         .legend()
         .show(ui, |p| {
             p.set_plot_bounds_x(0.0..=right);
-            p.set_plot_bounds_y(0.0..=1.05);
+            crate::plots::bounds_y(p, 0.0..=1.05);
             for f in &hv.modes {
                 p.vline(
                     VLine::new("", *f)
                         .color(paint("grey"))
                         .width(1.0)
-                        .style(LineStyle::Dotted { spacing: 4.0 }),
+                        .styled(LineStyle::Dotted { spacing: 4.0 }),
                 );
             }
             p.line(line("to bounce", &hv.bounce, paint("mass.0"), 2.0, lin));

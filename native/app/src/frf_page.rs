@@ -15,6 +15,7 @@
 //! Working on it: `tests/frf_page.rs` runs it headless (every trial, a cell picked, the terms built up, each tab,
 //! the Forces tab's α buttons, Defaults, every control named).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke, Vec2};
@@ -1102,7 +1103,7 @@ fn detail_ui(ui: &mut egui::Ui, view: &DetailView, paint: &dyn Fn(&str) -> Color
         let yr = panel.y_range;
         plot.show(ui, move |p| {
             p.set_plot_bounds_x(span.0..=span.1);
-            p.set_plot_bounds_y(yr.0..=yr.1);
+            crate::plots::bounds_y(p, yr.0..=yr.1);
             if let Some((lo, hi, peak)) = worst {
                 let band = vec![[lo, yr.0], [hi, yr.0], [hi, yr.1], [lo, yr.1]];
                 p.polygon(
@@ -1114,11 +1115,11 @@ fn detail_ui(ui: &mut egui::Ui, view: &DetailView, paint: &dyn Fn(&str) -> Color
                     VLine::new("", peak)
                         .color(force)
                         .width(1.5)
-                        .style(LineStyle::Dashed { length: 8.0 }),
+                        .styled(LineStyle::Dashed { length: 8.0 }),
                 );
             }
             for (x, c) in &lines {
-                p.vline(VLine::new("", *x).color(*c).style(LineStyle::Dotted { spacing: 4.0 }));
+                p.vline(VLine::new("", *x).color(*c).styled(LineStyle::Dotted { spacing: 4.0 }));
             }
             for l in terms {
                 p.line(l);
@@ -1175,10 +1176,10 @@ fn antiresonance_ui(ui: &mut egui::Ui, view: &AntiresonanceView, paint: &dyn Fn(
             .legend()
             .show(ui, move |p| {
                 p.set_plot_bounds_x(span.0..=span.1);
-                p.set_plot_bounds_y(yr.0..=yr.1);
+                crate::plots::bounds_y(p, yr.0..=yr.1);
                 p.hline(HLine::new("", 0.0).color(muted).width(1.0));
                 for (x, c) in &top_peaks {
-                    p.vline(VLine::new("", *x).color(*c).style(LineStyle::Dotted { spacing: 4.0 }));
+                    p.vline(VLine::new("", *x).color(*c).styled(LineStyle::Dotted { spacing: 4.0 }));
                 }
                 for l in lines {
                     p.line(l);
@@ -1207,16 +1208,16 @@ fn antiresonance_ui(ui: &mut egui::Ui, view: &AntiresonanceView, paint: &dyn Fn(
         .y_unprefixed()
         .show(ui, move |p| {
             p.set_plot_bounds_x(span.0..=span.1);
-            p.set_plot_bounds_y(dr.0..=dr.1);
+            crate::plots::bounds_y(p, dr.0..=dr.1);
             for (x, c) in &peaks {
-                p.vline(VLine::new("", *x).color(*c).style(LineStyle::Dotted { spacing: 4.0 }));
+                p.vline(VLine::new("", *x).color(*c).styled(LineStyle::Dotted { spacing: 4.0 }));
             }
             for x in &zero_lines {
                 p.vline(
                     VLine::new("", *x)
                         .color(force)
                         .width(1.5)
-                        .style(LineStyle::Dashed { length: 8.0 }),
+                        .styled(LineStyle::Dashed { length: 8.0 }),
                 );
             }
             for l in damped {
@@ -1246,7 +1247,7 @@ fn forces_ui(ui: &mut egui::Ui, f: &Forces, paint: &dyn Fn(&str) -> Color32) {
         .show(ui, move |p| {
             p.set_plot_bounds_x(0.0..=t_end);
             if let Some((lo, hi)) = y_range {
-                p.set_plot_bounds_y(lo..=hi);
+                crate::plots::bounds_y(p, lo..=hi);
             }
             p.line(truth);
             p.line(estimate);
@@ -1281,7 +1282,7 @@ fn forces_ui(ui: &mut egui::Ui, f: &Forces, paint: &dyn Fn(&str) -> Color32) {
         .logs(false, true)
         .x_unprefixed()
         .show(ui, move |p| {
-            p.set_plot_bounds_y(lo - pad..=hi + pad);
+            crate::plots::bounds_y(p, lo - pad..=hi + pad);
             p.line(s);
             p.points(beta);
             if let Some(y) = lam {
@@ -1289,7 +1290,7 @@ fn forces_ui(ui: &mut egui::Ui, f: &Forces, paint: &dyn Fn(&str) -> Color32) {
                     HLine::new("", y)
                         .color(muted)
                         .width(1.2)
-                        .style(LineStyle::Dashed { length: 6.0 }),
+                        .styled(LineStyle::Dashed { length: 6.0 }),
                 );
             }
         });

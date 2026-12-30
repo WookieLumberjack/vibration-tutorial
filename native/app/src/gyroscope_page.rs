@@ -16,6 +16,7 @@
 //! Working on it: `tests/gyroscope_page.rs` runs it headless (a push, a spin, a live change, a dwell's point, the
 //! tabs, every control named).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -711,13 +712,13 @@ impl GyroscopePage {
         let lin = (false, false);
         let response = still(ui, "tilt", h, "Time (s)", "Tilt θ (°)").show(ui, |p| {
             p.set_plot_bounds_x((end - span)..=end);
-            p.set_plot_bounds_y(y0..=y1);
+            crate::plots::bounds_y(p, y0..=y1);
             for th in [turns.0, turns.1] {
                 if th.is_finite() {
                     p.hline(
                         HLine::new("", th)
                             .color(paint("fit"))
-                            .style(LineStyle::Dashed { length: 6.0 }),
+                            .styled(LineStyle::Dashed { length: 6.0 }),
                     );
                 }
             }
@@ -725,7 +726,7 @@ impl GyroscopePage {
                 p.vline(
                     VLine::new("", *m)
                         .color(paint("faint"))
-                        .style(LineStyle::Dashed { length: 5.0 }),
+                        .styled(LineStyle::Dashed { length: 5.0 }),
                 );
             }
             p.line(line("", &curve, paint("mass.0"), 2.0, lin).allow_band(false));
@@ -822,7 +823,7 @@ impl GyroscopePage {
             .with(|p| p.data_aspect(1.0).show_axes([true, true]))
             .show(ui, |p| {
                 for c in &circles {
-                    p.line(line("", c, paint("fit"), 1.0, lin).style(LineStyle::Dotted { spacing: 4.0 }));
+                    p.line(line("", c, paint("fit"), 1.0, lin).styled(LineStyle::Dotted { spacing: 4.0 }));
                 }
                 p.line(line("", &path, paint("mass.1"), 1.5, lin).allow_band(false));
                 p.points(dots("", &now, paint("strong"), 4.0, true, lin));
@@ -872,7 +873,7 @@ impl GyroscopePage {
             .show(ui, |p| {
                 p.set_plot_bounds_x(0.0..=1.2 * most);
                 if let Some((lo, hi)) = only_points {
-                    p.set_plot_bounds_y(lo..=hi);
+                    crate::plots::bounds_y(p, lo..=hi);
                 }
                 let keep = |x: &[f64], y: &[f64]| -> Curve {
                     let (x, y): (Vec<f64>, Vec<f64>) = x
@@ -967,14 +968,14 @@ impl GyroscopePage {
         let response = still(ui, "potential", h, "Tilt θ (°)", "U (J)").show(ui, |p| {
             if shown {
                 p.set_plot_bounds_x(x0..=x1);
-                p.set_plot_bounds_y((low - 0.2 * span)..=(pv.level + 1.5 * span));
+                crate::plots::bounds_y(p, (low - 0.2 * span)..=(pv.level + 1.5 * span));
             }
             for th in [pv.turns.0, pv.turns.1] {
                 if th.is_finite() {
                     p.vline(
                         VLine::new("", th)
                             .color(paint("fit"))
-                            .style(LineStyle::Dashed { length: 6.0 }),
+                            .styled(LineStyle::Dashed { length: 6.0 }),
                     );
                 }
             }
@@ -982,7 +983,7 @@ impl GyroscopePage {
                 HLine::new("", pv.level)
                     .color(paint("force"))
                     .width(1.5)
-                    .style(LineStyle::Dashed { length: 6.0 }),
+                    .styled(LineStyle::Dashed { length: 6.0 }),
             );
             p.line(line("", &curve, paint("mass.0"), 2.0, lin));
             p.points(dots("", &now, paint("strong"), 5.0, true, lin));

@@ -23,6 +23,7 @@
 //! on a blade, Roll, the sweep, the tabs, the trials and predictions after play, Reset and Defaults, a practice setup,
 //! following the chain, the Forced tab's curve off the frame).
 
+use crate::plots::Styled;
 use std::collections::{HashMap, VecDeque};
 use std::time::Instant;
 
@@ -685,7 +686,7 @@ impl VariabilityPage {
                     p.vline(
                         VLine::new("", *m)
                             .color(paint("grey"))
-                            .style(LineStyle::Dashed { length: 6.0 }),
+                            .styled(LineStyle::Dashed { length: 6.0 }),
                     );
                 }
                 if tv.tuned > 0.0 {
@@ -694,7 +695,7 @@ impl VariabilityPage {
                             HLine::new("", sign * tv.tuned)
                                 .color(paint("fit"))
                                 .width(1.5)
-                                .style(LineStyle::Dashed { length: 6.0 }),
+                                .styled(LineStyle::Dashed { length: 6.0 }),
                         );
                     }
                 }
@@ -733,19 +734,19 @@ impl VariabilityPage {
         let top = bv.bars.y.iter().fold(bv.bound, |m, v| m.max(*v)) * 1.08;
         let response = still(ui, "blades", height, "Blade", "Response / tuned").show(ui, |p| {
             p.set_plot_bounds_x(0.4..=(n as f64 + 0.6));
-            p.set_plot_bounds_y(0.0..=top);
+            crate::plots::bounds_y(p, 0.0..=top);
             p.bar_chart(BarChart::new("", bars).allow_hover(false));
             p.hline(
                 HLine::new("", 1.0)
                     .color(paint("strong"))
                     .width(1.5)
-                    .style(LineStyle::Dashed { length: 6.0 }),
+                    .styled(LineStyle::Dashed { length: 6.0 }),
             );
             p.hline(
                 HLine::new("", bv.bound)
                     .color(paint("grey"))
                     .width(1.5)
-                    .style(LineStyle::Dotted { spacing: 4.0 }),
+                    .styled(LineStyle::Dotted { spacing: 4.0 }),
             );
         });
         named(&response.response, "Response / tuned against Blade");
@@ -926,7 +927,7 @@ impl VariabilityPage {
         let n = mv.n as f64;
         let response = still(ui, "shape", present::grows(220.0), "Blade", "Blade amplitude").show(ui, |p| {
             p.set_plot_bounds_x(0.4..=(n + 0.6));
-            p.set_plot_bounds_y(-1.1..=1.1);
+            crate::plots::bounds_y(p, -1.1..=1.1);
             p.bar_chart(BarChart::new("", tuned).allow_hover(false));
             p.bar_chart(BarChart::new("", mistuned).allow_hover(false));
         });
@@ -942,7 +943,7 @@ impl VariabilityPage {
         )
         .legend()
         .show(ui, |p| {
-            p.set_plot_bounds_y(0.0..=(n + 1.0));
+            crate::plots::bounds_y(p, 0.0..=(n + 1.0));
             p.points(dots("tuned", &mv.pn_tuned, grey, 4.5, false, lin));
             p.points(
                 crate::plots::dots_of("this ring", pairs(&mv.pn_mistuned), mass, 4.5, true).shape(MarkerShape::Square),
@@ -982,7 +983,7 @@ impl VariabilityPage {
                 VLine::new("", freq)
                     .color(paint("force"))
                     .width(1.5)
-                    .style(LineStyle::Dashed { length: 6.0 }),
+                    .styled(LineStyle::Dashed { length: 6.0 }),
             );
         });
         named(&response.response, "Blade amplitude against Frequency");
@@ -999,12 +1000,12 @@ impl VariabilityPage {
         .logs(true, false)
         .legend_top_left()
         .show(ui, |p| {
-            p.set_plot_bounds_y(0.9..=(fv.bound + 0.15));
+            crate::plots::bounds_y(p, 0.9..=(fv.bound + 0.15));
             p.hline(
                 HLine::new("", fv.bound)
                     .color(grey)
                     .width(1.5)
-                    .style(LineStyle::Dotted { spacing: 4.0 }),
+                    .styled(LineStyle::Dotted { spacing: 4.0 }),
             );
             p.line(line("mean", &fv.mean, mass, 2.0, logs));
             p.points(dots("", &fv.mean, mass, 2.5, true, logs));

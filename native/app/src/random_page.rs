@@ -20,6 +20,7 @@
 //! Working on it: `tests/random_page.rs` (every control named, the run's estimates filling, the grips, a live change,
 //! the band's edges, the kinds of input, predictions after play, Defaults, a practice setup, following the chain).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -605,13 +606,13 @@ impl RandomPage {
         let response = still(ui, "time", h.max(90.0), "Time (s)", &y_label).show(ui, |p| {
             p.set_plot_bounds_x(x0..=x1);
             if let Some((lo, hi)) = y {
-                p.set_plot_bounds_y(lo..=hi);
+                crate::plots::bounds_y(p, lo..=hi);
             }
             for t in &tv.marks {
                 p.vline(
                     VLine::new("", *t)
                         .color(paint("grey"))
-                        .style(LineStyle::Dashed { length: 6.0 }),
+                        .styled(LineStyle::Dashed { length: 6.0 }),
                 );
             }
             p.line(line("", &tv.response, paint("mass.0"), 1.0, lin));
@@ -636,15 +637,15 @@ impl RandomPage {
         let y_label = format!("RMS so far ({})", self.live.output.unit());
         let response = still(ui, "rms", h, "Time counted (s)", &y_label).show(ui, |p| {
             p.set_plot_bounds_x(rv.span.0 - pad..=rv.span.1 + pad);
-            p.set_plot_bounds_y(0.0..=top);
+            crate::plots::bounds_y(p, 0.0..=top);
             for c in [&rv.upper, &rv.lower] {
-                p.line(line("", c, paint("grey"), 1.0, lin).style(LineStyle::Dotted { spacing: 3.0 }));
+                p.line(line("", c, paint("grey"), 1.0, lin).styled(LineStyle::Dotted { spacing: 3.0 }));
             }
             p.hline(
                 HLine::new("", rv.exact)
                     .color(paint("strong"))
                     .width(1.5)
-                    .style(LineStyle::Dashed { length: 6.0 }),
+                    .styled(LineStyle::Dashed { length: 6.0 }),
             );
             p.line(line("", &rv.run, paint("mass.0"), 1.5, lin));
         });
@@ -693,7 +694,7 @@ impl RandomPage {
         .logs(true, true)
         .show(ui, |p| {
             p.set_plot_bounds_x(x0..=x1);
-            p.set_plot_bounds_y(y_in.0..=y_in.1);
+            crate::plots::bounds_y(p, y_in.0..=y_in.1);
             p.line(line("", &iv.psd, force, 1.5, ll));
             if band_lo > 0.0 {
                 p.vline(VLine::new("", band_lo.log10()).color(force).width(2.0));
@@ -774,12 +775,12 @@ impl RandomPage {
         .legend()
         .show(ui, |p| {
             p.set_plot_bounds_x(x0..=x1);
-            p.set_plot_bounds_y(y_psd.0..=y_psd.1);
+            crate::plots::bounds_y(p, y_psd.0..=y_psd.1);
             for f in &pv.modes {
                 p.vline(
                     VLine::new("", f.log10())
                         .color(faint)
-                        .style(LineStyle::Dotted { spacing: 3.0 }),
+                        .styled(LineStyle::Dotted { spacing: 3.0 }),
                 );
             }
             p.line(dashed("exact, H G Hᴴ", &pv.exact, paint("strong"), 1.5, ll));
@@ -799,14 +800,14 @@ impl RandomPage {
             .legend_top_left()
             .show(ui, |p| {
                 p.set_plot_bounds_x(x0..=x1);
-                p.set_plot_bounds_y(0.0..=1.08 * cum_top.max(f64::MIN_POSITIVE));
+                crate::plots::bounds_y(p, 0.0..=1.08 * cum_top.max(f64::MIN_POSITIVE));
                 p.line(dashed("exact", &pv.cumulative_exact, paint("strong"), 1.5, lx));
                 p.line(line("estimated", &pv.cumulative_estimate, paint("mass.0"), 1.5, lx));
                 p.hline(
                     HLine::new("", pv.miles)
                         .color(paint("mass.1"))
                         .width(1.0)
-                        .style(LineStyle::Dotted { spacing: 5.0 }),
+                        .styled(LineStyle::Dotted { spacing: 5.0 }),
                 );
             });
         rich::tip(response.response, &self.tip("cumulative"));
@@ -844,7 +845,7 @@ impl RandomPage {
                 .legend()
                 .show(ui, |p| {
                     p.set_plot_bounds_x(x_range.0..=x_range.1);
-                    p.set_plot_bounds_y(0.0..=1.1 * top.max(0.05));
+                    crate::plots::bounds_y(p, 0.0..=1.1 * top.max(0.05));
                     // a step curve isn't a dense trace: egui_plot's band (its columns' extent) would fill its steps
                     p.line(line(run_name, &steps, paint("mass.0"), 1.5, lin).allow_band(false));
                     p.line(dashed(theory_name, theory, paint("strong"), 1.5, lin));

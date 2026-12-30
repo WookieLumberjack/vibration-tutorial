@@ -18,6 +18,7 @@
 //! Working on it: `tests/frame_page.rs` (every control named, the trials and tabs, building with the tools, Undo and
 //! Redo, a pluck and a tap, a mode started from either table, the frequency dragged, Defaults, a practice design).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -1870,7 +1871,7 @@ impl FramePage {
                     for piece in pieces(&pts) {
                         let line = crate::plots::drawn_line(piece, c, w).allow_band(false);
                         pu.line(match style {
-                            Some(s) => line.style(s),
+                            Some(s) => line.styled(s),
                             None => line,
                         });
                     }
@@ -2074,13 +2075,13 @@ impl FramePage {
         .show(ui, move |p| {
             p.set_plot_bounds_x(fx0..=fx1);
             if peak > 0.0 {
-                p.set_plot_bounds_y(peak.log10() - 5.0..=peak.log10() + 0.5);
+                crate::plots::bounds_y(p, peak.log10() - 5.0..=peak.log10() + 0.5);
             }
             if has {
                 p.line(crate::plots::line_of("State space (exact)", exact_m, strong, 2.0));
                 p.line(
                     crate::plots::line_of("Conventional (real modes)", conv_m, fit, 2.0)
-                        .style(LineStyle::Dashed { length: 6.0 }),
+                        .styled(LineStyle::Dashed { length: 6.0 }),
                 );
             }
             p.vline(VLine::new("", drive).color(force).width(2.0));
@@ -2129,10 +2130,10 @@ impl FramePage {
             .logs(true, false)
             .show(ui, move |p| {
                 p.set_plot_bounds_x(fx0..=fx1);
-                p.set_plot_bounds_y(-185.0..=185.0);
+                crate::plots::bounds_y(p, -185.0..=185.0);
                 if has {
                     p.line(crate::plots::line_of("", pe, strong, 2.0));
-                    p.line(crate::plots::line_of("", pc, fit, 2.0).style(LineStyle::Dashed { length: 6.0 }));
+                    p.line(crate::plots::line_of("", pc, fit, 2.0).styled(LineStyle::Dashed { length: 6.0 }));
                 }
             });
         plots::named(&response.response, "The receptance's phase");
@@ -2145,7 +2146,7 @@ impl FramePage {
         let scrub_at = self.scrub;
         let response = still(ui, "frame trace", h, "Time (s)", &label).show(ui, move |p| {
             p.set_plot_bounds_x(tx0..=tx1);
-            p.set_plot_bounds_y(-1.1 * top_y..=1.1 * top_y);
+            crate::plots::bounds_y(p, -1.1 * top_y..=1.1 * top_y);
             p.line(crate::plots::line_of("", trace, strong, 1.5));
             if let Some(s) = scrub_at {
                 p.vline(egui_plot::VLine::new("", s).color(strong).width(1.5));

@@ -18,6 +18,7 @@
 //! Working on it: `tests/self_page.rs` (every control named, a tap landing its onset, a swing its amplitude, the
 //! grips, the predictions after play, Defaults, a practice setup).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -756,7 +757,7 @@ impl SelfPage {
                 p.vline(
                     VLine::new("change", *m)
                         .color(paint("faint"))
-                        .style(LineStyle::Dashed { length: 5.0 }),
+                        .styled(LineStyle::Dashed { length: 5.0 }),
                 );
             }
             if let Some(s) = scrub_at {
@@ -953,7 +954,7 @@ impl SelfPage {
                 lin,
             ));
             if let Some(c) = &v.strouhal {
-                p.line(line("", c, paint("grey"), 1.5, lin).style(LineStyle::Dotted { spacing: 4.0 }));
+                p.line(line("", c, paint("grey"), 1.5, lin).styled(LineStyle::Dotted { spacing: 4.0 }));
             }
             let now = Curve::new(vec![v.speed_now; 2], vec![v.ratio_span.0, v.ratio_span.1]);
             p.line(line("", &now, paint("mass.0"), 1.5, lin));

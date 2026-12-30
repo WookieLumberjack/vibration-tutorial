@@ -14,6 +14,7 @@
 //! Working on it: `tests/state_page.rs` runs it headless (started, plucked, gripped, a pair set on its plane, your
 //! own shapes dragged and snapped, every control named).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -660,7 +661,7 @@ impl StatePage {
                         sh.ellipse.0.iter().zip(&sh.ellipse.1).map(|(a, b)| [*a, *b]).collect();
                     pu.line(
                         crate::plots::drawn_line(ellipse, mass[i], 1.2)
-                            .style(egui_plot::LineStyle::Dashed { length: 5.0 }),
+                            .styled(egui_plot::LineStyle::Dashed { length: 5.0 }),
                     );
                     arrow(pu, sh.re, 0.0, mass[i], 3.0, false);
                     arrow(pu, sh.im, 0.0, mass[i], 1.5, false);
@@ -795,7 +796,7 @@ impl StatePage {
                     p.vline(
                         VLine::new("change", *m)
                             .color(faint)
-                            .style(egui_plot::LineStyle::Dashed { length: 5.0 }),
+                            .styled(egui_plot::LineStyle::Dashed { length: 5.0 }),
                     );
                 }
                 if let Some(s) = scrub_at {
@@ -964,7 +965,7 @@ impl StatePage {
                 if let Some(start) = o.start {
                     pu.line(
                         crate::plots::drawn_line(vec![[0.0, 0.0], [start, 0.0]], grey, 1.5)
-                            .style(egui_plot::LineStyle::Dashed { length: 5.0 }),
+                            .styled(egui_plot::LineStyle::Dashed { length: 5.0 }),
                     );
                 }
                 let (a, b) = (o.m2[0], o.m2[1]);
@@ -1046,7 +1047,7 @@ impl StatePage {
             .legend()
             .show(ui, move |p| {
                 p.set_plot_bounds_x(x0..=x1);
-                p.set_plot_bounds_y(lo..=hi);
+                crate::plots::bounds_y(p, lo..=hi);
                 for (k, c) in curves.iter().enumerate() {
                     p.line(line(
                         names[k],

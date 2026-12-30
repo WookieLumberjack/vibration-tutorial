@@ -19,6 +19,7 @@
 //! Working on it: `tests/integration_page.rs` (every control named, the trials and tabs, a pluck, a step dragged, a
 //! blow-up, a live change of k keeping Δt, Defaults, a practice design).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -550,7 +551,7 @@ impl IntegrationPage {
                 p.vline(
                     VLine::new("change", *m)
                         .color(paint("faint"))
-                        .style(LineStyle::Dashed { length: 5.0 }),
+                        .styled(LineStyle::Dashed { length: 5.0 }),
                 );
             }
             if let Some(s) = scrub_at {
@@ -561,7 +562,7 @@ impl IntegrationPage {
         let response = still(ui, "x strip", h, "Time (s)", "Displacement x₁ (m)").show(ui, |p| {
             p.set_plot_bounds_x(x0..=x1);
             if let Some((lo, hi)) = x_shown {
-                p.set_plot_bounds_y(lo..=hi);
+                crate::plots::bounds_y(p, lo..=hi);
             }
             p.line(line("", &truth, paint("strong"), 1.0, lin));
             for (d, role) in tv.dots.iter().zip(ROLES) {
@@ -594,7 +595,7 @@ impl IntegrationPage {
             .show(ui, |p| {
                 p.set_plot_bounds_x(x0..=x1);
                 if let Some((lo, hi)) = err_shown {
-                    p.set_plot_bounds_y(lo..=hi);
+                    crate::plots::bounds_y(p, lo..=hi);
                 }
                 for (d, role) in ev.curves.iter().zip(ROLES) {
                     let c = Curve::new(d.t.clone(), d.y.clone());
@@ -654,7 +655,7 @@ impl IntegrationPage {
             .logs(true, false)
             .show(ui, |p| {
                 p.set_plot_bounds_x(lo..=hi);
-                p.set_plot_bounds_y(v.y_range.0..=v.y_range.1);
+                crate::plots::bounds_y(p, v.y_range.0..=v.y_range.1);
                 if let Some(u) = v.unit_line {
                     p.hline(HLine::new("", u).color(paint("faint")).width(1.0));
                 }
@@ -664,7 +665,7 @@ impl IntegrationPage {
                         VLine::new("", other)
                             .color(paint("grey"))
                             .width(1.5)
-                            .style(LineStyle::Dotted { spacing: 3.0 }),
+                            .styled(LineStyle::Dotted { spacing: 3.0 }),
                     );
                 }
                 for c in &v.curves {

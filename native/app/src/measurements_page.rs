@@ -23,6 +23,7 @@
 //! Working on it: `tests/measurements_page.rs` (every control named, a run through and its fits, the tabs, the
 //! sensors, a pick, kept fits and MACs, an incompatible rotor, the rotor handed over, Defaults, a practice setup).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -1378,7 +1379,7 @@ impl MeasurementsPage {
             .y_ticks(&ticks)
             .show(ui, |p| {
                 p.set_plot_bounds_x(x_range.0..=x_range.1);
-                p.set_plot_bounds_y(cut - turns - 7.2..=cut - turns + 367.2);
+                crate::plots::bounds_y(p, cut - turns - 7.2..=cut - turns + 367.2);
                 for c in &bv.curves {
                     let lag: Vec<f64> = view::lag(&c.values, cut).iter().map(|v| v - turns).collect();
                     let curve = Curve::new(c.rpm.clone(), lag);
@@ -1561,7 +1562,7 @@ impl MeasurementsPage {
             .legend()
             .show(ui, |p| {
                 p.set_plot_bounds_x(-0.02 * top..=1.02 * top);
-                p.set_plot_bounds_y(0.0..=y_top);
+                crate::plots::bounds_y(p, 0.0..=y_top);
                 p.polygon(
                     Polygon::new("", vec![[band.0, 0.0], [band.1, 0.0], [band.1, y_top], [band.0, y_top]])
                         .fill_color(fill)
@@ -1598,7 +1599,7 @@ impl MeasurementsPage {
                     if fv.fits.iter().any(|c| c.steady) {
                         let name = sentence(view::STEADY_FIT);
                         p.line(
-                            line(&name, &Curve::default(), edge, 2.5, lin).style(LineStyle::Dotted { spacing: 3.0 }),
+                            line(&name, &Curve::default(), edge, 2.5, lin).styled(LineStyle::Dotted { spacing: 3.0 }),
                         );
                     }
                 }
@@ -1759,7 +1760,7 @@ impl MeasurementsPage {
                     let curve = Curve::new(d.rpm.clone(), d.values.iter().map(|z| z.norm() * top).collect());
                     let l = line("", &curve, faint, 1.5, lin);
                     p.line(if d.dashed {
-                        l.style(LineStyle::Dashed { length: 6.0 })
+                        l.styled(LineStyle::Dashed { length: 6.0 })
                     } else {
                         l
                     });
@@ -2010,7 +2011,7 @@ impl MeasurementsPage {
             .legend()
             .show(ui, |p| {
                 p.set_plot_bounds_x(-0.02 * top..=1.02 * top);
-                p.set_plot_bounds_y(0.0..=1.05);
+                crate::plots::bounds_y(p, 0.0..=1.05);
                 let mut listed: Vec<String> = Vec::new();
                 for c in &mv.curves {
                     let mode = c
@@ -2027,7 +2028,7 @@ impl MeasurementsPage {
                     listed.push(mode);
                     let l = line(&name, &curve, paint(&c.role), 1.5, lin);
                     p.line(if c.dashed {
-                        l.style(LineStyle::Dashed { length: 6.0 })
+                        l.styled(LineStyle::Dashed { length: 6.0 })
                     } else {
                         l
                     });
@@ -2035,7 +2036,7 @@ impl MeasurementsPage {
                 for (style, k) in KEPT_STYLES.iter().zip(&kept) {
                     for c in &k.curves {
                         let curve = Curve::new(c.rpm.clone(), c.values.iter().map(|z| z.re).collect());
-                        p.line(line("", &curve, paint(&c.role), 1.5, lin).style(*style));
+                        p.line(line("", &curve, paint(&c.role), 1.5, lin).styled(*style));
                     }
                 }
                 style_rows(p, legs, false, paint);
@@ -2048,7 +2049,7 @@ impl MeasurementsPage {
                             1.5,
                             lin,
                         )
-                        .style(*style),
+                        .styled(*style),
                     );
                 }
                 for (rpm, _) in &mv.found_at {
@@ -2056,7 +2057,7 @@ impl MeasurementsPage {
                         VLine::new("", *rpm)
                             .color(fit)
                             .width(1.5)
-                            .style(LineStyle::Dashed { length: 6.0 }),
+                            .styled(LineStyle::Dashed { length: 6.0 }),
                     );
                 }
             });
@@ -2143,9 +2144,9 @@ fn styled(
     logs: (bool, bool),
 ) -> egui_plot::Line<'static> {
     if v.steady {
-        line("", c, paint(&v.role), 1.0, logs).style(LineStyle::Dotted { spacing: 4.0 })
+        line("", c, paint(&v.role), 1.0, logs).styled(LineStyle::Dotted { spacing: 4.0 })
     } else if v.dashed {
-        line("", c, paint(&v.role), width, logs).style(LineStyle::Dashed { length: 6.0 })
+        line("", c, paint(&v.role), width, logs).styled(LineStyle::Dashed { length: 6.0 })
     } else {
         line("", c, paint(&v.role), width, logs)
     }
@@ -2172,7 +2173,7 @@ fn style_rows(p: &mut egui_plot::PlotUi, legs: &[Stage], steady: bool, paint: &d
         let name = format!("{}: {}", stage.label(), if down { "dashed" } else { "solid" });
         let l = line(&name, &Curve::default(), muted, 1.5, (false, false));
         p.line(if down {
-            l.style(LineStyle::Dashed { length: 6.0 })
+            l.styled(LineStyle::Dashed { length: 6.0 })
         } else {
             l
         });
@@ -2180,7 +2181,7 @@ fn style_rows(p: &mut egui_plot::PlotUi, legs: &[Stage], steady: bool, paint: &d
     if steady {
         p.line(
             line("Steady: dotted", &Curve::default(), muted, 1.5, (false, false))
-                .style(LineStyle::Dotted { spacing: 3.0 }),
+                .styled(LineStyle::Dotted { spacing: 3.0 }),
         );
     }
 }
@@ -2209,7 +2210,7 @@ fn draw_marks(p: &mut egui_plot::PlotUi, marks: &[Mark], paint: &dyn Fn(&str) ->
         } else {
             let l = line("", &c, color, 2.5, lin);
             p.line(if m.dashed {
-                l.style(LineStyle::Dashed { length: 6.0 })
+                l.styled(LineStyle::Dashed { length: 6.0 })
             } else {
                 l
             });

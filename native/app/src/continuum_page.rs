@@ -16,6 +16,7 @@
 //! Working on it: `tests/continuum_page.rs` (every control named, the trials and tabs, a pluck and a tap, a drive
 //! landing points, the frequency dragged, the length grip, the plate, Defaults, a practice design).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -762,7 +763,7 @@ impl ContinuumPage {
                 p.vline(
                     egui_plot::VLine::new("change", *e)
                         .color(faint)
-                        .style(LineStyle::Dashed { length: 5.0 }),
+                        .styled(LineStyle::Dashed { length: 5.0 }),
                 );
             }
             if let Some(s) = scrub_at {
@@ -939,18 +940,18 @@ impl ContinuumPage {
                 // where the time strip follows
                 pu.line(
                     crate::plots::drawn_line(vec![[probe_x, -2.0 * ROW], [probe_x, 2.0 * ROW]], faint, 1.0)
-                        .style(LineStyle::Dotted { spacing: 3.0 }),
+                        .styled(LineStyle::Dotted { spacing: 3.0 }),
                 );
                 for y in [ROW, -ROW] {
                     pu.line(
                         crate::plots::drawn_line(vec![[0.0, y], [l, y]], faint, 1.0)
-                            .style(LineStyle::Dashed { length: 5.0 }),
+                            .styled(LineStyle::Dashed { length: 5.0 }),
                     );
                 }
                 if let Some(j) = bv.joint {
                     pu.line(
                         crate::plots::drawn_line(vec![[j, -2.0 * ROW], [j, 2.0 * ROW]], muted, 1.0)
-                            .style(LineStyle::Dotted { spacing: 3.0 }),
+                            .styled(LineStyle::Dotted { spacing: 3.0 }),
                     );
                 }
                 let light: Vec<bool> = bv.heavy.iter().map(|h| !h).collect();
@@ -1281,7 +1282,7 @@ impl ContinuumPage {
         // no band: egui_plot draws a line whose x never falls as a band, which fills a staircase's steps
         let line = crate::plots::line_of(&name, pts, color, width).allow_band(false);
         if c.dashed {
-            line.style(LineStyle::Dashed { length: 6.0 })
+            line.styled(LineStyle::Dashed { length: 6.0 })
         } else {
             line
         }
@@ -1320,13 +1321,13 @@ impl ContinuumPage {
             .legend_top_left()
             .show(ui, move |p| {
                 p.set_plot_bounds_x(x_range.0..=x_range.1);
-                p.set_plot_bounds_y(y_range.0..=y_range.1);
+                crate::plots::bounds_y(p, y_range.0..=y_range.1);
                 if let Some(c) = cut {
                     p.vline(
                         VLine::new("", c)
                             .color(faint)
                             .width(1.0)
-                            .style(LineStyle::Dotted { spacing: 3.0 }),
+                            .styled(LineStyle::Dotted { spacing: 3.0 }),
                     );
                 }
                 for (line, _) in curves {
@@ -1413,7 +1414,7 @@ impl ContinuumPage {
                         VLine::new("", chosen)
                             .color(muted)
                             .width(1.0)
-                            .style(LineStyle::Dotted { spacing: 3.0 }),
+                            .styled(LineStyle::Dotted { spacing: 3.0 }),
                     );
                 }
                 for (line, pts, col) in lines {
@@ -1457,7 +1458,7 @@ impl ContinuumPage {
                         VLine::new("", elements)
                             .color(muted)
                             .width(1.0)
-                            .style(LineStyle::Dotted { spacing: 3.0 }),
+                            .styled(LineStyle::Dotted { spacing: 3.0 }),
                     );
                 }
                 for (line, pts, col) in conv {
@@ -1484,7 +1485,7 @@ impl ContinuumPage {
         let mut asym_curve = v.asymptote.clone();
         asym_curve.dashed = false; // named in the legend, drawn dashed below
         let asym = Self::view_line(&asym_curve, paint(v.asymptote.role), 1.5, (false, false))
-            .style(LineStyle::Dashed { length: 6.0 });
+            .styled(LineStyle::Dashed { length: 6.0 });
         let top_y = v
             .continuum
             .y
@@ -1496,7 +1497,7 @@ impl ContinuumPage {
             .legend_top_left()
             .show(ui, move |p| {
                 p.set_plot_bounds_x(0.0..=top);
-                p.set_plot_bounds_y(0.0..=1.05 * top_y);
+                crate::plots::bounds_y(p, 0.0..=1.05 * top_y);
                 // in the legend's order, as the Python's lists them
                 p.line(cont);
                 if let Some(m) = mesh {

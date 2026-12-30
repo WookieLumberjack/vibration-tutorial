@@ -19,6 +19,7 @@
 //! Working on it: `tests/cms_page.rs` runs it headless (every trial, a cut, a mode picked, a component overlay, the
 //! live tabs stepped, Defaults, a practice design, every control named).
 
+use crate::plots::Styled;
 use std::collections::HashMap;
 
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Sense, Stroke, Vec2};
@@ -726,7 +727,9 @@ fn styled(c: &ViewCurve, logs: (bool, bool), paint: &dyn Fn(&str) -> Color32) ->
     let color = paint(&c.role);
     match c.style {
         "dash" => dashed(&name, &curve_of(c), color, c.width as f32, logs),
-        "dot" => line(&name, &curve_of(c), color, c.width as f32 * 0.5, logs).style(LineStyle::Dotted { spacing: 4.0 }),
+        "dot" => {
+            line(&name, &curve_of(c), color, c.width as f32 * 0.5, logs).styled(LineStyle::Dotted { spacing: 4.0 })
+        }
         _ => line(&name, &curve_of(c), color, c.width as f32, logs),
     }
 }
@@ -769,14 +772,14 @@ fn shape_ui(ui: &mut egui::Ui, view: &ShapeView, height: f32, paint: &dyn Fn(&st
     .y_unprefixed()
     .show(ui, move |p| {
         p.set_plot_bounds_x(-pad..=n as f64 + pad);
-        p.set_plot_bounds_y(-1.15..=1.5);
+        crate::plots::bounds_y(p, -1.15..=1.5);
         p.hline(HLine::new("", 0.0).color(faint).width(1.0));
         for x in &interfaces {
             p.vline(
                 VLine::new("", *x)
                     .color(grey)
                     .width(1.0)
-                    .style(LineStyle::Dashed { length: 6.0 }),
+                    .styled(LineStyle::Dashed { length: 6.0 }),
             );
             p.text(
                 Text::new("", egui_plot::PlotPoint::new(*x, -1.15 + 0.08 * 2.65), "interface")
@@ -815,7 +818,7 @@ fn frf_ui(ui: &mut egui::Ui, view: &FrfView, height: f32, paint: &dyn Fn(&str) -
                     VLine::new("", *x)
                         .color(grey)
                         .width(1.0)
-                        .style(LineStyle::Dotted { spacing: 4.0 }),
+                        .styled(LineStyle::Dotted { spacing: 4.0 }),
                 );
             }
         });
@@ -898,14 +901,14 @@ fn basis_ui(ui: &mut egui::Ui, view: &BasisView, paint: &dyn Fn(&str) -> Color32
                         .with(move |p| p.width(width))
                         .show(ui, move |p| {
                             p.set_plot_bounds_x(-pad..=n as f64 + pad);
-                            p.set_plot_bounds_y(lo..=hi);
+                            crate::plots::bounds_y(p, lo..=hi);
                             p.hline(HLine::new("", 0.0).color(faint).width(1.0));
                             for b in &boundary {
                                 p.vline(
                                     VLine::new("", *b)
                                         .color(faint)
                                         .width(1.0)
-                                        .style(LineStyle::Dashed { length: 6.0 }),
+                                        .styled(LineStyle::Dashed { length: 6.0 }),
                                 );
                             }
                             p.line(line("", &curve, color, 2.0, (false, false)));
