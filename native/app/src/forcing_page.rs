@@ -16,6 +16,7 @@
 //! peak, a wave's harmonics, the convolution, a pluck, the grips, a trial's prediction after play, Defaults, every
 //! control named).
 
+use crate::plots::Marked;
 use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
@@ -765,7 +766,7 @@ impl ForcingPage {
         let response = still(ui, "force strip", hf, "Time (s)", "Force f (N)").show(ui, |p| {
             p.set_plot_bounds_x(x0..=x1);
             p.line(line("f", &f, paint("force"), 1.0, lin));
-            p.points(dots("", &hits, paint("force"), 5.0, true, lin).shape(MarkerShape::Up));
+            p.points(dots("", &hits, paint("force"), 5.0, true, lin).marked(MarkerShape::Up));
             mark(p);
             (p.pointer_coordinate(), p.response().dragged() || p.response().clicked())
         });
@@ -843,7 +844,7 @@ impl ForcingPage {
             }
             p.line(line("the force f(τ)", &v.force, paint("force"), 2.0, lin));
             p.line(line("h(t − τ), flipped and slid", &v.h, paint("mass.0"), 2.0, lin));
-            p.points(dots("", &v.hits, paint("force"), 5.0, true, lin).shape(MarkerShape::Up));
+            p.points(dots("", &v.hits, paint("force"), 5.0, true, lin).marked(MarkerShape::Up));
         });
         rich::tip(response.response, &tip);
         let flat = v.product.y.iter().all(|y| *y == 0.0); // only hits: nothing to integrate

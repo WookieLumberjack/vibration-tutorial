@@ -840,8 +840,9 @@ impl ShockPage {
                     "the run",
                     force,
                     crate::plots::Look::Dots {
-                        radius: 4.0,
+                        radius: 5.0,
                         filled: true,
+                        shape: egui_plot::MarkerShape::Square, // a bar
                     },
                 );
                 p.bar_chart(BarChart::new("the run", bars).color(force).allow_hover(false));

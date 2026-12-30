@@ -15,6 +15,7 @@
 //! Working on it: `tests/frf_page.rs` runs it headless (every trial, a cell picked, the terms built up, each tab,
 //! the Forces tab's α buttons, Defaults, every control named).
 
+use crate::plots::Marked;
 use crate::plots::Styled;
 use std::collections::HashMap;
 
@@ -1167,7 +1168,7 @@ fn antiresonance_ui(ui: &mut egui::Ui, view: &AntiresonanceView, paint: &dyn Fn(
                 4.5,
                 true,
             )
-            .shape(MarkerShape::Circle)
+            .marked(MarkerShape::Circle)
         });
         let (yr, top_peaks) = (view.y_range, peaks.clone());
         still(ui, "antiresonance terms", total * 0.6 - 24.0, "", "H  [m/N]")
@@ -1257,7 +1258,7 @@ fn forces_ui(ui: &mut egui::Ui, f: &Forces, paint: &dyn Fn(&str) -> Color32) {
     crate::shown::record("label", title);
     ui.label(egui::RichText::new(title).small());
     let l = line("", &f.lcurve.curve, strong, 1.5, (true, true));
-    let corner = dots("", &f.lcurve.corner, force, 5.5, true, (true, true)).shape(MarkerShape::Diamond);
+    let corner = dots("", &f.lcurve.corner, force, 5.5, true, (true, true)).marked(MarkerShape::Diamond);
     let now = (!f.lcurve.now.x.is_empty()).then(|| dots("", &f.lcurve.now, first, 4.5, true, (true, true)));
     still(ui, "lcurve", FORCE_PLOT_PX, "‖Gf − y‖", "‖f‖")
         .logs(true, true)

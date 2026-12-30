@@ -14,6 +14,7 @@
 //! Working on it: `tests/jeffcott_page.rs` runs it headless (a trial, a box changed, a tap landing its rings, the
 //! Bode points, balancing by hand, Defaults, every control named).
 
+use crate::plots::Marked;
 use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
@@ -881,7 +882,7 @@ impl JeffcottPage {
                     let crossings: Vec<[f64; 2]> = k.criticals.iter().map(|r| [*r, r / 60.0]).collect();
                     p.points(
                         crate::plots::dots_of("", crossings, strong, 5.0, true)
-                            .shape(MarkerShape::Cross)
+                            .marked(MarkerShape::Cross)
                             .allow_hover(false),
                     );
                 }

@@ -17,6 +17,7 @@
 //! Working on it: `tests/sim_page.rs` runs it headless (a trial, the force applied, a mode released, a mass
 //! dragged, a damper's values landed, a preset, Defaults, every control named).
 
+use crate::plots::Marked;
 use crate::plots::Styled;
 use std::collections::{HashMap, VecDeque};
 use std::time::Instant;
@@ -1620,7 +1621,7 @@ impl SimPage {
                 p.line(line(&name, c, *color, if *wide { 4.0 } else { 2.0 }, (false, false)));
                 p.points(
                     crate::plots::dots_of(&name, plots::points(c, false, false), *color, 4.0, true)
-                        .shape(MarkerShape::Square),
+                        .marked(MarkerShape::Square),
                 );
             }
             if let Some((up, down)) = &envelope {

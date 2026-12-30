@@ -23,6 +23,7 @@
 //! on a blade, Roll, the sweep, the tabs, the trials and predictions after play, Reset and Defaults, a practice setup,
 //! following the chain, the Forced tab's curve off the frame).
 
+use crate::plots::Marked;
 use crate::plots::Styled;
 use std::collections::{HashMap, VecDeque};
 use std::time::Instant;
@@ -487,19 +488,26 @@ impl VariabilityPage {
         ui.separator();
 
         crate::controls::heading(ui, "The drive");
+        // sweeping, the box follows the sweep and is grayed: it kept the dwell's 16.231 Hz while the drive was at 15
+        // (#950 A11)
+        let sweeping = s.sweep;
+        let swept = self.live.drive.freq;
         egui::Grid::new("variability drive").num_columns(2).show(ui, |ui| {
-            let mut hz = s.hz.unwrap_or(0.0);
-            if controls::Number::new("Frequency:", &mut hz, (0.1, 100.0))
-                .name("Frequency")
-                .digits(3)
-                .suffix(" Hz")
-                .tip(&t_hz)
-                .floor(0.1)
-                .show(ui)
-            {
-                s.hz = Some(hz);
-                changed = Some("hz");
-            }
+            let mut hz = if sweeping { swept } else { s.hz.unwrap_or(0.0) };
+            ui.add_enabled_ui(!sweeping, |ui| {
+                if controls::Number::new("Frequency:", &mut hz, (0.1, 100.0))
+                    .name("Frequency")
+                    .digits(3)
+                    .suffix(" Hz")
+                    .tip(&t_hz)
+                    .floor(0.1)
+                    .show(ui)
+                    && !sweeping
+                {
+                    s.hz = Some(hz);
+                    changed = Some("hz");
+                }
+            });
         });
         let r = ui.checkbox(&mut s.sweep, "Sweep through the band");
         if r.changed() {
@@ -950,7 +958,7 @@ impl VariabilityPage {
             crate::plots::bounds_y(p, 0.0..=(n + 1.0));
             p.points(dots("tuned", &mv.pn_tuned, grey, 4.5, false, lin));
             p.points(
-                crate::plots::dots_of("this ring", pairs(&mv.pn_mistuned), mass, 4.5, true).shape(MarkerShape::Square),
+                crate::plots::dots_of("this ring", pairs(&mv.pn_mistuned), mass, 4.5, true).marked(MarkerShape::Square),
             );
             p.points(dots("", &mv.now, paint("force"), 7.5, false, lin));
         });
@@ -1016,7 +1024,7 @@ impl VariabilityPage {
             p.line(line("worst pattern", &fv.top, grey, 2.0, logs));
             p.points(
                 crate::plots::dots_of("", crate::plots::points(&fv.top, true, false), grey, 3.0, true)
-                    .shape(MarkerShape::Up),
+                    .marked(MarkerShape::Up),
             );
             // in the legend even tuned, where there's no point (`dots` draws an empty series as a placeholder)
             p.points(dots("this ring", &fv.now, paint("force"), 7.0, true, logs));

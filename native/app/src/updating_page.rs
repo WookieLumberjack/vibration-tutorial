@@ -817,8 +817,10 @@ impl UpdatingPage {
             .legend_top_left()
             .show(ui, |p| {
                 p.set_plot_bounds_x(tv.span.0..=tv.span.1);
-                if let Some((lo, hi)) = y {
-                    crate::plots::bounds_y(p, lo..=hi);
+                match y {
+                    Some((lo, hi)) => crate::plots::bounds_y(p, lo..=hi),
+                    // nothing yet: ±1 mm, so the axis reads in mm as it will once running, not m (#950 A11)
+                    None => crate::plots::bounds_y(p, -1e-3..=1e-3),
                 }
                 for m in &tv.marks {
                     p.vline(

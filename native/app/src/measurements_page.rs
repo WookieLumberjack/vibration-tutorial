@@ -23,6 +23,7 @@
 //! Working on it: `tests/measurements_page.rs` (every control named, a run through and its fits, the tabs, the
 //! sensors, a pick, kept fits and MACs, an incompatible rotor, the rotor handed over, Defaults, a practice setup).
 
+use crate::plots::Marked;
 use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
@@ -1049,13 +1050,8 @@ impl MeasurementsPage {
             ],
             crate::look::stroke(5.0, muted),
         );
-        painter.text(
-            at(1.66 * r_ * k.0, 1.66 * r_ * k.1 - 0.08 * r_),
-            egui::Align2::CENTER_TOP,
-            "Keyphasor",
-            egui::FontId::proportional(12.0),
-            muted,
-        );
+        // the notch is named in the legend above ("Keyphasor notch"): its own label here was cut by the edge and ran
+        // into the 90° probe's name (#950 A11)
         let orbit: Vec<Pos2> = e.orbit.iter().map(|p| at(p[0], p[1])).collect();
         if orbit.len() > 1 {
             painter.add(egui::Shape::line(orbit.clone(), crate::look::stroke(1.5, m0)));
@@ -1172,10 +1168,16 @@ impl MeasurementsPage {
                 p.set_plot_bounds_x(end - WAVE_SECONDS..=end);
                 let Some(w) = &w else { return (None, false) };
                 if w.t.is_empty() {
+                    // under "Nothing yet", in the middle: at y = 0 it sat on the ticks (#950 A11)
+                    let b = p.plot_bounds();
+                    let (x, y) = (
+                        0.5 * (b.min()[0] + b.max()[0]),
+                        b.min()[1] + 0.38 * (b.max()[1] - b.min()[1]),
+                    );
                     p.text(
                         Text::new(
                             "",
-                            PlotPoint::new(0.5 * WAVE_SECONDS, 0.0),
+                            PlotPoint::new(x, y),
                             "Start the run: the bearing's signals scroll here.",
                         )
                         .color(paint("muted")),
@@ -1485,9 +1487,18 @@ impl MeasurementsPage {
                 egui::DragValue::new(&mut s.band_hi)
                     .range(0.0..=100_000.0)
                     .speed(5.0)
-                    .custom_formatter(|v, _| if v == 0.0 { "Auto".into() } else { box_text(v, 0) })
-                    .custom_parser(|t| if t.trim() == "Auto" { Some(0.0) } else { box_number(t) })
-                    .suffix(" rpm"),
+                    // the unit only on a number: "Auto rpm" read oddly (#950 A11)
+                    .custom_formatter(|v, _| {
+                        if v == 0.0 {
+                            "Auto".into()
+                        } else {
+                            format!("{} rpm", box_text(v, 0))
+                        }
+                    })
+                    .custom_parser(|t| {
+                        let t = t.trim().trim_end_matches("rpm").trim();
+                        if t == "Auto" { Some(0.0) } else { box_number(t) }
+                    }),
             );
             r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Band to"));
             rich::tip(r, &tips["band"]);
@@ -1770,7 +1781,7 @@ impl MeasurementsPage {
                     let at = Curve::point(*x, *y);
                     let mut m = match s.status {
                         "new" => dots("", &at, leg, 2.5, false, lin),
-                        "frequency" => dots("", &at, leg, 4.0, false, lin).shape(MarkerShape::Up),
+                        "frequency" => dots("", &at, leg, 4.0, false, lin).marked(MarkerShape::Up),
                         _ => dots("", &at, leg, 4.0, true, lin),
                     };
                     if picks.contains(&s.key()) {
@@ -2203,7 +2214,7 @@ fn draw_marks(p: &mut egui_plot::PlotUi, marks: &[Mark], paint: &dyn Fn(&str) ->
             };
             let d = dots("", &c, color, r, true, lin);
             p.points(if m.label.contains("center") {
-                d.shape(MarkerShape::Plus).radius(5.0)
+                d.marked(MarkerShape::Plus).radius(5.0)
             } else {
                 d
             });
@@ -2287,13 +2298,16 @@ fn polar_plot<'a>(
                 paint(role),
                 4.0,
             ));
-            texts.push((
-                1.24 * r_ * n.sin(),
-                1.24 * r_ * n.cos(),
-                name.clone(),
-                paint(role),
-                egui::Align2::CENTER_CENTER,
-            ));
+            // outside the angles' labels, reading outward: at 1.24 a probe at 0° or 90° wrote over "0°" or "90°"
+            // (#950 A11)
+            let (sx, cy) = (n.sin(), n.cos());
+            let align = match (sx, cy) {
+                (x, _) if x > 0.35 => egui::Align2::LEFT_CENTER,
+                (x, _) if x < -0.35 => egui::Align2::RIGHT_CENTER,
+                (_, y) if y >= 0.0 => egui::Align2::CENTER_BOTTOM,
+                _ => egui::Align2::CENTER_TOP,
+            };
+            texts.push((1.27 * r_ * sx, 1.27 * r_ * cy, name.clone(), paint(role), align));
         }
         // the rotation: an arc low on the left, its head pointing the way the shaft turns
         let ends: (f64, f64) = if g.rotation > 0 { (250.0, 205.0) } else { (205.0, 250.0) };

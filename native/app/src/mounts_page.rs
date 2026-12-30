@@ -15,6 +15,7 @@
 //! Working on it: `tests/mounts_page.rs` runs it headless (a mode let go from the table, a pull, the grips, a run up
 //! building the floor force, points landing, every control named).
 
+use crate::plots::Marked;
 use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
@@ -1051,7 +1052,7 @@ impl MountsPage {
                                 .styled(egui_plot::LineStyle::Dotted { spacing: 3.0 }),
                         );
                     }
-                    p.points(dots("", &plane.mounts, paint("strong"), 5.0, true, lin).shape(MarkerShape::Square));
+                    p.points(dots("", &plane.mounts, paint("strong"), 5.0, true, lin).marked(MarkerShape::Square));
                     p.points(dots(
                         "",
                         &Curve::new(vec![0.0], vec![0.0]),
@@ -1060,7 +1061,7 @@ impl MountsPage {
                         true,
                         lin,
                     ));
-                    p.points(dots("", &plane.centre, paint("fit"), 7.0, true, lin).shape(MarkerShape::Cross));
+                    p.points(dots("", &plane.centre, paint("fit"), 7.0, true, lin).marked(MarkerShape::Cross));
                 });
             rich::tip(response.response, &tip);
         }
