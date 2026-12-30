@@ -1385,7 +1385,7 @@ impl Shell {
 
     fn course_list(&mut self, ui: &mut egui::Ui) {
         self.path_picker(ui);
-        egui::ScrollArea::vertical().show(ui, |ui| {
+        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             let done: Vec<bool> = (0..self.order.len()).map(|i| self.page_done(i)).collect();
             let mut at = 0;
             let labels: Vec<String> = (0..self.groups.len()).map(|g| self.group_label(g)).collect();
