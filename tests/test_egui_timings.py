@@ -75,6 +75,16 @@ def test_peak_memory_is_the_apps_own():
             "import time; x = bytearray(60_000_000); x[::4096] = b'1' * len(x[::4096]); time.sleep(1)",
         ]
     )
+    seen = _memory(proc.pid)  # just after the exec: what /proc says of the child, against this process
     peak = egui_timings.peak_mb(proc)
     assert proc.returncode == 0
-    assert peak is not None and 60 <= peak < 400, peak
+    assert peak is not None and 60 <= peak < 400, (peak, seen, _memory("self"))
+
+
+def _memory(pid: int | str) -> str:
+    """A process's VmHWM and VmRSS as /proc gives them (Linux; "" elsewhere), for a failure's message."""
+    try:
+        lines = Path(f"/proc/{pid}/status").read_text().splitlines()
+    except OSError:
+        return ""
+    return " ".join(line.split(":")[0] + "=" + line.split()[1] for line in lines if line.startswith(("VmHWM", "VmRSS")))
