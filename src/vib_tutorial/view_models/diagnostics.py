@@ -48,7 +48,9 @@ MAP_DB = 50.0  # the maps' color range below their peak
 MAP_TOP_HZ = 300.0
 MAP_TOP_ORDER = 6.0
 MAP_SPEEDS = 160  # the maps' grid of speeds
-ORBIT_S = 0.2  # s of the probes' record the orbit shows
+ORBIT_S = 0.2  # s of the probes' record the orbit shows, at least (`orbit_seconds`)
+ORBIT_REVS = 2.0  # the turns the orbit holds at least (at 60 rpm a fixed 0.2 s showed a fifth of one)
+ORBIT_MAX_S = 4.0  # s of the record the orbit shows at most (stopped, or turning very slowly)
 MIN_REVS = 16  # revolutions of a run-up before its maps are drawn
 
 
@@ -324,7 +326,7 @@ def gear_bearing(live: LiveMachine, band: tuple[float, float], view: int) -> Gea
 # ----------------------------------------------------------------- the Shaft tab
 @dataclass(frozen=True)
 class ShaftView:
-    orbit_x: np.ndarray  # µm: the probes at the disk over the last ORBIT_S, about where it hangs
+    orbit_x: np.ndarray  # µm: the probes at the disk over the last `orbit_seconds`, about where it hangs
     orbit_y: np.ndarray
     # the 1X vector (µm, its x probe's: amplitude and phase lag), a revolution a point
     trend_re: np.ndarray
@@ -334,8 +336,15 @@ class ShaftView:
     note: str
 
 
+def orbit_seconds(rpm: float) -> float:
+    """s of the probes' record the orbit shows at `rpm`: `ORBIT_REVS` turns, between `ORBIT_S` and `ORBIT_MAX_S`."""
+    if rpm <= 0.0:
+        return ORBIT_MAX_S
+    return min(max(ORBIT_REVS * 60.0 / rpm, ORBIT_S), ORBIT_MAX_S)
+
+
 def shaft(live: LiveMachine) -> ShaftView:
-    _t, x, y = live.orbit(ORBIT_S)
+    _t, x, y = live.orbit(orbit_seconds(live.rpm))
     _, _, v = live.trend("x")
     sweep = live.sweeps[-1].sweep
     w = np.array(sweep.speed) * RPM

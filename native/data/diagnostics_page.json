@@ -306,7 +306,7 @@
     "spectrum_plot": "<p>The casing's amplitude spectrum (flat-top window, averaged) since the last change: each tone reads its amplitude. Dotted: the mesh's harmonics. The shaded band is the envelope's: drag it, or its edges. Round the mesh, the dots are the lines at the mesh ± k × the shaft's speed.</p>",
     "cepstrum_plot": "<p>The real cepstrum: the inverse FFT of the log power spectrum. Dotted: 1/the shaft's speed and its multiples; dashed: 1/the mesh.</p>",
     "envelope_plot": "<p>The spectrum of the envelope of the record band-passed to the shaded band: the strikes' rate. Dotted: the defect's frequency and its harmonics; dots: its sidebands.</p>",
-    "orbit_plot": "<p>The disk's center as the two probes read it over the last fifth of a second.</p>",
+    "orbit_plot": "<p>The disk's center as the two probes read it over its last two turns (a fifth of a second at least, 4 s at most).</p>",
     "trend_plot": "<p>The probe's 1X vector, a revolution a point, since the shaft last changed: its length the amplitude, its angle the phase. A rub's or a hot journal's bow makes it spiral, against the spin.</p>",
     "bode_plot": "<p>The probe's 1X, 2X and 3X against the speed, a revolution a point, since the shaft last changed.</p>"
   },

@@ -13,8 +13,10 @@
 //! orbit, the 1X vector's polar trend, the 1X, 2X and 3X against the speed) and Theory, which points to the notes.
 //! The disk's whirl past `TRIP` stops the run, as a machine's protection would; Start runs it again from rest.
 //!
-//! The tab showing is worked out afresh after a change, and as it runs every `TAB_EVERY` s (the maps every
-//! `MAPS_EVERY`), as the Python's is.
+//! The tab showing is worked out afresh after a change, and as it runs: the Shaft tab every frame (its orbit and
+//! trend are cheap, and at 4 a second the orbit jumped), Gear & bearing every `TAB_EVERY` s, as the Python's is, and
+//! the run-up's maps, worked out from the whole run each time, as often as keeps them to a tenth of the time
+//! (`maps_every`: every `MAPS_EVERY` s at first, less often as the run grows).
 //!
 //! Working on it: `tests/diagnostics_page.rs` runs it headless (a trial, a live fault, a knock, the band, a run-up,
 //! a trip, a practice setup, every control named).
@@ -60,7 +62,9 @@ pub const BEARING_FAULTS: [BearingFault; 4] = [
 const STEP: f64 = 0.02; // s: a test's step's slice
 const TEXT_EVERY: f64 = 0.1; // s between the readout's rewrites
 const TAB_EVERY: f64 = 0.25; // s (wall) between the tab's redraws as it runs
-const MAPS_EVERY: f64 = 0.5; // s (wall) between the run-up's maps
+const MAPS_EVERY: f64 = 0.1; // s (wall) between the run-up's maps, at least
+const MAPS_MOST: f64 = 1.0; // s (wall) between them, at most
+const MAPS_SHARE: f64 = 0.1; // the share of the time the maps may take
 const PLAYED_AFTER: f64 = 2.0; // s of run after the reader's first change: predictions on
 const STRIP_POINTS: usize = 2000;
 const SPEED_RANGE: (f64, f64) = (0.0, 6000.0);
@@ -151,6 +155,7 @@ pub struct DiagnosticsPage {
     shaft_view: Cached<ShaftView>,
     maps: [Option<egui::TextureHandle>; 2], // the run-up's maps, made when its view is
     maps_made: bool,
+    maps_every: f64, // s (wall) between the run-up's maps: MAPS_SHARE of the time, as the last took
     pub error: Option<String>,
 }
 
@@ -187,6 +192,7 @@ impl DiagnosticsPage {
             shaft_view: Cached::default(),
             maps: [None, None],
             maps_made: false,
+            maps_every: MAPS_EVERY,
             error: None,
         };
         page.apply(&first);
@@ -673,8 +679,11 @@ impl DiagnosticsPage {
     }
 
     fn run_up_tab(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
-        if self.run_view.due(self.running, MAPS_EVERY) {
+        if self.run_view.due(self.running, self.maps_every) {
+            let began = Instant::now();
             self.run_view.set(view::run_up(&self.live));
+            let took = began.elapsed().as_secs_f64();
+            self.maps_every = (took / MAPS_SHARE).clamp(MAPS_EVERY, MAPS_MOST);
             self.maps_made = false;
         }
         self.map_pictures(ui.ctx());
@@ -869,7 +878,7 @@ impl DiagnosticsPage {
     }
 
     fn shaft_tab(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {
-        if self.shaft_view.due(self.running, TAB_EVERY) {
+        if self.shaft_view.due(self.running, 0.0) {
             self.shaft_view.set(view::shaft(&self.live));
         }
         let sv = self.shaft_view.view.clone().expect("the shaft's view");
