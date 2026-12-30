@@ -259,12 +259,25 @@ impl TrainDrawn {
                 paint.muted,
             );
         }
-        painter.text(
-            to((cx, cy - DIAL - 0.03)),
-            Align2::CENTER_TOP,
-            format!("{} rpm", number(d.rpm, 4)),
-            font,
-            paint.muted,
+        // two lines, no wider than the dial, kept inside the drawing: on one line a long train's end disk ran into
+        // it and the right edge cut it ("801.6 rpr"; #950 A11)
+        let text = format!("{}\nrpm", number(d.rpm, 4));
+        let galley = painter.layout(text.clone(), font, paint.muted, f32::INFINITY);
+        let galley = {
+            let job = egui::text::LayoutJob {
+                halign: egui::Align::Center,
+                ..(*galley.job).clone()
+            };
+            painter.layout_job(job)
+        };
+        let clip = painter.clip_rect();
+        let top = to((cx, cy - DIAL - 0.03));
+        let half = 0.5 * galley.size().x;
+        let x = top.x.clamp(
+            clip.left() + half + 2.0,
+            (clip.right() - half - 2.0).max(clip.left() + half + 2.0),
         );
+        painter.galley(pos2(x, top.y), galley, paint.muted);
+        crate::shown::record("label", &text);
     }
 }

@@ -882,7 +882,9 @@ impl TorsionalPage {
         let steady = self.state.theory.then(|| self.steady());
         let rv = view::response(&self.live, link, steady.as_ref().map(|(r, s)| (r.as_slice(), s)));
         let logs = (false, true);
+        // in rpm, as the plot above it (#950 A11)
         let response = still(ui, "response", 0.4 * room, "Motor speed (rpm)", "Swing (N·m)")
+            .x_unprefixed()
             .logs(false, true)
             .show(ui, |p| {
                 for (k, tr) in rv.traces.iter().enumerate() {

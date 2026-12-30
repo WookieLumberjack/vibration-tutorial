@@ -720,8 +720,10 @@ impl DiagnosticsPage {
         }
         colorbar(ui);
         let lin = (false, false);
+        // in m/s², as the readout under it (#950 A11)
         let response = still(ui, "orders", present::grows(h), "Shaft speed (rpm)", "Amplitude (m/s²)")
             .x_unprefixed()
+            .y_unprefixed()
             .legend()
             .show(ui, |p| {
                 if let Some((r0, r1)) = span {
@@ -735,7 +737,8 @@ impl DiagnosticsPage {
                     let s = Curve::new(rv.steady_rpm.clone(), steady.clone());
                     p.line(dashed(&format!("{}X steady", k + 1), &s, mass, 1.5, lin));
                     let t = Curve::new(rv.rpm.clone(), track.clone());
-                    p.line(line(&format!("{}X tracked", k + 1), &t, mass, 2.0, lin));
+                    // no band: held at a speed, the tracked values stack at one x and egui filled them as a wedge
+                    p.line(line(&format!("{}X tracked", k + 1), &t, mass, 2.0, lin).allow_band(false));
                 }
                 p.vline(VLine::new("", rpm).color(paint("strong")).width(1.5));
             });
@@ -852,13 +855,15 @@ impl DiagnosticsPage {
         }
         let env = Curve::new(gv.env_f.clone(), gv.env_a.clone());
         let side = Curve::new(gv.env_side_f.clone(), gv.env_side_a.clone());
-        let response = still(ui, "envelope", present::grows(h), "Frequency (Hz)", "Envelope (m/s²)").show(ui, |p| {
-            p.line(line("", &env, paint("mass.0"), 1.2, lin));
-            for l in &gv.defect_lines {
-                p.vline(VLine::new("", *l).color(muted).width(1.0).style(dotted));
-            }
-            p.points(dots("", &side, paint("force"), 4.5, true, lin));
-        });
+        let response = still(ui, "envelope", present::grows(h), "Frequency (Hz)", "Envelope (m/s²)")
+            .y_unprefixed()
+            .show(ui, |p| {
+                p.line(line("", &env, paint("mass.0"), 1.2, lin));
+                for l in &gv.defect_lines {
+                    p.vline(VLine::new("", *l).color(muted).width(1.0).style(dotted));
+                }
+                p.points(dots("", &side, paint("force"), 4.5, true, lin));
+            });
         rich::tip(response.response, &self.tip("envelope_plot"));
         rich::label(ui, &gv.note, true);
     }

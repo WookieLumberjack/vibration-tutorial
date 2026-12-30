@@ -819,7 +819,13 @@ impl GyroscopePage {
                 }
             }
         }
-        let response = still(ui, "path", h, "", "")
+        // the axes named (#950 A11): the tip's track on the table in mm, or the axis' end, a unit long, from above
+        let (across, along) = if pv.track {
+            ("x (mm)", "y (mm)")
+        } else {
+            ("sin θ cos φ", "sin θ sin φ")
+        };
+        let response = still(ui, "path", h, across, along)
             .with(|p| p.data_aspect(1.0).show_axes([true, true]))
             .show(ui, |p| {
                 for c in &circles {
@@ -892,7 +898,7 @@ impl GyroscopePage {
                 p.line(line("slow steady", &slow, paint("mass.0"), 2.0, logs));
                 p.line(line("fast steady", &fast, paint("mass.1"), 2.0, logs));
                 if !mine.x.is_empty() {
-                    p.points(dots("", &mine, paint("strong"), 5.0, true, logs));
+                    p.points(dots("your points", &mine, paint("strong"), 5.0, true, logs));
                 }
             });
         rich::tip(response.response, &self.tip("precession_plot"));
