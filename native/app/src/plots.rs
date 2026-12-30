@@ -34,10 +34,10 @@ use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use eframe::egui::{self, Color32, Id, Pos2, Rect, Ui, Vec2};
+use eframe::egui::{self, Color32, Id, Pos2, Rect, Ui, Vec2, vec2};
 use egui_plot::{
-    Axis, AxisHints, Corner, GridInput, GridMark, Legend, Line, LineStyle, Plot, PlotMemory, PlotPoints, PlotResponse,
-    PlotUi, Points,
+    Axis, AxisHints, Corner, GridInput, GridMark, Legend, Line, LineStyle, MarkerShape, Plot, PlotMemory, PlotPoints,
+    PlotResponse, PlotUi, Points,
 };
 use image::ImageEncoder;
 use vib_models::plot::Curve;
@@ -662,12 +662,63 @@ fn sample(painter: &egui::Painter, icon: Rect, look: Look, color: Color32) {
                 }
             }
         }
-        Look::Dots { radius, filled } => {
-            let radius = radius.min(size * 0.4);
-            if filled {
-                painter.circle_filled(icon.center(), radius, color);
-            } else {
-                painter.circle_stroke(icon.center(), radius, egui::Stroke::new(1.0, color));
+        Look::Dots { radius, filled, shape } => {
+            let r = radius.min(size * 0.4);
+            let c = icon.center();
+            let stroke = egui::Stroke::new(1.0, color);
+            let fill = if filled { color } else { Color32::TRANSPARENT };
+            let poly = |points: Vec<Pos2>| egui::Shape::convex_polygon(points, fill, stroke);
+            let s3 = 0.5 * 3f32.sqrt();
+            // the marker as the plot draws it (#950 A11: OMA's crosses showed as rings)
+            match shape {
+                MarkerShape::Circle if filled => {
+                    painter.circle_filled(c, r, color);
+                }
+                MarkerShape::Circle => {
+                    painter.circle_stroke(c, r, stroke);
+                }
+                MarkerShape::Square => {
+                    painter.add(poly(vec![
+                        c + vec2(-r, -r) * std::f32::consts::FRAC_1_SQRT_2,
+                        c + vec2(r, -r) * std::f32::consts::FRAC_1_SQRT_2,
+                        c + vec2(r, r) * std::f32::consts::FRAC_1_SQRT_2,
+                        c + vec2(-r, r) * std::f32::consts::FRAC_1_SQRT_2,
+                    ]));
+                }
+                MarkerShape::Diamond => {
+                    painter.add(poly(vec![
+                        c + vec2(0.0, -r),
+                        c + vec2(r, 0.0),
+                        c + vec2(0.0, r),
+                        c + vec2(-r, 0.0),
+                    ]));
+                }
+                MarkerShape::Up | MarkerShape::Down | MarkerShape::Left | MarkerShape::Right => {
+                    let tri = [vec2(0.0, -r), vec2(r * s3, 0.5 * r), vec2(-r * s3, 0.5 * r)];
+                    let turn = |v: Vec2| match shape {
+                        MarkerShape::Down => vec2(v.x, -v.y),
+                        MarkerShape::Left => vec2(v.y, v.x),
+                        MarkerShape::Right => vec2(-v.y, v.x),
+                        _ => v,
+                    };
+                    painter.add(poly(tri.iter().map(|v| c + turn(*v)).collect()));
+                }
+                MarkerShape::Cross => {
+                    let d = r * std::f32::consts::FRAC_1_SQRT_2;
+                    painter.line_segment([c + vec2(-d, -d), c + vec2(d, d)], stroke);
+                    painter.line_segment([c + vec2(d, -d), c + vec2(-d, d)], stroke);
+                }
+                MarkerShape::Plus => {
+                    painter.line_segment([c + vec2(-r, 0.0), c + vec2(r, 0.0)], stroke);
+                    painter.line_segment([c + vec2(0.0, -r), c + vec2(0.0, r)], stroke);
+                }
+                MarkerShape::Asterisk => {
+                    for k in 0..3 {
+                        let a = std::f32::consts::FRAC_PI_3 * k as f32;
+                        let v = vec2(a.sin(), a.cos()) * r;
+                        painter.line_segment([c - v, c + v], stroke);
+                    }
+                }
             }
         }
     }
@@ -725,8 +776,15 @@ struct Held {
 /// the same for a solid line and a dashed one (#950 B9).
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Look {
-    Line { width: f32, style: LineStyle },
-    Dots { radius: f32, filled: bool },
+    Line {
+        width: f32,
+        style: LineStyle,
+    },
+    Dots {
+        radius: f32,
+        filled: bool,
+        shape: MarkerShape,
+    },
 }
 
 impl Default for Look {
@@ -1487,6 +1545,41 @@ impl Styled for egui_plot::HLine {
     }
 }
 
+/// Points drawn with `shape`, their legend's sample drawn the same (`.shape` leaves the legend's sample a dot).
+pub trait Marked: Sized {
+    fn marked(self, shape: MarkerShape) -> Self;
+}
+
+impl Marked for Points<'_> {
+    fn marked(self, shape: MarkerShape) -> Self {
+        reshape(egui_plot::PlotItem::name(&self), shape);
+        self.shape(shape)
+    }
+}
+
+/// The last series kept under `name` marked with `shape` (its legend's sample).
+fn reshape(name: &str, shape: MarkerShape) {
+    if name.is_empty() {
+        return;
+    }
+    let set = |all: &mut Vec<Held>| {
+        if let Some(h) = all.iter_mut().rev().find(|h| h.name == name)
+            && let Look::Dots { radius, filled, .. } = h.look
+        {
+            h.look = Look::Dots { radius, filled, shape };
+        }
+    };
+    if EXTENT.get().is_none() {
+        PENDING.with(|p| set(&mut p.borrow_mut()));
+    } else {
+        KEPT.with(|k| {
+            if let Some(kept) = k.borrow_mut().as_mut() {
+                set(kept);
+            }
+        });
+    }
+}
+
 fn mark_look(style: LineStyle) -> Look {
     Look::Line {
         width: crate::look::line_scale(),
@@ -1571,7 +1664,17 @@ pub fn dots_of(name: &str, pts: Vec<[f64; 2]>, color: Color32, radius: f32, fill
         crate::shown::record("series", name); // a name shows only in a legend
     }
     let radius = radius * crate::look::marker_scale();
-    keep(name, &pts, false, color, Look::Dots { radius, filled });
+    keep(
+        name,
+        &pts,
+        false,
+        color,
+        Look::Dots {
+            radius,
+            filled,
+            shape: MarkerShape::Circle,
+        },
+    );
     Points::new(name.to_string(), shown(name, pts))
         .color(color)
         .radius(radius)

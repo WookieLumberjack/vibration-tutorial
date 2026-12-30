@@ -17,6 +17,7 @@
 //! Working on it: `tests/torsional_page.rs` runs it headless (a trial, a live change, a twist by hand, the points
 //! landing, Holzer's walk, add and remove, the tabs, every control named).
 
+use crate::plots::Marked;
 use crate::plots::Styled;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -843,7 +844,7 @@ impl TorsionalPage {
                     let cross = Curve::new(at.iter().map(|c| c.0).collect(), at.iter().map(|c| c.1).collect());
                     p.points(
                         dots("", &cross, paint("strong"), 5.0, false, lin)
-                            .shape(MarkerShape::Cross)
+                            .marked(MarkerShape::Cross)
                             .filled(false),
                     );
                 }

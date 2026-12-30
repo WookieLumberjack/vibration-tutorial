@@ -23,6 +23,7 @@
 //! the accelerometers, peaks and poles picked, Fit now, the scrub, predictions after play, Defaults, a practice
 //! setup, following the chain).
 
+use crate::plots::Marked;
 use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
@@ -1030,7 +1031,7 @@ impl OmaPage {
                 for (f, s, label) in &sv.harmonics {
                     p.points(
                         dots("", &Curve::point(*f, *s), force, 7.0, false, ly)
-                            .shape(MarkerShape::Cross)
+                            .marked(MarkerShape::Cross)
                             .radius(7.0),
                     );
                     crate::shown::record("label", label);
@@ -1173,7 +1174,7 @@ impl OmaPage {
                         .unwrap_or_default();
                     let mut points = dots(name, &curve, *c, 3.5, *filled, lin);
                     if *status == Stability::Frequency {
-                        points = points.shape(MarkerShape::Cross).radius(4.0);
+                        points = points.marked(MarkerShape::Cross).radius(4.0);
                     }
                     p.points(points);
                 }

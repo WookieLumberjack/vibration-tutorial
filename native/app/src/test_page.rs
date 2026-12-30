@@ -24,6 +24,7 @@
 //! the live changes and the friction box, the modes and their poles picked, the scrub, predictions after play,
 //! Defaults, a practice setup, following the chain).
 
+use crate::plots::Marked;
 use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
@@ -1033,7 +1034,16 @@ impl ModalTestPage {
         let lin = (false, false);
         let bv = view::block_view(&mut self.live, &self.state);
         let block_tip = self.tip("block_plot");
-        let response = still(ui, "block", (2.0 * parts).max(80.0), "Time in the block (s)", "").show(ui, |p| {
+        // its units (#950 A11): the force in red (N), the response in blue (m/s²), as in the strips beside
+        let response = still(
+            ui,
+            "block",
+            (2.0 * parts).max(80.0),
+            "Time in the block (s)",
+            "(N, m/s²)",
+        )
+        .y_unprefixed()
+        .show(ui, |p| {
             let pad = 0.01 * (bv.span.1 - bv.span.0);
             p.set_plot_bounds_x(bv.span.0 - pad..=bv.span.1 + pad);
             p.line(dashed("", &bv.window, paint("grey"), 1.0, lin));
@@ -1259,7 +1269,7 @@ impl ModalTestPage {
                         .unwrap_or_default();
                     let mut points = dots(name, &curve, *c, 3.5, *filled, lin);
                     if *status == Stability::Frequency {
-                        points = points.shape(egui_plot::MarkerShape::Cross).radius(4.0);
+                        points = points.marked(egui_plot::MarkerShape::Cross).radius(4.0);
                     }
                     p.points(points);
                 }

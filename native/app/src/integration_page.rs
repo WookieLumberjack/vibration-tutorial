@@ -19,6 +19,7 @@
 //! Working on it: `tests/integration_page.rs` (every control named, the trials and tabs, a pluck, a step dragged, a
 //! blow-up, a live change of k keeping Δt, Defaults, a practice design).
 
+use crate::plots::Marked;
 use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
@@ -694,7 +695,7 @@ impl IntegrationPage {
                 }
                 for m in v.points.iter().filter(|m| !m.faded) {
                     let c = Curve::new(m.x.clone(), m.y.clone());
-                    p.points(dots(&m.name, &c, paint(&m.role), 4.5, true, lx).shape(MarkerShape::Circle));
+                    p.points(dots(&m.name, &c, paint(&m.role), 4.5, true, lx).marked(MarkerShape::Circle));
                 }
                 p.vline(VLine::new("", step).color(paint("strong")).width(2.0));
                 let r = p.response();

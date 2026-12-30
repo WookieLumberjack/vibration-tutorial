@@ -13,6 +13,7 @@
 //! predictions after play, every control named). Not yet here: Practice and Defaults (shell-wide, next), and the
 //! frame budget (this page is cheap).
 
+use crate::plots::Marked;
 use crate::plots::Styled;
 use std::collections::HashMap;
 
@@ -1109,7 +1110,7 @@ impl SdofPage {
                     true,
                 ) // the Python's DragPoint, 14 px across
                 .filled(true)
-                .shape(egui_plot::MarkerShape::Circle),
+                .marked(egui_plot::MarkerShape::Circle),
             );
             let r = plot.response();
             let screen = |i: usize| plot.screen_from_plot(egui_plot::PlotPoint::new(pv.poles.x[i], pv.poles.y[i]));

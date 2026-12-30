@@ -22,6 +22,7 @@
 //! Working on it: `tests/acoustics_page.rs` (every control named, a point landing, a sweep, the shaker dragged, the
 //! tabs, the trials and predictions after play, Reset and Defaults, a practice setup).
 
+use crate::plots::Marked;
 use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
@@ -886,7 +887,7 @@ fn sea_tab(ui: &mut egui::Ui, sv: &SeaView, paint: &dyn Fn(&str) -> Color32, tip
             p.line(dashed("SEA: in", &p_inf, paint("force"), 1.5, logs));
             p.line(dashed("SEA: out", &sv.radiated_sea, paint("mass.0"), 1.5, logs));
             p.points(dots("the shaker's, in", &sv.power_in, paint("force"), 4.5, true, logs));
-            p.points(dots("sound, out", &sv.radiated, paint("mass.0"), 4.5, true, logs).shape(MarkerShape::Up));
+            p.points(dots("sound, out", &sv.radiated, paint("mass.0"), 4.5, true, logs).marked(MarkerShape::Up));
         });
     named(&response.response, "Power against Frequency");
     rich::tip(response.response, &tips[4]);

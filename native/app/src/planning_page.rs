@@ -21,6 +21,7 @@
 //! by a click, the operating point, the handles, the trials and predictions after play, Reset and Defaults, a
 //! practice setup, following the chain).
 
+use crate::plots::Marked;
 use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
@@ -806,18 +807,18 @@ impl PlanningPage {
                 p.points(dots("", &ov.ods, strong, 3.5, true, lin));
                 p.points(
                     crate::plots::dots_of("", points(&ov.measured), force, 5.5, false)
-                        .shape(MarkerShape::Diamond)
+                        .marked(MarkerShape::Diamond)
                         .allow_hover(false),
                 );
                 let at = |i: usize| [i as f64 + 1.0, ov.ods.y[i + 1]];
                 p.points(
                     crate::plots::dots_of("", vec![at(ov.reference)], strong, 8.0, false)
-                        .shape(MarkerShape::Square)
+                        .marked(MarkerShape::Square)
                         .allow_hover(false),
                 );
                 p.points(
                     crate::plots::dots_of("", vec![at(ov.driven)], force, 7.0, true)
-                        .shape(MarkerShape::Down)
+                        .marked(MarkerShape::Down)
                         .allow_hover(false),
                 );
             });
@@ -979,6 +980,7 @@ impl PlanningPage {
             "Mode",
             "Share (of the ODS's largest)",
         )
+        .y_unprefixed() // a phrase, not a unit: it read "(mof the ODS's largest)" (#950 A11)
         .x_names(&names)
         .show(ui, |p| {
             p.set_plot_bounds_x(-0.6..=(n as f64 - 0.4));

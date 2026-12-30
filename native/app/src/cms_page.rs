@@ -19,6 +19,7 @@
 //! Working on it: `tests/cms_page.rs` runs it headless (every trial, a cut, a mode picked, a component overlay, the
 //! live tabs stepped, Defaults, a practice design, every control named).
 
+use crate::plots::Marked;
 use crate::plots::Styled;
 use std::collections::HashMap;
 
@@ -842,7 +843,7 @@ fn convergence_ui(ui: &mut egui::Ui, view: &ConvergenceView, height: f32, paint:
                 7.5,
                 false,
             )
-            .shape(MarkerShape::Circle)
+            .marked(MarkerShape::Circle)
         })
         .collect();
     let first = view.ticks.first().copied().unwrap_or(0) as f64;

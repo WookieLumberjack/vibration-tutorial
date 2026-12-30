@@ -17,6 +17,7 @@
 //! Working on it: `tests/coupling_page.rs` runs it headless (every trial, a split, a mode picked from its row, each
 //! tab, Defaults, a practice design, every control named).
 
+use crate::plots::Marked;
 use crate::plots::Styled;
 use std::collections::HashMap;
 
@@ -717,7 +718,7 @@ fn veering_ui(ui: &mut egui::Ui, view: &VeeringView, paint: &dyn Fn(&str) -> Col
                 .color(muted)
                 .anchor(Align2::LEFT_CENTER),
         );
-        p.points(crate::plots::dots_of("", now, strong, 5.0, false).shape(MarkerShape::Circle));
+        p.points(crate::plots::dots_of("", now, strong, 5.0, false).marked(MarkerShape::Circle));
     });
     rich::label(ui, &view.note, true);
 }
@@ -774,7 +775,7 @@ fn shapes_ui(ui: &mut egui::Ui, panels: &[ShapePanel], theta: f64, paint: &dyn F
             4.5,
             true,
         )
-        .shape(MarkerShape::Square);
+        .marked(MarkerShape::Square);
         let model = dashed(
             &panel.model_name,
             &Curve::new(panel.x.clone(), panel.model.clone()),
@@ -794,7 +795,7 @@ fn shapes_ui(ui: &mut egui::Ui, panels: &[ShapePanel], theta: f64, paint: &dyn F
             5.5,
             false,
         )
-        .shape(MarkerShape::Circle);
+        .marked(MarkerShape::Circle);
         let now: Vec<f64> = panel.chain.iter().map(|v| v * theta.cos()).collect();
         let swing = Curve::new(panel.x.clone(), now.clone());
         let swing_dots: Vec<[f64; 2]> = panel.x.iter().zip(&now).skip(1).map(|(x, y)| [*x, *y]).collect();
@@ -832,7 +833,7 @@ fn shapes_ui(ui: &mut egui::Ui, panels: &[ShapePanel], theta: f64, paint: &dyn F
                 p.points(model_marks);
                 p.line(line("", &swing, color, 3.0, (false, false)));
                 p.points(crate::plots::dots_of("", swing_dots, color, 5.0, true));
-                p.points(crate::plots::dots_of("", marks, force, 6.5, true).shape(MarkerShape::Diamond));
+                p.points(crate::plots::dots_of("", marks, force, 6.5, true).marked(MarkerShape::Diamond));
             });
     }
 }

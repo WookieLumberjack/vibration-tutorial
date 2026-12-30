@@ -20,6 +20,7 @@
 //! Working on it: `tests/builder_page.rs` runs it headless (a trial, a part built and moved, a push and a tap, a
 //! box changed as it runs, Undo and Redo, the sweeps' tabs, a practice setup, every control named).
 
+use crate::plots::Marked;
 use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
@@ -1712,7 +1713,7 @@ impl BuilderPage {
                     draw(pu, pts, *c, *w, *s);
                 }
                 if !nodes.is_empty() {
-                    pu.points(crate::plots::drawn_dots(nodes, node_color, 2.0, true).shape(MarkerShape::Circle));
+                    pu.points(crate::plots::drawn_dots(nodes, node_color, 2.0, true).marked(MarkerShape::Circle));
                 }
                 let r = pu.response();
                 let to = |p: egui::Pos2| {

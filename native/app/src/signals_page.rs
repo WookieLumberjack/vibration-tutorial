@@ -20,6 +20,7 @@
 //! Working on it: `tests/signals_page.rs` (every control named, blocks joining the average, a strike, the grips, a
 //! live change, aliasing and the filter, the spectrogram, predictions after play, Defaults, a practice setup).
 
+use crate::plots::Marked;
 use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
@@ -592,7 +593,7 @@ impl SignalsPage {
             for c in [&tv.upper, &tv.lower] {
                 p.line(dashed("", c, paint("fit"), 1.2, lin));
             }
-            p.points(dots("", &tv.blows, paint("force"), 5.0, true, lin).shape(MarkerShape::Down));
+            p.points(dots("", &tv.blows, paint("force"), 5.0, true, lin).marked(MarkerShape::Down));
         });
         rich::tip(response.response, &self.tip("time"));
     }

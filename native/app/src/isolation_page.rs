@@ -15,6 +15,7 @@
 //! Working on it: `tests/isolation_page.rs` runs it headless (a dwell landing T both ways, a run up building the
 //! floor force, a pull, the grips, a change mid-run, a challenge met, every control named).
 
+use crate::plots::Marked;
 use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
@@ -1003,7 +1004,8 @@ impl IsolationPage {
                     p.points(dots("", &v.earlier, paint("faint"), 3.0, true, ll));
                     p.points(dots("the machine shaking", &v.machine, paint("mass.0"), 4.5, true, ll));
                     p.points(
-                        dots("the floor shaking", &v.floor, paint("mass.1"), 5.5, true, ll).shape(MarkerShape::Diamond),
+                        dots("the floor shaking", &v.floor, paint("mass.1"), 5.5, true, ll)
+                            .marked(MarkerShape::Diamond),
                     );
                     p.vline(VLine::new("", speed).color(paint("force")).width(2.0));
                 }

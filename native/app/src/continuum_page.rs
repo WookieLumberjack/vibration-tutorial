@@ -16,6 +16,7 @@
 //! Working on it: `tests/continuum_page.rs` (every control named, the trials and tabs, a pluck and a tap, a drive
 //! landing points, the frequency dragged, the length grip, the plate, Defaults, a practice design).
 
+use crate::plots::Marked;
 use crate::plots::Styled;
 use std::collections::HashMap;
 use std::time::Instant;
@@ -1040,7 +1041,7 @@ impl ContinuumPage {
                     } else {
                         ROW + g * vib_models::periodic::interp(h, &bv.x, &bv.u)
                     };
-                    pu.points(crate::plots::drawn_dots(vec![[h, y]], force, 6.0, true).shape(MarkerShape::Down));
+                    pu.points(crate::plots::drawn_dots(vec![[h, y]], force, 6.0, true).marked(MarkerShape::Down));
                 }
                 pu.text(
                     Text::new("", PlotPoint::new(0.0, 2.0 * ROW), "Continuum")
@@ -1344,7 +1345,7 @@ impl ContinuumPage {
                     p.line(line);
                 }
                 for (pts, c, filled) in marks {
-                    p.points(crate::plots::dots_of("", pts.clone(), c, 4.5, filled).shape(MarkerShape::Circle));
+                    p.points(crate::plots::dots_of("", pts.clone(), c, 4.5, filled).marked(MarkerShape::Circle));
                     if !filled {
                         p.points(crate::plots::dots_of("", pts, c, 4.5, false));
                     }
