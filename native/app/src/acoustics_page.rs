@@ -560,6 +560,7 @@ impl AcousticsPage {
                 free_body_columns(ui, height, &fb, &self.labels, FORCES_NAME, &forces_tip, paint)
             });
         });
+        ui.add_space(6.0); // the slice's frame clear of the row above's labels
         self.slice_ui(ui, height, paint);
         ui.horizontal_wrapped(|ui| {
             ui.label("Speed:");
@@ -628,12 +629,14 @@ impl AcousticsPage {
         let (dx, dz) = (d.x[1] - d.x[0], d.z[1] - d.z[0]);
         let top = d.z[d.z.len() - 1] + dz / 2.0;
         let a = d.a;
+        // a band over the field for its caption, so the field ends inside the frame, not cut off at its edge
+        let head = 0.14 * (top + 0.25 * a);
         let response = still(ui, "acoustics slice", height, "x (m)", "Into the room (m)")
             .with(|p| p.data_aspect(1.0).show_grid(false))
             .show(ui, move |pu| {
                 pu.set_plot_bounds(egui_plot::PlotBounds::from_min_max(
                     [x0 - dx, -0.25 * a],
-                    [x1 + dx, top],
+                    [x1 + dx, top + head],
                 ));
             });
         let transform = response.transform;
@@ -1038,8 +1041,8 @@ fn paint_slice(
     }
     let corner = at(x0, d.z[d.z.len() - 1] + dz / 2.0);
     painter.text(
-        corner + egui::vec2(2.0, 2.0),
-        egui::Align2::LEFT_TOP,
+        corner + egui::vec2(0.0, -3.0),
+        egui::Align2::LEFT_BOTTOM, // in the band over the field (`slice_ui`)
         &d.caption,
         egui::FontId::proportional(12.0),
         paint("muted"),
