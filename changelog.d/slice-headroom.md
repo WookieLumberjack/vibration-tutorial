@@ -1,0 +1,1 @@
+- Vibro-acoustics' sound field ends inside its plot, its caption in a band above it, clear of the row above (#950)
