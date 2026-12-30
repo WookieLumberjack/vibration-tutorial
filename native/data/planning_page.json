@@ -33,7 +33,7 @@
         1.0
       ],
       "name": "Three sensors by effective independence",
-      "note": "Eight 1 kg masses on 1000 N/m springs, its first three modes (0.929, 2.755 and 4.487 Hz) the targets, and three sensors. EfI starts from all eight and drops, in turn, masses 1, 6, 4, 7 and 3, each the one that adds least to <m>det(ΦᵀΦ)</m>, leaving masses 2, 5 and 8: 10.5 % of all eight's Fisher information. The modes' noise is 1.61, 1.55 and 1.29 times what eight sensors would give, and no two of them look alike at the sensors (the auto-MAC's largest off-diagonal is 0.041).",
+      "note": "Eight 1 kg masses on 1000 N/m springs, its first three modes (0.929, 2.755 and 4.487 Hz) the targets, and three sensors. <then>EfI starts from all eight and drops, in turn, masses 1, 6, 4, 7 and 3, each the one that adds least to <m>det(ΦᵀΦ)</m>, leaving masses 2, 5 and 8: 10.5 % of all eight's Fisher information. The modes' noise is 1.61, 1.55 and 1.29 times what eight sensors would give, and no two of them look alike at the sensors (the auto-MAC's largest off-diagonal is 0.041).",
       "targets": 3,
       "sensors": 3,
       "method": "EFI",
@@ -77,7 +77,7 @@
         1.0
       ],
       "name": "Evenly spaced isn't as good",
-      "note": "The same chain and targets with three sensors spread evenly, at masses 3, 5 and 8: 7.75 % of the Fisher information, and modes 2 and 3 alike enough at the sensors that their MAC is 0.188. Effective independence's 2, 5 and 8 differ by one sensor, moved one mass.",
+      "note": "The same chain and targets with three sensors spread evenly, at masses 3, 5 and 8: <then>7.75 % of the Fisher information, and modes 2 and 3 alike enough at the sensors that their MAC is 0.188. Effective independence's 2, 5 and 8 differ by one sensor, moved one mass.",
       "targets": 3,
       "sensors": 3,
       "method": "EVEN",
@@ -87,7 +87,26 @@
       "reference": 7,
       "speed": 3.0,
       "tab": 0,
-      "predict": null
+      "predict": {
+        "prompt": "Three sensors spread evenly, at masses 3, 5 and 8, instead of effective independence's 2, 5 and 8. How does their Fisher information compare with EfI's 10.5 % of all eight's?",
+        "choices": [
+          "More: even spacing sees every mode",
+          "Less: about three quarters of it",
+          "The same: one sensor moved changes little"
+        ],
+        "answer": 1,
+        "ordered": false,
+        "why": [
+          "Even spacing isn't chosen for these modes: at masses 3, 5 and 8, modes 2 and 3 look alike (MAC 0.188), and the information falls to 7.75 %.",
+          "",
+          "One sensor moved one mass changes a good deal: 7.75 % against 10.5 %, and modes 2 and 3 are harder to tell apart."
+        ],
+        "order": [
+          1,
+          0,
+          2
+        ]
+      }
     },
     {
       "masses": [
@@ -191,7 +210,7 @@
         1.0
       ],
       "name": "One sensor more",
-      "note": "Effective independence with four sensors for the three targets keeps masses 2, 3, 5 and 8: the Fisher information nearly doubles, to 19.9 %, and mode 2's noise falls from 1.55 to 1.23 times eight sensors'. A spare sensor is cheap insurance against one that fails.",
+      "note": "Effective independence with four sensors for the three targets <then>keeps masses 2, 3, 5 and 8: the Fisher information nearly doubles, to 19.9 %, and mode 2's noise falls from 1.55 to 1.23 times eight sensors'. A spare sensor is cheap insurance against one that fails.",
       "targets": 3,
       "sensors": 4,
       "method": "EFI",
@@ -301,7 +320,7 @@
         1.0
       ],
       "name": "Between two modes: a mix",
-      "note": "Halfway between modes 1 and 2, at 1.842 Hz, the ODS is neither: its MAC is 0.734 with mode 1 and 0.249 with mode 2 (the ODS tab's bars: mode 1's share is 0.86 of the ODS's largest, mode 2's 0.50, in opposite phase). An ODS is what the structure does, not one of its modes.",
+      "note": "Halfway between modes 1 and 2, at 1.842 Hz, <then>the ODS is neither: its MAC is 0.734 with mode 1 and 0.249 with mode 2 (the ODS tab's bars: mode 1's share is 0.86 of the ODS's largest, mode 2's 0.50, in opposite phase). An ODS is what the structure does, not one of its modes.",
       "targets": 3,
       "sensors": 3,
       "method": "EFI",
@@ -345,7 +364,7 @@
         1.0
       ],
       "name": "Move the force",
-      "note": "The same 1.842 Hz, the force now on mass 4: the ODS changes (MAC 0.650 with mode 1, 0.331 with mode 2), and masses 1 to 4 hardly move, the rest swinging the other way. The modes don't depend on where the force is; an ODS does.",
+      "note": "The same 1.842 Hz, the force now on mass 4: <then>the ODS changes (MAC 0.650 with mode 1, 0.331 with mode 2), and masses 1 to 4 hardly move, the rest swinging the other way. The modes don't depend on where the force is; an ODS does.",
       "targets": 3,
       "sensors": 3,
       "method": "EFI",
@@ -389,7 +408,7 @@
         1.0
       ],
       "name": "A reference that hardly moves",
-      "note": "The same ODS measured against a reference sensor on mass 1, which moves only 3.2 % as much as mass 8. Every ratio <m>X<sub>j</sub>/X<sub>ref</sub></m> is then up to 32 times larger, and in a real test the reference's noise is magnified by as much. Put the reference where the ODS moves most (mass 8 here).",
+      "note": "The same ODS measured against a reference sensor on mass 1, which moves only 3.2 % as much as mass 8. <then>Every ratio <m>X<sub>j</sub>/X<sub>ref</sub></m> is then up to 32 times larger, and in a real test the reference's noise is magnified by as much. Put the reference where the ODS moves most (mass 8 here).",
       "targets": 3,
       "sensors": 3,
       "method": "EFI",

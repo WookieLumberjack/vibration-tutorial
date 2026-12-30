@@ -71,7 +71,7 @@ OSCILLATOR_TRIALS = (
     ),
     SdofTrial(
         "Overdamped: two real poles",
-        "<m>c</m> = 80 N·s/m, <m>ζ = 2</m>. The poles have left the imaginary axis for two points on the real one, at "
+        "<m>c</m> = 80 N·s/m, <m>ζ = 2</m>. <then>The poles have left the imaginary axis for two points on the real one, at "
         "−5.4 and −74.6 s<sup>−1</sup>: two decays and no oscillation. Drag either along the real axis, or off it, "
         "and <m>k</m> and <m>c</m> follow, the motion carrying on.",
         damping=80.0,
@@ -104,7 +104,7 @@ OSCILLATOR_TRIALS = (
     SdofTrial(
         "Building the frequency response: a sweep",
         "The drive steps from 1.05 to 9.55 Hz, dwelling at each frequency until the swing is steady, and each "
-        "point lands as it's measured: the peak builds up near <m>f<sub>n</sub></m>, and the lag climbs through 90° "
+        "point lands as it's measured: <then>the peak builds up near <m>f<sub>n</sub></m>, and the lag climbs through 90° "
         "there. Show the theory's curve over the points: <m>|H|</m> falls to <m>1/√2</m> of its peak at 3.01 and "
         "3.33 Hz, 0.32 Hz apart, so <m>ζ ≈ Δf/2f<sub>n</sub> = 0.050</m>. On the Nyquist plot below, the points near "
         "resonance trace nearly a circle of diameter <m>1/cω<sub>n</sub></m> = 25 mm/N.",

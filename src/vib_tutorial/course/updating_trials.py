@@ -109,7 +109,7 @@ def _trial(name: str, note: str, **fields) -> UpdatingState:
 TRIALS = (
     _trial(
         "One mass 20 % too heavy",
-        "The model's <m>m<sub>2</sub></m> is 1.2 times the structure's: its frequencies are too low, by 1.8, 3.2, 0.5 and 3.5 %, and "
+        "The model's <m>m<sub>2</sub></m> is 1.2 times the structure's: <then>its frequencies are too low, by 1.8, 3.2, 0.5 and 3.5 %, and "
         "driven at the test's mode 1 it lags further behind than the structure. A mass error and a spring error "
         "both just move the frequencies; which one it is, and where, takes the pattern of the errors over the modes.",
         changes=(("m", 1, 1.2),),
@@ -193,7 +193,7 @@ TRIALS = (
     ),
     _trial(
         "No error: the test's own noise",
-        "The model is exactly the structure, and the two swing in step. Every difference left in the table is the "
+        "The model is exactly the structure, and the two swing in step. <then>Every difference left in the table is the "
         "test's: its frequencies within 0.3 %, and the highest mode it finds (mode 3) at a MAC of only 0.92, its "
         "curve fit's error. The model can't be correlated more finely than that.",
         source=Source.HAMMER,
@@ -201,7 +201,7 @@ TRIALS = (
     _trial(
         "Update: find the stiff spring",
         "<m>k<sub>3</sub></m> 30 % too stiff, the springs updated against the hammer test's three frequencies and shapes: press "
-        "<i>Update</i> and watch the model close in on the structure, from well ahead of it to a little behind. <m>k<sub>3</sub></m> "
+        "<i>Update</i> and watch the model close in on the structure, from well ahead of it to a little behind. <then><m>k<sub>3</sub></m> "
         "comes down from 1.30 to 1.02 in a few presses, and the other springs stay within 3.5 % of the truth. What is left is the test's: its shapes' "
         "errors pull the springs a little.",
         changes=(("k", 2, 1.3),),
@@ -210,7 +210,7 @@ TRIALS = (
     ),
     _trial(
         "Update: masses too, not unique",
-        "Springs and masses updated together against every mode: press <i>Update</i> a few times. The fit is near "
+        "Springs and masses updated together against every mode: press <i>Update</i> a few times. <then>The fit is near "
         "perfect, but every factor comes out 2 to 4 % high instead of <m>k<sub>3</sub></m> alone coming down. Scaling every mass and "
         "spring together changes no frequency and no shape: one singular value is 0, and the data can't fix that "
         "direction. Pin it with a known mass (untick masses) or regularization.",
@@ -220,7 +220,7 @@ TRIALS = (
     ),
     _trial(
         "Update: regularized",
-        "The same springs, regularization λ = 1: press <i>Update</i> a few times. Each step is held near where the "
+        "The same springs, regularization λ = 1: press <i>Update</i> a few times. <then>Each step is held near where the "
         "updating started, and <m>k<sub>3</sub></m> only comes down to 1.29: regularization trades the fit for the smallest change. "
         "It settles what the data can't, but here it keeps the model's error. Lower it and press again.",
         changes=(("k", 2, 1.3),),

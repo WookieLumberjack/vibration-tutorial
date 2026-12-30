@@ -55,7 +55,7 @@
     },
     {
       "name": "Windows",
-      "note": "The same tones through a Hann window. The 50.5 Hz tone reads 0.85 of its truth (−1.4 dB) and spreads over a few lines, but its skirts fall as 1/<m>f</m>³: the small tone at 70 Hz stands clear, read at 0.99 of its truth. Pick Flat top: the 50.5 Hz tone reads 0.999 of its truth, wherever it falls; the price is a main lobe 5 lines wide each side. The Windows tab sets them side by side.",
+      "note": "The same tones through a Hann window. <then>The 50.5 Hz tone reads 0.85 of its truth (−1.4 dB) and spreads over a few lines, but its skirts fall as 1/<m>f</m>³: the small tone at 70 Hz stands clear, read at 0.99 of its truth. Pick Flat top: the 50.5 Hz tone reads 0.999 of its truth, wherever it falls; the price is a main lobe 5 lines wide each side. The Windows tab sets them side by side.",
       "mass": 1.0,
       "stiffness": 35530.6,
       "damping": 7.54,
@@ -250,7 +250,7 @@
     },
     {
       "name": "A struck mode",
-      "note": "The hammer strikes as each block starts (a triggered measurement), on a 50 Hz body with <m>ζ</m> = 0.01: 49.75 Hz with the accelerometer's 10 g on it. Its half-power width, <m>2ζf<sub>n</sub></m> = 1 Hz, has four lines across it in a 4 s block (<m>Δf</m> = 0.25 Hz), and the peak meets the dashed truth. Halve the block, and again: with <m>Δf</m> = 1 Hz the peak is a line or two wide and reads low. No window here: the ringing dies inside the block, and a Hann window would throw away its start, where most of it is.",
+      "note": "The hammer strikes as each block starts (a triggered measurement), on a 50 Hz body with <m>ζ</m> = 0.01: 49.75 Hz with the accelerometer's 10 g on it. <then>Its half-power width, <m>2ζf<sub>n</sub></m> = 1 Hz, has four lines across it in a 4 s block (<m>Δf</m> = 0.25 Hz), and the peak meets the dashed truth. Halve the block, and again: with <m>Δf</m> = 1 Hz the peak is a line or two wide and reads low. No window here: the ringing dies inside the block, and a Hann window would throw away its start, where most of it is.",
       "mass": 1.0,
       "stiffness": 98696.0,
       "damping": 6.283,
@@ -283,7 +283,7 @@
     },
     {
       "name": "A chirp's spectrogram",
-      "note": "A sine swept from 10 to 400 Hz every 4 s, in blocks of 256 (0.25 s) overlapping by 75 %. The averaged spectrum can't say when each frequency was there; the spectrogram, filling as each block lands, shows the sweep as a line, brightest as it passes the body's 30 Hz mode. A shorter block places it better in time and worse in frequency: <m>Δf T</m> = 1.",
+      "note": "A sine swept from 10 to 400 Hz every 4 s, in blocks of 256 (0.25 s) overlapping by 75 %. <then>The averaged spectrum can't say when each frequency was there; the spectrogram, filling as each block lands, shows the sweep as a line, brightest as it passes the body's 30 Hz mode. A shorter block places it better in time and worse in frequency: <m>Δf T</m> = 1.",
       "mass": 1.0,
       "stiffness": 35530.6,
       "damping": 7.54,

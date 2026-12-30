@@ -101,7 +101,7 @@ def _predict(prompt: str, choices: tuple[str, ...], answer: int, why: tuple[str,
 TRIALS = (
     OmaState(
         "A short record",
-        "Ten minutes instead of an hour: four blocks to average, so s₁ is rough and EFDD's damping scatters from "
+        "Ten minutes instead of an hour: four blocks to average, so <then>s₁ is rough and EFDD's damping scatters from "
         "record to record (mode 1's comes out about half the exact one on the first). Press <i>Record again</i> a "
         "few times and watch the Modes tab.",
         duration=600.0,
@@ -150,7 +150,7 @@ TRIALS = (
     ),
     OmaState(
         "Colored forces",
-        "Forces low-passed at 1.6 Hz, just above mode 1: the higher modes are barely driven, and the top of the band "
+        "Forces low-passed at 1.6 Hz, just above mode 1: <then>the higher modes are barely driven, and the top of the band "
         "sinks into the sensors' noise. EFDD loses mode 4 and takes a bump of noise near the band's edge for a mode "
         "(an extra, with next to no damping); SSI, fitting the correlations, still finds all four.",
         masses=UNIFORM["masses"],
@@ -162,7 +162,7 @@ TRIALS = (
     ),
     OmaState(
         "Noisy sensors",
-        "Noise at twice each channel's RMS fills the troughs between the peaks: modes 3 and 4's bells drown in it, "
+        "Noise at twice each channel's RMS fills the troughs between the peaks: <then>modes 3 and 4's bells drown in it, "
         "and EFDD's damping for them comes out a hundred times too low. SSI's, from the correlations the noise "
         "barely touches past zero lag, holds.",
         masses=UNIFORM["masses"],
@@ -173,7 +173,7 @@ TRIALS = (
     ),
     OmaState(
         "SSI on close, damped modes",
-        "On the uniform chain modes 3 and 4 are close and heavily damped: their bells overlap and cut each other "
+        "On the uniform chain modes 3 and 4 are close and heavily damped: <then>their bells overlap and cut each other "
         "short, and EFDD's damping for mode 4 comes out less than half the exact one. SSI fits every mode at once, "
         "and gets it within a few percent. Its poles are on the Stabilization tab.",
         masses=UNIFORM["masses"],
@@ -211,7 +211,7 @@ TRIALS = (
     ),
     OmaState(
         "A machine near a mode",
-        "The sine 2 % above mode 2, three times as strong: FDD's peak there is the sine's (crossed out, kurtosis "
+        "The sine 2 % above mode 2, three times as strong: <then>FDD's peak there is the sine's (crossed out, kurtosis "
         "near 1.5), and mode 2 hides under it. SSI fits mode 2 beside the sine.",
         masses=UNIFORM["masses"],
         springs=UNIFORM["springs"],

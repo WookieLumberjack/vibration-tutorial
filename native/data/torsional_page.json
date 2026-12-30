@@ -105,7 +105,7 @@
     },
     {
       "name": "A softer coupling, as it runs",
-      "note": "At 1480 rpm the misalignment's 2×, 49.3 Hz, sits just under the 52.3 Hz mode, and the coupling swings ±47 N·m. Halve its stiffness as it runs, 180 to 90 kN·m/rad: the mode falls to 37.0 Hz, below the 2×, and the swing drops to ±10 N·m, the running speed now above its critical (passed at 1110 rpm). The trace keeps what came before, the change marked.",
+      "note": "At 1480 rpm the misalignment's 2×, 49.3 Hz, sits just under the 52.3 Hz mode, and the coupling swings ±47 N·m. Halve its stiffness as it runs, 180 to 90 kN·m/rad: <then>the mode falls to 37.0 Hz, below the 2×, and the swing drops to ±10 N·m, the running speed now above its critical (passed at 1110 rpm). The trace keeps what came before, the change marked.",
       "preset": "Motor and fan: two inertias",
       "train": null,
       "motor": "DRIVE",
@@ -152,7 +152,7 @@
     },
     {
       "name": "Damping at a critical",
-      "note": "Held at 1569 rpm, where 2× meets the mode, the coupling swings ±56 N·m: 6.8 times the 8.33 N·m it carries slowly (the motor's share of the 50 N·m on the fan), close to 1/2<m>ζ</m> = 6.7 with <m>ζ</m> = 0.075. The coupling's own damping gives only 0.018: the rest is the motor's. Double the coupling's damping as it runs, 20 to 40 N·m·s/rad: <m>ζ</m> = 0.093, and the swing falls to ±45 N·m.",
+      "note": "Held at 1569 rpm, where 2× meets the mode, <then>the coupling swings ±56 N·m: 6.8 times the 8.33 N·m it carries slowly (the motor's share of the 50 N·m on the fan), close to 1/2<m>ζ</m> = 6.7 with <m>ζ</m> = 0.075. The coupling's own damping gives only 0.018: the rest is the motor's. Double the coupling's damping as it runs, 20 to 40 N·m·s/rad: <m>ζ</m> = 0.093, and the swing falls to ±45 N·m.",
       "preset": "Motor and fan: two inertias",
       "train": null,
       "motor": "DRIVE",
@@ -202,7 +202,7 @@
     },
     {
       "name": "A synchronous start",
-      "note": "A synchronous motor starts on its cage, and its poles' torque pulses at twice the slip frequency: 100 Hz at rest, down to nothing at 1500 rpm. On the way up it passes mode 2 (83.1 Hz) at 254 rpm and mode 1 (38.9 Hz) at 916 rpm, and the low-speed coupling's torque peaks at about 11.5 kN·m just after the second. Near synchronism the field pulls it into step.",
+      "note": "A synchronous motor starts on its cage, and its poles' torque pulses at twice the slip frequency: 100 Hz at rest, down to nothing at 1500 rpm. <then>On the way up it passes mode 2 (83.1 Hz) at 254 rpm and mode 1 (38.9 Hz) at 916 rpm, and the low-speed coupling's torque peaks at about 11.5 kN·m just after the second. Near synchronism the field pulls it into step.",
       "preset": "Geared compressor",
       "train": null,
       "motor": "SYNCHRONOUS",

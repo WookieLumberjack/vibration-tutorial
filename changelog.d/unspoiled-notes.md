@@ -1,0 +1,1 @@
+- A Thing to try without a prediction no longer gives its result as it's picked: the note says what the trial sets up, and what it shows follows once you've watched (paused the run, or let it go 8 s), or at once with *What happens*; the served notes fold it under *What happens* too (#950)

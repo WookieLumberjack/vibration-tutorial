@@ -32,6 +32,10 @@
 //!   grip does (`Page::can_pluck`); on a page with nothing to pluck it says what moves it. A page at rest ends the
 //!   run bar on a muted note of how to set it going (`run_bar_note`).
 //! - A page whose goals are all met (each one's trial tried and its problem solved) is ticked in the course list.
+//! - A path (`links.PATHS`, picked over the course list, #950 B8 C-2) is a shorter way through: Previous and Next
+//!   (and Ctrl+PgUp/PgDown) step along its pages, n / N counts them, the course list mutes the pages off it, and a
+//!   group's progress and its recap count only the path's pages in it. Once every page of the path is done, a strip
+//!   says so (`path_end`, once a path) with a Review of the path's problems. *Whole course* is no path.
 //! - The theme, the pages seen, the trials tried and the problems solved are kept between runs (`settings`, `with_settings`): saved
 //!   when one changes, not every frame.
 //! - Under `--timings` (`main.rs`), a `timing::Scenarios` drives the pages, and every frame's step, measure, draw
@@ -49,7 +53,7 @@ use vib_models::chain::ChainSystem;
 use vib_models::rotor_builder::Rotor;
 use vib_models::rotor_builder_trials as builder_trials;
 
-use crate::data::{self, Group, Key as KeyInfo, PageInfo, ThemeData};
+use crate::data::{self, CoursePath, Group, Key as KeyInfo, PageInfo, ThemeData};
 use crate::look;
 use crate::notes_link;
 use crate::notes_server::{Go, NotesServer};
@@ -77,7 +81,18 @@ const SAVED_SECONDS: f64 = 8.0;
 
 /// What was last kept, to tell when to save: the theme, the counts of pages seen, problems solved, trials tried,
 /// groups recapped and review rounds, whether the course's end has shown, and the Size in percent.
-type Kept = (usize, usize, usize, usize, usize, usize, bool, u32);
+type Kept = (
+    usize,
+    usize,
+    usize,
+    usize,
+    usize,
+    usize,
+    bool,
+    u32,
+    Option<usize>,
+    usize,
+);
 
 /// The Size box's sizes, the Python's (`display_size.SIZES`).
 const SIZES: [f32; 4] = [1.0, 1.25, 1.5, 2.0];
@@ -162,6 +177,12 @@ pub struct Shell {
     finished: bool,
     /// Whether the course's end strip is up.
     ending: bool,
+    /// The course's paths (`links.PATHS`), and the one followed (None: the whole course).
+    paths: Vec<CoursePath>,
+    path: Option<usize>,
+    /// The paths whose end has shown, by name, and the path whose end strip shows.
+    paths_done: BTreeSet<String>,
+    path_end: Option<usize>,
     /// The page whose first-visit strip shows, until it's closed or the reader moves on.
     strip: Option<usize>,
     /// Whether P is down, holding the page's body pulled out.
@@ -233,6 +254,10 @@ impl Shell {
             recap: None,
             finished: false,
             ending: false,
+            paths: data::paths(),
+            path: None,
+            paths_done: BTreeSet::new(),
+            path_end: None,
             strip: None,
             plucking: false,
             ink: Default::default(),
@@ -455,6 +480,11 @@ impl Shell {
         }
         self.recapped.extend(saved.recapped.iter().cloned());
         self.finished = saved.finished;
+        self.path = saved
+            .path
+            .as_ref()
+            .and_then(|name| self.paths.iter().position(|p| &p.name == name));
+        self.paths_done.extend(saved.paths_done.iter().cloned());
         self.place = saved.window;
         if let Some(percent) = saved.size.filter(|p| (MIN_PERCENT..=MAX_PERCENT).contains(p)) {
             self.size = percent as f32 / 100.0;
@@ -493,6 +523,8 @@ impl Shell {
             reviewed,
             self.finished,
             size_percent(self.size),
+            self.path,
+            self.paths_done.len(),
         ))
     }
 
@@ -507,9 +539,10 @@ impl Shell {
                 .all(|g| self.tried[i].contains(&(g.trial - 1)) && self.practice.is_solved(&page.attr, &g.problem))
     }
 
-    /// Group `g`'s progress: how many of its pages are done (`page_done`), and how many it has.
+    /// Group `g`'s progress: how many of its pages are done (`page_done`), and how many it has; on a path, only its
+    /// pages on the path (none: (0, 0)).
     pub fn group_progress(&self, g: usize) -> (usize, usize) {
-        let pages = (0..self.order.len()).filter(|&i| self.group_of[i] == g);
+        let pages = (0..self.order.len()).filter(|&i| self.group_of[i] == g && self.on_path(i));
         let (done, total) = pages.fold((0, 0), |(d, t), i| (d + usize::from(self.page_done(i)), t + 1));
         (done, total)
     }
@@ -519,10 +552,58 @@ impl Shell {
     pub fn group_label(&self, g: usize) -> String {
         let name = &self.groups[g].name;
         match self.group_progress(g) {
+            (_, 0) => name.clone(),
             (done, total) if done == total => format!("✓ {name}"),
             (0, _) => name.clone(),
             (done, total) => format!("{name} {done}/{total}"),
         }
+    }
+
+    /// The paths through the course (`links.PATHS`).
+    pub fn paths(&self) -> &[CoursePath] {
+        &self.paths
+    }
+
+    /// The path followed, by name (None: the whole course).
+    pub fn path(&self) -> Option<&str> {
+        self.path.map(|p| self.paths[p].name.as_str())
+    }
+
+    /// Follow the path named `name` (None or an unknown name: the whole course).
+    pub fn set_path(&mut self, name: Option<&str>) {
+        self.path = name.and_then(|n| self.paths.iter().position(|p| p.name == n));
+        self.path_end = None;
+    }
+
+    /// Whether page `i` is on the path followed (every page is on the whole course).
+    pub fn on_path(&self, i: usize) -> bool {
+        self.path
+            .is_none_or(|p| self.paths[p].pages.contains(&self.order[i].attr))
+    }
+
+    /// The pages on the path followed, in the course's order.
+    fn path_pages(&self) -> Vec<usize> {
+        (0..self.order.len()).filter(|&i| self.on_path(i)).collect()
+    }
+
+    /// The page Previous (`by` −1) or Next (+1) goes to: the path's page before or after the one showing, in the
+    /// course's order (from a page off the path, the nearest on it that way); None at the path's end.
+    pub fn step_page(&self, by: i32) -> Option<usize> {
+        let pages = self.path_pages();
+        if by > 0 {
+            pages.into_iter().find(|&i| i > self.current)
+        } else {
+            pages.into_iter().rev().find(|&i| i < self.current)
+        }
+    }
+
+    /// Where the page showing is on the path, from 1, and how many pages it has (None: off the path).
+    fn path_place(&self) -> (Option<usize>, usize) {
+        let pages = self.path_pages();
+        (
+            pages.iter().position(|&i| i == self.current).map(|k| k + 1),
+            pages.len(),
+        )
     }
 
     /// Whether trial `n` (from 0) of page `attr` has been tried, in this run or an earlier one.
@@ -588,6 +669,8 @@ impl Shell {
             finished: self.finished,
             size: Some(size_percent(self.size)).filter(|&p| p != 100),
             window: self.place,
+            path: self.path.map(|p| self.paths[p].name.clone()),
+            paths_done: self.paths_done.clone(),
         });
     }
 
@@ -600,9 +683,16 @@ impl Shell {
         if self.recap.is_some() {
             return;
         }
+        if let Some(p) = self.path
+            && !self.paths_done.contains(&self.paths[p].name)
+            && self.path_pages().iter().all(|&i| self.page_done(i))
+        {
+            self.paths_done.insert(self.paths[p].name.clone());
+            self.path_end = Some(p);
+        }
         let done = (0..self.groups.len()).find(|&g| {
             let (done, total) = self.group_progress(g);
-            done == total && !self.recapped.contains(&self.groups[g].name)
+            total > 0 && done == total && !self.recapped.contains(&self.groups[g].name)
         });
         if let Some(g) = done {
             self.recapped.insert(self.groups[g].name.clone());
@@ -640,6 +730,45 @@ impl Shell {
         }
         if read || close {
             self.ending = false;
+        }
+    }
+
+    /// The path whose end strip shows, if one does.
+    pub fn path_end_showing(&self) -> Option<&str> {
+        self.path_end.map(|p| self.paths[p].name.as_str())
+    }
+
+    /// A path's end, once every page on it is done: what it covered, a Review of its problems, and the whole course.
+    fn path_end(&mut self, ui: &mut egui::Ui) {
+        let Some(p) = self.path_end else { return };
+        let (name, about) = (self.paths[p].name.clone(), self.paths[p].about.clone());
+        let (mut review, mut whole, mut close) = (false, false, false);
+        ui.horizontal_wrapped(|ui| {
+            ui.strong(format!("✓ The {name} path is done:"));
+            ui.label(format!("{about}."));
+            review = ui
+                .button(format!("Review: {name}"))
+                .on_hover_text("A round of the path's problems mixed together, with new numbers, in Practice")
+                .clicked();
+            whole = ui
+                .button("The whole course")
+                .on_hover_text("Leave the path: Next goes on through every page")
+                .clicked();
+            let r = ui.small_button("✕").on_hover_text("Close this");
+            let enabled = r.enabled();
+            r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Button, enabled, "Close the path's end"));
+            close = r.clicked();
+        });
+        if review {
+            let pages = self.paths[p].pages.clone();
+            self.practice.open = true;
+            self.practice.start_review_of(&format!("{name} path"), &pages);
+        }
+        if whole {
+            self.set_path(None);
+        }
+        if review || whole || close {
+            self.path_end = None;
         }
     }
 
@@ -977,9 +1106,8 @@ impl Shell {
         if unhold {
             plots::clear_held(ctx);
         }
-        let n = self.order.len() as i32;
-        if step != 0 {
-            self.go((self.current as i32 + step).clamp(0, n - 1) as usize);
+        if let Some(i) = (step != 0).then(|| self.step_page(step)).flatten() {
+            self.go(i);
         }
         if group_step != 0 {
             let g = self.group_of[self.current] as i32 + group_step;
@@ -1093,21 +1221,32 @@ impl Shell {
                 present::set_level(ui.ctx(), 0);
             }
             ui.separator();
-            let n = self.order.len();
+            // along the path followed, if one is (`step_page`)
+            let (back, on) = (self.step_page(-1), self.step_page(1));
             if ui
-                .add_enabled(self.current > 0, egui::Button::new("Previous"))
+                .add_enabled(back.is_some(), egui::Button::new("Previous"))
                 .on_hover_text("Ctrl+PgUp")
                 .clicked()
+                && let Some(i) = back
             {
-                self.go(self.current - 1);
+                self.go(i);
             }
-            ui.label(format!("{} / {n}", self.current + 1));
+            let (at, n) = self.path_place();
+            let place = ui.label(format!("{} / {n}", at.map_or("–".to_string(), |k| k.to_string())));
+            if let Some(p) = self.path {
+                let name = &self.paths[p].name;
+                place.on_hover_text(match at {
+                    Some(_) => format!("On the {name} path"),
+                    None => format!("This page is off the {name} path: Next goes on along it"),
+                });
+            }
             if ui
-                .add_enabled(self.current + 1 < n, egui::Button::new("Next"))
+                .add_enabled(on.is_some(), egui::Button::new("Next"))
                 .on_hover_text("Ctrl+PgDown")
                 .clicked()
+                && let Some(i) = on
             {
-                self.go(self.current + 1);
+                self.go(i);
             }
             if !self.list_showing(ui.ctx()) {
                 let group = self.group_label(self.group_of[self.current]);
@@ -1237,6 +1376,7 @@ impl Shell {
     }
 
     fn course_list(&mut self, ui: &mut egui::Ui) {
+        self.path_picker(ui);
         egui::ScrollArea::vertical().show(ui, |ui| {
             let done: Vec<bool> = (0..self.order.len()).map(|i| self.page_done(i)).collect();
             let mut at = 0;
@@ -1248,7 +1388,13 @@ impl Shell {
             let mut recap = None;
             for (g, group) in self.groups.iter().enumerate() {
                 let open = self.group_of[self.current] == g;
-                egui::CollapsingHeader::new(&labels[g])
+                // a group with no page on the path followed muted
+                let header = if self.group_progress(g).1 == 0 {
+                    egui::RichText::new(&labels[g]).weak()
+                } else {
+                    egui::RichText::new(&labels[g])
+                };
+                egui::CollapsingHeader::new(header)
                     .id_salt(("group", g))
                     .open(open.then_some(true))
                     .show(ui, |ui| {
@@ -1266,6 +1412,12 @@ impl Shell {
                                 format!("✓ {}", page.title)
                             } else {
                                 page.title.clone()
+                            };
+                            // a page off the path followed muted, still a click away
+                            let title = if self.on_path(at + k) {
+                                egui::RichText::new(title)
+                            } else {
+                                egui::RichText::new(title).weak()
                             };
                             let r = ui.selectable_label(self.current == at + k, title);
                             let r = if done[at + k] {
@@ -1287,6 +1439,38 @@ impl Shell {
                 self.recap = recap;
             }
         });
+    }
+
+    /// The path picker over the course list: the whole course, or one of `links.PATHS`.
+    fn path_picker(&mut self, ui: &mut egui::Ui) {
+        let mut picked = None;
+        ui.horizontal(|ui| {
+            let label = ui.label("Path:");
+            let shown = self.path().unwrap_or("Whole course").to_string();
+            egui::ComboBox::from_id_salt("path")
+                .width(ui.available_width())
+                .selected_text(shown)
+                .show_ui(ui, |ui| {
+                    if ui.selectable_label(self.path.is_none(), "Whole course").clicked() {
+                        picked = Some(None);
+                    }
+                    for (p, path) in self.paths.iter().enumerate() {
+                        let r = ui
+                            .selectable_label(self.path == Some(p), &path.name)
+                            .on_hover_text(format!("{} ({} pages)", path.about, path.pages.len()));
+                        if r.clicked() {
+                            picked = Some(Some(p));
+                        }
+                    }
+                })
+                .response
+                .labelled_by(label.id)
+                .on_hover_text("A shorter way through: Next follows the path's pages, and its groups recap on them");
+        });
+        if let Some(p) = picked {
+            let name = p.map(|p| self.paths[p].name.clone());
+            self.set_path(name.as_deref());
+        }
     }
 
     /// Whether the course list shows: as Pages says, but folded while presenting.
@@ -1407,6 +1591,13 @@ impl eframe::App for Shell {
         let step_began = Instant::now();
         timing::record(self.timing.is_some() || self.stats.is_some());
         self.sync_tried(); // before the page draws its Things to try
+        // a held trial result goes once the reader has watched (`TrialBox::watch`)
+        let now = ctx.input(|i| i.time);
+        let page = self.page();
+        let (motion, running) = (page.has_motion(), page.running());
+        if let Some(wait) = page.trial_box().and_then(|b| b.watch(motion, running, now)) {
+            ctx.request_repaint_after(Duration::from_secs_f64(wait));
+        }
         let page = self.page();
         page.frame(dt);
         let frame_ms = step_began.elapsed().as_secs_f64() * 1e3;
@@ -1423,6 +1614,9 @@ impl eframe::App for Shell {
         }
         if self.recap.is_some() {
             egui::Panel::top("group recap").show(ui, |ui| self.group_recap(ui));
+        }
+        if self.path_end.is_some() {
+            egui::Panel::top("path end").show(ui, |ui| self.path_end(ui));
         }
         if self.ending {
             egui::Panel::top("course end").show(ui, |ui| self.course_end(ui));

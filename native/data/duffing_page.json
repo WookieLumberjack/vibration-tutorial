@@ -40,7 +40,7 @@
     },
     {
       "name": "Softening spring: up, then down",
-      "note": "k<sub>3</sub> = −2×10⁴ N/m³, driven by 1.25 N. A softening spring's curve leans left: swept up, the lower branch reaches its fold first, at 2.97 Hz, and the swing jumps up, from 36 mm to 65 mm; back down, the upper branch carries it below the resonance to its fold at 2.55 Hz, where it drops. The run jumps a little past each fold, as a sweep overruns it.",
+      "note": "k<sub>3</sub> = −2×10⁴ N/m³, driven by 1.25 N. <then>A softening spring's curve leans left: swept up, the lower branch reaches its fold first, at 2.97 Hz, and the swing jumps up, from 36 mm to 65 mm; back down, the upper branch carries it below the resonance to its fold at 2.55 Hz, where it drops. The run jumps a little past each fold, as a sweep overruns it.",
       "mode": "drive",
       "mass": 1.0,
       "stiffness": 400.0,
@@ -243,7 +243,7 @@
     },
     {
       "name": "Chaos",
-      "note": "No linear spring, light damping, a big drive: Ueda's <m>ẍ + 0.05ẋ + x³ = 7.5 cos t</m>, its clock sped up to 1 Hz. The swing never repeats: on the Phase plane tab, the Poincaré section's dot, the state once a drive cycle, lands somewhere new each time, tracing out a strange attractor.",
+      "note": "No linear spring, light damping, a big drive: Ueda's <m>ẍ + 0.05ẋ + x³ = 7.5 cos t</m>, its clock sped up to 1 Hz. <then>The swing never repeats: on the Phase plane tab, the Poincaré section's dot, the state once a drive cycle, lands somewhere new each time, tracing out a strange attractor.",
       "mode": "drive",
       "mass": 1.0,
       "stiffness": 0.0,

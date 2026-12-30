@@ -105,7 +105,7 @@ TRIALS = (
     ),
     DuffingTrial(
         "Softening spring: up, then down",
-        "k<sub>3</sub> = −2×10⁴ N/m³, driven by 1.25 N. A softening spring's curve leans left: swept up, the lower "
+        "k<sub>3</sub> = −2×10⁴ N/m³, driven by 1.25 N. <then>A softening spring's curve leans left: swept up, the lower "
         "branch reaches its fold first, at 2.97 Hz, and the swing jumps up, from 36 mm to 65 mm; back down, the "
         "upper branch carries it below the resonance to its fold at 2.55 Hz, where it drops. The run jumps a "
         "little past each fold, as a sweep overruns it.",
@@ -215,7 +215,7 @@ TRIALS = (
     DuffingTrial(
         "Chaos",
         "No linear spring, light damping, a big drive: Ueda's <m>ẍ + 0.05ẋ + x³ = 7.5 cos t</m>, its clock sped up "
-        "to 1 Hz. The swing never repeats: on the Phase plane tab, the Poincaré section's dot, the state once a "
+        "to 1 Hz. <then>The swing never repeats: on the Phase plane tab, the Poincaré section's dot, the state once a "
         "drive cycle, lands somewhere new each time, tracing out a strange attractor.",
         stiffness=0.0,
         damping=0.314,

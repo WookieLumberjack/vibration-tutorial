@@ -33,7 +33,7 @@ TRIALS = (
     AcousticsState(
         "A shaker on a steel panel",
         "A steel panel 600 × 400 mm, 3 mm thick, set in a wall, shaken by 1 N at a point and stepped through the "
-        "third octaves from 100 Hz to 8 kHz, a point landing at each once the start-up has died away. Its bending "
+        "third octaves from 100 Hz to 8 kHz, a point landing at each once the start-up has died away. <then>Its bending "
         "waves are slower than sound below the critical frequency, <m>f<sub>c</sub></m> = 3.99 kHz: their sound "
         "cancels over the panel and only its edges and corners radiate, so <m>σ</m> stays far below 1, scattered "
         "about Maidanik's band average. Above <m>f<sub>c</sub></m> the whole panel radiates, <m>σ</m> on the "
@@ -43,7 +43,7 @@ TRIALS = (
     ),
     AcousticsState(
         "A corner mode",
-        "At 66.6 Hz, the panel's first mode, (1, 1): sound's wavelength, 5.2 m, dwarfs the panel, which pumps the "
+        "At 66.6 Hz, the panel's first mode, (1, 1): <then>sound's wavelength, 5.2 m, dwarfs the panel, which pumps the "
         "air in phase like a small piston. Most of what it pushes out sloshes round its edges into the wall's other "
         "side and back: <m>σ</m> = 0.0369, as Wallace's integral gives for the mode alone. In the slice the "
         "pressure is largest at the panel and falls off within a panel's length.",
@@ -145,7 +145,7 @@ TRIALS = (
     ),
     AcousticsState(
         "A glass pane",
-        "The panel in glass, 10 mm thick, shaken and stepped through the bands. Its bending waves catch sound up at "
+        "The panel in glass, 10 mm thick, shaken and stepped through the bands. <then>Its bending waves catch sound up at "
         "1.20 kHz, against the 3 mm steel's 3.99 kHz: thicker, it's stiffer for its mass. <m>σ</m> reaches 1 from "
         "there, in the middle of speech, where the steel's is still well below 1, and a window's insulation dips "
         "there too.",

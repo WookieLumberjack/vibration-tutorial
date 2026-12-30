@@ -36,6 +36,7 @@ mod measurements_page;
 mod mounts_page;
 mod narrow;
 mod oma_page;
+mod paths;
 mod pendulum_page;
 mod planning_page;
 mod plot_series;
@@ -57,6 +58,7 @@ mod state_page;
 mod test_page;
 mod timing;
 mod torsional_page;
+mod trial_notes;
 mod updating_page;
 mod variability_page;
 

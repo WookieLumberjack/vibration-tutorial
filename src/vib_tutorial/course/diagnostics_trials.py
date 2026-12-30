@@ -164,7 +164,7 @@ TRIALS = (
     ),
     DiagnosticsTrial(
         name="An eccentric pinion",
-        note="The pinion runs out of true: once a turn the mesh grows and shrinks, and its phase swings, so lines "
+        note="The pinion runs out of true: once a turn the mesh grows and shrinks, and its phase swings, so <then>lines "
         "appear at 808.65 ± 29.95 Hz (Round the mesh), 0.23 and 0.08 m/s² beside the mesh's 1.0. Amplitude and "
         "phase modulation together make the pair unequal. One pair of sidebands is a smooth, once-a-turn change. "
         "Switch the fault on as it runs: the spectrum starts again from the change.",
@@ -173,7 +173,7 @@ TRIALS = (
     ),
     DiagnosticsTrial(
         name="A cracked tooth",
-        note="One tooth is cracked: once a turn, for about one tooth's mesh, the mesh kicks. A short event once a "
+        note="One tooth is cracked: once a turn, for about one tooth's mesh, the mesh kicks. <then>A short event once a "
         "turn has a long family of sidebands, all about 0.04 m/s², spaced by the shaft's 29.95 Hz. The cepstrum "
         "gathers the whole family into one peak at 1/29.95 Hz = 33.4 ms, 0.12 against 0.025 for the healthy "
         "gear.",

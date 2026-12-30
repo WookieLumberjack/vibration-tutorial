@@ -3,7 +3,7 @@
   "trials": [
     {
       "name": "A uniform shaft, pinned",
-      "note": "A steel shaft 1 m long and 50 mm across, four sections of three Timoshenko beams, on stiff bearings at its ends (nearly pinned), still. Every frequency comes twice, 101.25, 401.5 and 891.3 Hz, once whirling forward and once backward: not spinning, a round shaft can't tell them apart. Euler's pinned beam has 101.56, 406.2 and 914.0 Hz; Euler–Bernoulli beams (Beams, on the left) give 101.48, 405.0 and 908.0. The sections' turning inertia takes a little off, shear a little more. Pick a row of the modes to set it swinging in that one, or take the Hand and pluck it.",
+      "note": "A steel shaft 1 m long and 50 mm across, four sections of three Timoshenko beams, on stiff bearings at its ends (nearly pinned), still. <then>Every frequency comes twice, 101.25, 401.5 and 891.3 Hz, once whirling forward and once backward: not spinning, a round shaft can't tell them apart. Euler's pinned beam has 101.56, 406.2 and 914.0 Hz; Euler–Bernoulli beams (Beams, on the left) give 101.48, 405.0 and 908.0. The sections' turning inertia takes a little off, shear a little more. Pick a row of the modes to set it swinging in that one, or take the Hand and pluck it.",
       "rotor": {
         "sections": [
           {
@@ -138,7 +138,7 @@
     },
     {
       "name": "A stubby shaft: Timoshenko",
-      "note": "Half a meter long and 100 mm across (L/D = 5), pinned: Timoshenko's beams give 776.3, 2784 and 5506 Hz, Euler–Bernoulli's (with the rotary inertia) 802.5, 3099 and 6610, Euler's formula 812.4, 3250 and 7312. Shear softens the higher modes most: the third is a quarter below Euler's. It swings in its third pair.",
+      "note": "Half a meter long and 100 mm across (L/D = 5), pinned: <then>Timoshenko's beams give 776.3, 2784 and 5506 Hz, Euler–Bernoulli's (with the rotary inertia) 802.5, 3099 and 6610, Euler's formula 812.4, 3250 and 7312. Shear softens the higher modes most: the third is a quarter below Euler's. It swings in its third pair.",
       "rotor": {
         "sections": [
           {
@@ -581,7 +581,7 @@
     },
     {
       "name": "A pedestal resonance",
-      "note": "The 300 mm disk at 0.3 m (its unbalance 222 g·mm) on bearings of 20 MN/m and 10 kN·s/m, each in a 150 kg pedestal on supports of 25 MN/m sideways and 120 MN/m up, lightly damped (1 kN·s/m), running at 4275 rpm. There the pedestals swinging sideways against the rotor, 71.25 Hz, meet 1X: the pedestal under bearing 1 whirls 62.7 µm, sideways only, nearly as far as the disk's 81.1 µm, and its free body shows the bearing and its support pushing it to and fro. The shaft isn't the trouble: set the supports' kx to 50 MN/m and at this speed the disk's whirl falls to 16.6 µm, the pedestal's to 1.78 µm.",
+      "note": "The 300 mm disk at 0.3 m (its unbalance 222 g·mm) on bearings of 20 MN/m and 10 kN·s/m, each in a 150 kg pedestal on supports of 25 MN/m sideways and 120 MN/m up, lightly damped (1 kN·s/m), running at 4275 rpm. <then>There the pedestals swinging sideways against the rotor, 71.25 Hz, meet 1X: the pedestal under bearing 1 whirls 62.7 µm, sideways only, nearly as far as the disk's 81.1 µm, and its free body shows the bearing and its support pushing it to and fro. The shaft isn't the trouble: set the supports' kx to 50 MN/m and at this speed the disk's whirl falls to 16.6 µm, the pedestal's to 1.78 µm.",
       "rotor": {
         "sections": [
           {
@@ -742,7 +742,7 @@
     },
     {
       "name": "A stepped compressor rotor",
-      "note": "Five sections, 60, 80 and 100 mm across, the middle one bored out to 40 mm, with two aluminum impellers 350 × 60 mm (15.6 kg each) between the bearings and a steel coupling hub (7.1 kg) overhung, running at 6000 rpm with their unbalance (156 g·mm on each impeller, 71 on the hub). Its modes at 6000 rpm: 167.8 and 171.0 Hz, 199.3 and 207.4, 422.5 and 442.9. Its criticals are 9985 rpm (backward), 10308 (forward), 11758 (backward) and 12748 (forward), with amplification factors from 9.2 to 10.3: at 6000 rpm it is 66.4 % below the first, and the first impeller whirls 2.15 µm (35.4 µm at 10308 rpm). On the Assembly tab, <m>K</m> with the bored section's share tinted: each beam's 8 × 8 adds at its two nodes' [<m>x</m>, <m>θ<sub>x</sub></m>, <m>y</m>, <m>θ<sub>y</sub></m>], so <m>K</m> is banded.",
+      "note": "Five sections, 60, 80 and 100 mm across, the middle one bored out to 40 mm, with two aluminum impellers 350 × 60 mm (15.6 kg each) between the bearings and a steel coupling hub (7.1 kg) overhung, running at 6000 rpm with their unbalance (156 g·mm on each impeller, 71 on the hub). <then>Its modes at 6000 rpm: 167.8 and 171.0 Hz, 199.3 and 207.4, 422.5 and 442.9. Its criticals are 9985 rpm (backward), 10308 (forward), 11758 (backward) and 12748 (forward), with amplification factors from 9.2 to 10.3: at 6000 rpm it is 66.4 % below the first, and the first impeller whirls 2.15 µm (35.4 µm at 10308 rpm). On the Assembly tab, <m>K</m> with the bored section's share tinted: each beam's 8 × 8 adds at its two nodes' [<m>x</m>, <m>θ<sub>x</sub></m>, <m>y</m>, <m>θ<sub>y</sub></m>], so <m>K</m> is banded.",
       "rotor": {
         "sections": [
           {
@@ -923,7 +923,7 @@
     },
     {
       "name": "A seal's swirl",
-      "note": "Stiff bearings and an annular seal a quarter along (2 MN/m, 2 kN·s/m, its fluid swirling at half the shaft's speed). At rest it damps both whirls of the first pair to 4.17 %. At 6000 rpm its cross-coupling, <m>λΩc</m> = 0.63 MN/m, pushes a forward whirl along and holds a backward one back: forward 0.516 %, backward 7.74 % (the Campbell tab's lower plot). It swings in the forward one, barely dying away. Past 6845 rpm it grows: the seal drives it. Raise the speed and watch.",
+      "note": "Stiff bearings and an annular seal a quarter along (2 MN/m, 2 kN·s/m, its fluid swirling at half the shaft's speed). <then>At rest it damps both whirls of the first pair to 4.17 %. At 6000 rpm its cross-coupling, <m>λΩc</m> = 0.63 MN/m, pushes a forward whirl along and holds a backward one back: forward 0.516 %, backward 7.74 % (the Campbell tab's lower plot). It swings in the forward one, barely dying away. Past 6845 rpm it grows: the seal drives it. Raise the speed and watch.",
       "rotor": {
         "sections": [
           {

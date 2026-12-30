@@ -36,7 +36,7 @@ UNDAMPED_ONE, UNDAMPED_TWO, STATE_ONE, STATE_TWO, M1_PULLED = range(5)  # the st
 TRIALS = (
     StateTrial(
         "Each mass's own coordinates",
-        "<m>m<sub>1</sub></m> pulled 30 mm and let go, each plane one mass's <m>x</m> and <m>ẋ/ω̂</m>. Both planes "
+        "<m>m<sub>1</sub></m> pulled 30 mm and let go, each plane one mass's <m>x</m> and <m>ẋ/ω̂</m>. <then>Both planes "
         "move, and in step with each other: the coupling spring and the dampers pass the motion from one mass to the "
         "other, and <m>T<sup>−1</sup>AT</m> shows it in red, in both off-diagonal blocks. This is the state as the "
         "equations first give it.",
@@ -67,7 +67,7 @@ TRIALS = (
     ),
     StateTrial(
         "The same start, in the state-space modes",
-        "The same start, now in <m>A</m>'s own modes. Mode 1's pair starts at 0.99 mm, not zero, since the last "
+        "The same start, now in <m>A</m>'s own modes. <then>Mode 1's pair starts at 0.99 mm, not zero, since the last "
         "page's mode 2 isn't quite one of these, but nothing passes between the pairs: on the Sizes tab both are "
         "straight lines on the log axis, each shrinking as <m>e<sup>σt</sup></m>, mode 1 at <m>σ</m> = −0.358 /s and "
         "mode 2 at −1.14 /s. <m>T<sup>−1</sup>AT</m> is two blocks, and nothing else.",
@@ -77,7 +77,7 @@ TRIALS = (
     ),
     StateTrial(
         "One state-space mode alone",
-        "Started in state-space mode 2 itself, the masses moving as well as pulled. Mode 1's plane stays still at "
+        "Started in state-space mode 2 itself, the masses moving as well as pulled. <then>Mode 1's plane stays still at "
         "its center, and mode 2's point spirals in, clockwise, turning at 3.619 Hz and shrinking at <m>σ</m> = "
         "−1.14 /s. Switch the basis to the modes of <m>M</m> and <m>K</m> as it runs: now mode 1's pair wobbles, "
         "at mode 2's frequency, where the dampers drag it.",
@@ -86,7 +86,7 @@ TRIALS = (
     ),
     StateTrial(
         "A symmetric pair",
-        "Both masses 1 kg, with the same dampers. Now the damping is proportional, <m>C = −3M + 0.01K</m>, and the "
+        "Both masses 1 kg, with the same dampers. <then>Now the damping is proportional, <m>C = −3M + 0.01K</m>, and the "
         "modes of <m>M</m> and <m>K</m> uncouple them too: started in mode 2, mode 1's pair stays at zero on the Sizes "
         "tab, and <m>T<sup>−1</sup>AT</m> has no red. The shapes are real (the Matrices tab): the masses move exactly "
         "together or exactly opposed.",
@@ -121,7 +121,7 @@ TRIALS = (
     StateTrial(
         "Find A's modes by hand",
         "Each damper 3 N·s/m, started in <m>A</m>'s mode 1, and seen in your own shapes, which start as the modes of "
-        "<m>M</m> and <m>K</m>. Only mode 1 runs, yet your mode 2's plane moves: your mode 1 isn't quite it. On the "
+        "<m>M</m> and <m>K</m>. <then>Only mode 1 runs, yet your mode 2's plane moves: your mode 1 isn't quite it. On the "
         "Matrices tab, drag mode 1's <m>m<sub>2</sub></m> arrow and watch the red under its columns of "
         "<m>T<sup>−1</sup>AT</m>: only one shape clears it, and there your mode 2's plane falls still (start again "
         "from State-space mode 1 as often as you like). Then find mode 2's. How far from the modes of <m>M</m> and "
@@ -132,12 +132,28 @@ TRIALS = (
     ),
     StateTrial(
         "Mode 2 overdamped",
-        "Each damper 20 N·s/m: past 18.8 N·s/m mode 2 no longer swings. Its two eigenvalues are real, −15.4 and "
+        "Each damper 20 N·s/m: <then>past 18.8 N·s/m mode 2 no longer swings. Its two eigenvalues are real, −15.4 and "
         "−31.4 /s, and its block in <m>T<sup>−1</sup>AT</m> is just those two decay rates: its plane shows its point "
         "sliding into the center without turning. Mode 1 still spirals, at 2.276 Hz.",
         c=20.0,
         basis=STATE,
         start=STATE_TWO,
+        predict=Prediction(
+            "Each damper raised to 20 N·s/m, started in state-space mode 2. What does mode 2's plane show now?",
+            (
+                "Its point spirals in faster",
+                "Its point slides into the center without turning",
+                "Its point spirals out",
+            ),
+            1,
+            why=(
+                "Past 18.8 N·s/m mode 2's eigenvalues are both real, −15.4 and −31.4 /s: no imaginary part, so no "
+                "turning, only two decays.",
+                "",
+                "The dampers only take energy out: both eigenvalues are negative, so it shrinks; past 18.8 N·s/m it "
+                "stops turning as well.",
+            ),
+        ),
     ),
 )
 

@@ -100,7 +100,7 @@ STEP, HARMONIC = ForceKind.STEP, ForceKind.HARMONIC
 TRIALS = (
     CmsTrial(
         "One substructure: Guyan",
-        "No cut and no modes kept: only <m>x<sub>8</sub></m> is left, one DOF and one frequency, 0.630 Hz against "
+        "No cut and no modes kept: only <m>x<sub>8</sub></m> is left, one DOF and one frequency, <then>0.630 Hz against "
         "the true 0.587 Hz (+7.3%). The Basis tab shows why: the one constraint mode is a straight line "
         "from the ground to the tip, so this is Rayleigh's quotient with a linear shape.",
         kept=(0,),
@@ -108,13 +108,13 @@ TRIALS = (
     ),
     CmsTrial(
         "One substructure: one mode kept",
-        "The first mode with the tip held (1.24 Hz) joins the basis. Mode 1 falls to 0.33% and mode 2 is "
+        "The first mode with the tip held (1.24 Hz) joins the basis. <then>Mode 1 falls to 0.33% and mode 2 is "
         "7.4% high. Keep 2 and mode 3 is 4.4% high; keep all 7 (All modes) and every error is zero.",
         kept=(1,),
     ),
     CmsTrial(
         "Cut at m4, one mode each",
-        "4 DOFs (<m>q<sub>A1</sub>, q<sub>B1</sub>, x<sub>4</sub>, x<sub>8</sub></m>) instead of 8. Mode 1 is "
+        "4 DOFs (<m>q<sub>A1</sub>, q<sub>B1</sub>, x<sub>4</sub>, x<sub>8</sub></m>) instead of 8. <then>Mode 1 is "
         "within 0.03%, mode 4 is 7% high with MAC 0.84, and modes 5 to 8 aren't in the model at all. "
         "Under <i>Substructures on their own</i>, A and B are identical three-mass pieces with a clamped "
         "mode at 2.44 Hz each; coupled, they split into modes 3 (2.84 Hz) and 4 (3.84 Hz), each carrying "
@@ -147,7 +147,7 @@ TRIALS = (
     ),
     CmsTrial(
         "Driving at mode 4",
-        "Cut at m4, 1 mode each, a harmonic force at the full chain's mode 4 (3.84 Hz). The Craig–Bampton "
+        "Cut at m4, 1 mode each, a harmonic force at the full chain's mode 4 (3.84 Hz). <then>The Craig–Bampton "
         "model resonates at 4.11 Hz instead, so its tip moves 30% less and lags behind: the error is about "
         "half the motion. Keep 2 modes in each and it drops to 9%; keep 3 and the two chains move as one. "
         "(Tuned to mode 1, they stay within 1%.)",
@@ -155,10 +155,27 @@ TRIALS = (
         tab=1,
         force=HARMONIC,
         tune=4,
+        predict=Prediction(
+            "Cut at m4, one mode kept each side, the reduced model's mode 4 comes out 7 % high. Driven at the full "
+            "chain's mode 4, how does the model's tip compare with the chain's?",
+            (
+                "About the same",
+                "It moves less, and lags behind",
+                "It moves far more",
+            ),
+            1,
+            why=(
+                "The model resonates at 4.11 Hz, not 3.84: driven below its own resonance it moves 30 % less, and "
+                "the error is about half the motion.",
+                "",
+                "Far more would need the model to resonate at the drive; it resonates at 4.11 Hz, above it, so it "
+                "moves less.",
+            ),
+        ),
     ),
     CmsTrial(
         "Free interface: Rubin",
-        "Cut at m4, 1 mode each, Rubin. B's one kept mode is now its rigid-body mode (B1 at 0 Hz, carrying "
+        "Cut at m4, 1 mode each, Rubin. <then>B's one kept mode is now its rigid-body mode (B1 at 0 Hz, carrying "
         "83% of coupled mode 1's kinetic energy). Mode 1 is within 0.003% (Craig–Bampton: 0.02%) and mode 2 "
         "within 0.9%, but mode 4 is 10% high against Craig–Bampton's 7%. In the Basis tab the boundary "
         "columns are residual attachment modes, which already bend like the higher modes. Pick "
@@ -169,7 +186,7 @@ TRIALS = (
     ),
     CmsTrial(
         "Three methods compared",
-        "Mode 3's error against the model's size, for each method. Every curve falls as modes are added; "
+        "Mode 3's error against the model's size, for each method. <then>Every curve falls as modes are added; "
         "Craig–Bampton and Rubin reach the exact answer with all modes (drawn at the floor), MacNeal stays "
         "0.8% high, and for mode 3 Craig–Bampton and Rubin take turns in the lead. Select mode 1: Rubin is "
         "ahead at every size.",

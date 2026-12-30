@@ -5,7 +5,7 @@
 | Area | What it holds |
 |---|---|
 | **Top** | The run bar: *Pages* (the course list, shown or folded away), *Previous*, the page's number and *Next*; *Start* / *Pause*, *Reset* and *Defaults*; *Hold curves* and *Clear held*; *Theme* and *Size*; *Keys*, *Notes* and *Practice* |
-| **Left** | The course list: the 11 groups of pages, the group showing opened. A group's header counts its pages done, and ticks itself once all are; a page is ticked once its goals are met (each goal's Thing to try tried and its problem solved) |
+| **Left** | The course list: *Path* over it, then the 11 groups of pages, the group showing opened. A group's header counts its pages done, and ticks itself once all are; a page is ticked once its goals are met (each goal's Thing to try tried and its problem solved) |
 | **Middle** | The page: its controls on the left (the system, then *Things to try*), its body running live with its plots in the center, and its tabs on the right |
 
 The pages are grouped in the order they are meant to be read, each using only ideas from the pages before it.
@@ -17,7 +17,11 @@ The first time a page shows, a strip over it says what the page builds on and of
 to pick that goal's Thing to try, as picking it in *Things to try* does (asking its prediction first, once you've
 played). F1 opens the page's notes. Once every page of a group is done, a strip offers the
 group's recap and *Review*, a round of the group's problems mixed together; afterward, *Recap* inside the group in the
-course list puts it up again, and the notes' Contents fold each group's recap under its pages. The theme, the size, the pages you've
+course list puts it up again, and the notes' Contents fold each group's recap under its pages. *Path*, over the
+course list, follows one of the shorter paths instead of the whole course: *Previous* and *Next* step along its
+pages, the page's number counts them, the pages off it are muted, and a group recaps once its pages on the path are
+done. Once the whole path is done, a strip says so and offers a *Review* of its problems. The theme, the size, the
+path, the pages you've
 seen, the Things to try you've tried and the problems you've solved are kept between runs.
 
 ## The notes
@@ -27,8 +31,8 @@ with the app, so keep that folder beside the app when you unpack it. The app ser
 computer only (127.0.0.1). Each page's notes start with what to read first and link back to the sections the page
 builds on. They end with *Things to try*, *What to take away*, a table of the page's symbols, books to read
 further, and questions to check yourself. The first page's notes open with *Start here*: the map of the course,
-four shorter *paths* through it (Essentials, Testing, Rotating machinery, Vibration environments: each with every
-page its pages build on), *How a page works*, and the keys.
+five shorter *paths* through it (Essentials, Testing, Rotating machinery, Vibration environments, Structural models:
+each with every page its pages build on, and each one *Path* can follow), *How a page works*, and the keys.
 
 A page's notes open with *On this page you'll*: two or three goals, each with two links. *Try it* brings the app
 forward with that goal's Thing to try picked (its prediction asked first, if it has one and you've played), and

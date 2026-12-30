@@ -85,7 +85,7 @@ TRIALS = (
     ),
     IsolationTrial(
         "Running up through resonance",
-        "A 2 s run up from standstill to 1500 rpm on the soft, lightly damped mounts. As the speed passes "
+        "A 2 s run up from standstill to 1500 rpm on the soft, lightly damped mounts. <then>As the speed passes "
         "<m>f<sub>n</sub></m> = 7 Hz (420 rpm) the machine and the floor force swell, then settle to the isolated "
         "running state: the Floor force tab builds each turn's force against the speed, peaking at 111 N. The "
         "unbalance's force grows as the speed squared, so the resonance is passed at a twelfth of the running "
@@ -96,7 +96,7 @@ TRIALS = (
     IsolationTrial(
         "An elastically supported damper",
         "A relaxation mount at 3000 rpm: the damper sits on a spring 3 times as stiff as the mount's, with "
-        "<m>ζ</m> = 0.3. At resonance it passes a little more than the plain mount of the same <m>ζ</m> (2.1 times against "
+        "<m>ζ</m> = 0.3. <then>At resonance it passes a little more than the plain mount of the same <m>ζ</m> (2.1 times against "
         "2.0), but high above it the spring in series lets the damper float, and the transmissibility falls as "
         "<m>1/r²</m> again, not <m>1/r</m>: 7.0 % reaches the floor against the plain mount's 8.8 % (at 6000 rpm, 1.9 % "
         "against 4.3 %).",

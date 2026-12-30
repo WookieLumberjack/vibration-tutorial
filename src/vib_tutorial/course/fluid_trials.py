@@ -96,7 +96,7 @@ TRIALS = (
     FluidTrial(
         "A cylinder in water",
         "A steel cylinder 50 mm in radius, 61.7 kg a meter, on a spring that would ring it at 2.03 Hz in vacuum. "
-        "In water it rings at 1.91 Hz. The water round it moves too (its streamlines, faded as it slows), and "
+        "<then>In water it rings at 1.91 Hz. The water round it moves too (its streamlines, faded as it slows), and "
         "its kinetic energy is ½<m>m<sub>a</sub>ẋ</m>² with <m>m<sub>a</sub></m> = <m>ρπR</m>² = 7.85 kg a "
         "meter, the water it displaces (<m>C<sub>a</sub></m> = 1). On its free body, the water's push is "
         "−<m>m<sub>a</sub>ẍ</m>: always against the acceleration, as more mass would be.",
@@ -104,7 +104,7 @@ TRIALS = (
     ),
     FluidTrial(
         "In air",
-        "The same cylinder in air, 1.21 kg/m³. <m>C<sub>a</sub></m> is still 1, but <m>m<sub>a</sub></m> is "
+        "The same cylinder in air, 1.21 kg/m³. <then><m>C<sub>a</sub></m> is still 1, but <m>m<sub>a</sub></m> is "
         "9.50 g a meter, 1/6500 of the steel, and it rings at 2.03 Hz, 0.0077 % below vacuum. Added mass "
         "matters in water, and in air only for light structures (panels, membranes, balloons).",
         fluid=AIR,
@@ -112,7 +112,7 @@ TRIALS = (
     ),
     FluidTrial(
         "A light body",
-        "At 500 kg/m³, half the water's density (a float, or a thin tube): its 3.93 kg a meter carries "
+        "At 500 kg/m³, half the water's density (a float, or a thin tube): <then>its 3.93 kg a meter carries "
         "7.85 kg of water, twice its own, and it rings at 4.64 Hz against 8.03 Hz in vacuum, 0.577 of it. "
         "The fall depends only on the densities' ratio (the lower plot).",
         density=500.0,
@@ -146,7 +146,7 @@ TRIALS = (
     ),
     FluidTrial(
         "Sloshing in a tank",
-        "A tank 2 m long, filled to 0.4 m and held still. Tapped, its surface tilts one way and the other at "
+        "A tank 2 m long, filled to 0.4 m and held still. <then>Tapped, its surface tilts one way and the other at "
         "<m>ω</m>² = <m>gκ</m> tanh <m>κd</m> with <m>κ</m> = π/<m>L</m>: 0.466 Hz. Of the 1600 kg of water, "
         "1149 kg sloshes in this first mode; the rest moves with the tank. Its pull on the walls is the free "
         "body's.",
@@ -183,7 +183,7 @@ TRIALS = (
         "A tuned liquid damper",
         "A 20 t structure at 0.5 Hz with 1 % damping carries the tank, its water sloshing at 0.466 Hz through "
         "screens that damp it at 13 %. Driven at 0.5 Hz, where it would swing 50.0 times F/<m>k<sub>s</sub></m> "
-        "without its water, it settles at 4.88 times: the first sloshing mass, 1149 kg (<m>μ</m> = 0.0562), is a "
+        "without its water, <then>it settles at 4.88 times: the first sloshing mass, 1149 kg (<m>μ</m> = 0.0562), is a "
         "tuned mass damper. Hold other frequencies to build its response (speed the run up), and show the theory.",
         body=TANK_ON,
         mode=DRIVE,

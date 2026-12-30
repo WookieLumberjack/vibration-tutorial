@@ -98,7 +98,7 @@ TRIALS = (
     _trial(
         "Base shake",
         "The base shaken flat at 0.01 g²/Hz across the chain's modes, the last mass's acceleration: watch the RMS "
-        "settle toward the exact one, and the estimate's peaks rise out of the scatter, one per mode. On the Miles "
+        "settle toward the exact one, and the estimate's peaks rise out of the scatter, one per mode. <then>On the Miles "
         "tab, Miles' equation, mode by mode, is within a few percent of the exact RMS.",
     ),
     _trial(
@@ -127,14 +127,14 @@ TRIALS = (
     ),
     _trial(
         "Forces on every mass",
-        "Independent forces on every mass (wind, say), the last mass's displacement: mode 1, the most flexible, is "
+        "Independent forces on every mass (wind, say), the last mass's displacement: <then>mode 1, the most flexible, is "
         "almost all of it. The cumulative RMS steps up once, at mode 1.",
         kind=Input.FORCE_ALL,
         quantity=Quantity.DISPLACEMENT,
     ),
     _trial(
         "The base spring's force",
-        "Spring 1, which carries the whole chain off the base: the force a fatigue check would need. Its RMS is "
+        "Spring 1, which carries the whole chain off the base: the force a fatigue check would need. <then>Its RMS is "
         "almost all mode 1.",
         quantity=Quantity.SPRING,
         index=0,
@@ -184,7 +184,7 @@ TRIALS = (
     ),
     _trial(
         "One mode: Rayleigh peaks",
-        "The base shaken only round mode 1, the last mass's displacement: one mode, a narrow band. On the "
+        "The base shaken only round mode 1, the last mass's displacement: one mode, a narrow band. <then>On the "
         "Statistics tab, <m>α<sub>i</sub></m> comes near 1, one peak a cycle, and the peaks' heights fill in Rayleigh's distribution, "
         "none below zero.",
         band=(0.15, 0.55),
