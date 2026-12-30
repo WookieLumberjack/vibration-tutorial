@@ -804,7 +804,7 @@ impl RandomPage {
                 p.line(dashed("exact", &pv.cumulative_exact, paint("strong"), 1.5, lx));
                 p.line(line("estimated", &pv.cumulative_estimate, paint("mass.0"), 1.5, lx));
                 p.hline(
-                    HLine::new("", pv.miles)
+                    HLine::new("Miles' equation", pv.miles)
                         .color(paint("mass.1"))
                         .width(1.0)
                         .styled(LineStyle::Dotted { spacing: 5.0 }),

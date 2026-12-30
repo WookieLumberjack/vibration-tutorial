@@ -52,6 +52,8 @@ pub struct Still<'a> {
     logs: (bool, bool),
     legend: bool,
     above: bool, // its legend a key row above it, out of a plot too short for one inside (`legend_above`)
+    height: f32, // its height asked, and a key row's (`legend_above` takes the row out of the plot's)
+    row: f32,
     legend_first: usize, // the corner a legend starts in (`CORNERS`), as the Python's offset puts it
     y_ticks: Option<Vec<f64>>,
     x_prefixed: bool,
@@ -87,6 +89,8 @@ pub fn still<'a>(ui: &Ui, id: &str, height: f32, x: &str, y: &str) -> Still<'a> 
         logs: (false, false),
         legend: false,
         above: false,
+        height,
+        row: ui.text_style_height(&egui::TextStyle::Body) + ui.spacing().item_spacing.y,
         legend_first: 0,
         y_ticks: None,
         x_prefixed: true,
@@ -114,6 +118,8 @@ impl<'a> Still<'a> {
     /// clear its data (#950 B9).
     pub fn legend_above(mut self) -> Self {
         self.above = true;
+        // the row and the plot together the height asked, so the page's layout stays as it was
+        self.plot = self.plot.height((self.height - self.row).max(0.5 * self.height));
         self
     }
 
@@ -353,37 +359,49 @@ impl<'a> Still<'a> {
             }
         }
         let led = lead.clone(); // (no points: last frame's entries)
-        if self.above {
-            let entries: Vec<Held> = ctx.data(|d| d.get_temp(entries_id)).unwrap_or_default();
-            key_row(ui, &entries);
-        }
+        let keys: Option<Vec<Held>> = self
+            .above
+            .then(|| ctx.data(|d| d.get_temp(entries_id)).unwrap_or_default());
         // in a scope, so its whole rect (the axes too) is known, for a PNG
-        let shown = ui.scope(|ui| {
-            plot.show(ui, move |p| {
-                for e in &lead {
-                    if e.line {
-                        p.line(Line::new(e.name.clone(), placeholder()).color(e.color));
-                    } else {
-                        p.points(Points::new(e.name.clone(), placeholder()).color(e.color));
+        let draw = |ui: &mut Ui| {
+            ui.scope(|ui| {
+                plot.show(ui, move |p| {
+                    for e in &lead {
+                        if e.line {
+                            p.line(Line::new(e.name.clone(), placeholder()).color(e.color));
+                        } else {
+                            p.points(Points::new(e.name.clone(), placeholder()).color(e.color));
+                        }
                     }
-                }
-                for h in &held {
-                    let pts: PlotPoints<'static> = h.points.iter().copied().collect();
-                    if h.line {
-                        p.line(
-                            Line::new("", pts)
-                                .color(grey)
-                                .width(1.0)
-                                .style(LineStyle::Dashed { length: 6.0 })
-                                .allow_hover(false),
-                        );
-                    } else {
-                        p.points(Points::new("", pts).color(grey).radius(2.5).allow_hover(false));
+                    for h in &held {
+                        let pts: PlotPoints<'static> = h.points.iter().copied().collect();
+                        if h.line {
+                            p.line(
+                                Line::new("", pts)
+                                    .color(grey)
+                                    .width(1.0)
+                                    .style(LineStyle::Dashed { length: 6.0 })
+                                    .allow_hover(false),
+                            );
+                        } else {
+                            p.points(Points::new("", pts).color(grey).radius(2.5).allow_hover(false));
+                        }
                     }
-                }
-                build(p)
+                    build(p)
+                })
             })
-        });
+        };
+        // a key row above it stacked with it, even in a row of other things (`legend_above`)
+        let shown = match &keys {
+            Some(entries) => {
+                ui.vertical(|ui| {
+                    key_row(ui, entries);
+                    draw(ui)
+                })
+                .inner
+            }
+            None => draw(ui),
+        };
         let (whole, response) = (shown.response.rect, shown.inner);
         // named for a screen reader as the Python's are: "<y> against <x>", or the one axis with a name
         let (y, x) = (&self.y_label.0, &self.x_label.0);
@@ -661,10 +679,31 @@ fn key_row(ui: &mut Ui, entries: &[Held]) {
     ui.horizontal_wrapped(|ui| {
         let h = ui.text_style_height(&egui::TextStyle::Body);
         ui.set_min_height(h);
+        let text = ui.visuals().text_color();
         for e in entries {
-            let (icon, _) = ui.allocate_exact_size(Vec2::new(1.5 * h, h), egui::Sense::hover());
-            sample(ui.painter(), icon, e.look, e.color);
-            ui.label(&e.name);
+            // a sample and its name one piece, so they wrap together
+            let galley = ui
+                .painter()
+                .layout_no_wrap(e.name.clone(), egui::TextStyle::Body.resolve(ui.style()), text);
+            let icon_w = 1.5 * h;
+            let gap = 0.3 * h;
+            let (rect, response) = ui.allocate_exact_size(
+                Vec2::new(icon_w + gap + galley.size().x, h.max(galley.size().y)),
+                egui::Sense::hover(),
+            );
+            let name = e.name.clone();
+            response.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Label, true, &name));
+            sample(
+                ui.painter(),
+                Rect::from_min_size(rect.min, Vec2::new(icon_w, h)),
+                e.look,
+                e.color,
+            );
+            ui.painter().galley(
+                rect.min + Vec2::new(icon_w + gap, 0.5 * (rect.height() - galley.size().y)),
+                galley,
+                text,
+            );
             ui.add_space(8.0);
         }
     });
@@ -1793,7 +1832,7 @@ pub fn take_note() -> Option<String> {
 /// motion grew). Call it after `set_plot_bounds_x`: the x axis stays as that set it.
 pub fn y_range(p: &mut PlotUi, y: Option<(f64, f64)>) {
     match y {
-        Some((lo, hi)) => p.set_plot_bounds_y(lo..=hi),
+        Some((lo, hi)) => bounds_y(p, lo..=hi),
         None => p.set_auto_bounds(egui::Vec2b::new(false, true)),
     }
 }

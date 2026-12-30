@@ -742,6 +742,7 @@ impl SignalsPage {
             crate::plots::bounds_y(p, 0.0..=nyquist);
         });
         rich::tip(response.response, &self.tip("spectrogram"));
+        color_scale(ui, &[paint("background"), paint("mode.1"), paint("force")]);
         rich::label(ui, &sg.note, true);
     }
 
@@ -803,6 +804,32 @@ impl SignalsPage {
 }
 
 /// `v` (0 … 1) through three colors evenly spaced, as pyqtgraph's `ColorMap`.
+/// The spectrogram's color scale (#950 B9): its colors from the bottom of its range to the strongest line's.
+fn color_scale(ui: &mut egui::Ui, stops: &[Color32; 3]) {
+    ui.horizontal(|ui| {
+        let h = ui.text_style_height(&egui::TextStyle::Body);
+        ui.label(format!("−{} dB", number(view::SPECTROGRAM_DB, 3)));
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(160.0, h), egui::Sense::hover());
+        let n = 40;
+        for k in 0..n {
+            let w = rect.width() / n as f32;
+            let tile = egui::Rect::from_min_size(
+                rect.min + egui::vec2(k as f32 * w, 0.15 * h),
+                egui::vec2(w + 0.5, 0.7 * h),
+            );
+            ui.painter()
+                .rect_filled(tile, 0.0, colormap(stops, (k as f64 + 0.5) / n as f64));
+        }
+        ui.painter().rect_stroke(
+            egui::Rect::from_min_size(rect.min + egui::vec2(0.0, 0.15 * h), egui::vec2(rect.width(), 0.7 * h)),
+            0.0,
+            crate::look::stroke(1.0, ui.visuals().weak_text_color()),
+            egui::StrokeKind::Inside,
+        );
+        ui.label("0 dB, the strongest line");
+    });
+}
+
 fn colormap(stops: &[Color32; 3], v: f64) -> Color32 {
     let v = v.clamp(0.0, 1.0) as f32;
     let (a, b, u) = if v < 0.5 {

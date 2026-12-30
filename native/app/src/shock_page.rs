@@ -680,12 +680,13 @@ impl ShockPage {
         let (lo, hi) = ((f[0] / 1.3).log10(), (f[f.len() - 1] * 1.3).log10());
         let response = still(ui, "dots", height, "Frequency (Hz)", "Peak acceleration (g)")
             .logs(true, true)
+            .legend()
             .show(ui, |p| {
                 p.set_plot_bounds_x(lo..=hi);
                 for m in &d.modes {
                     if *m > 0.0 {
                         p.vline(
-                            VLine::new("", m.log10())
+                            VLine::new("the building's modes", m.log10())
                                 .color(paint("mass.0"))
                                 .width(1.2)
                                 .styled(LineStyle::Dotted { spacing: 4.0 }),

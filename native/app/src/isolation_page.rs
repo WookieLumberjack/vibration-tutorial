@@ -840,15 +840,17 @@ impl IsolationPage {
             }
         };
         // 1 px, as the Python's: the 25 Hz bands are dense
-        let response = still(ui, "strip", h, "Time (s)", "Displacement (m)").show(ui, |p| {
-            p.set_plot_bounds_x(x0..=x1);
-            if floor_shakes {
-                p.line(line("the floor", &g, paint("grey"), 1.0, lin));
-            }
-            p.line(line("the machine", &x, paint("mass.0"), 1.0, lin));
-            mark(p);
-            (p.pointer_coordinate(), p.response().dragged() || p.response().clicked())
-        });
+        let response = still(ui, "strip", h, "Time (s)", "Displacement (m)")
+            .legend_top_left()
+            .show(ui, |p| {
+                p.set_plot_bounds_x(x0..=x1);
+                if floor_shakes {
+                    p.line(line("the floor", &g, paint("grey"), 1.0, lin));
+                }
+                p.line(line("the machine", &x, paint("mass.0"), 1.0, lin));
+                mark(p);
+                (p.pointer_coordinate(), p.response().dragged() || p.response().clicked())
+            });
         if let Some(s) = scrub_at {
             plots::scrub_diamond(ui, &response.transform, s, paint("strong"));
         }
