@@ -171,4 +171,5 @@ holds it in full, with the reasons (its file names are the Python app's; the rul
   *Unreleased*, then renames that to its version (`test_docs`).
 - Pushing a `v*` tag matching `pyproject.toml`'s and `native/Cargo.toml`'s version runs `release.yml`: the egui app,
   unsigned, with its notes and LICENSE, on Linux, Windows and macOS, smoke-tested and published
-  (`.github/release-notes.md`). Try the builds on a branch with `gh workflow run release.yml --ref <branch>`.
+  (`.github/release-notes.md`, a template whose `{changes}` `scripts/release_notes.py` fills with the version's
+  CHANGELOG section). Try the builds on a branch with `gh workflow run release.yml --ref <branch>`.
