@@ -120,6 +120,24 @@ def test_the_changelog_opens_on_whats_unreleased_or_on_this_version():
     assert headings.count("Unreleased") <= 1
 
 
+def test_the_release_notes_take_the_versions_changelog_section():
+    """`.github/release-notes.md` is a template (#950 R3-7): `scripts/release_notes.py` fills its slot with the
+    tag's CHANGELOG section, and stops a tag whose version has none."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("release_notes", ROOT / "scripts" / "release_notes.py")
+    assert spec is not None and spec.loader is not None
+    release_notes = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(release_notes)
+    template = (ROOT / ".github" / "release-notes.md").read_text(encoding="utf-8")
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    written = release_notes.notes(template, changelog, "v0.5.0")
+    assert written.startswith("## 0.5.0 (2026-12-28)\n") and "{changes}" not in written
+    assert "## 0.4.0" not in written and "## Downloads" in written
+    with pytest.raises(ValueError, match=r"no section for 9\.9\.9"):
+        release_notes.notes(template, changelog, "v9.9.9")
+
+
 def test_the_changelog_fragments_are_one_bullet_each_and_fold_in():
     """A pull request's CHANGELOG line is a fragment in changelog.d (its README), so pull requests never conflict
     over the changelog; `scripts/changelog.py` folds them under *Unreleased*, newest at the top."""

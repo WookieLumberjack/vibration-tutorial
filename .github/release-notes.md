@@ -1,3 +1,5 @@
+{changes}
+
 ## Downloads
 
 The app is written in Rust with an [egui](https://www.egui.rs/) interface: 39 pages, a small download, quick to
