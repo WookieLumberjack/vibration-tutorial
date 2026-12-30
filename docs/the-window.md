@@ -4,7 +4,7 @@
 
 | Area | What it holds |
 |---|---|
-| **Top** | The run bar: *Pages* (the course list, shown or folded away), *Previous*, the page's number and *Next*; *Start* / *Pause*, *Reset* and *Defaults*; *Hold curves* and *Clear held*; *Theme* and *Size*; *Keys*, *Notes* and *Practice* |
+| **Top** | The run bar: *Pages* (the course list, shown or folded away), *Previous*, the page's number and *Next*, then, with the list folded away, the page's name in bold (its group in the tooltip); *Start* / *Pause*, *Reset* and *Defaults*; *Hold curves* and *Clear held*; *Theme* and *Size*; *Keys*, *Notes* and *Practice* |
 | **Left** | The course list: *Path* over it, then the 11 groups of pages, the group showing opened. A group's header counts its pages done, and ticks itself once all are; a page is ticked once its goals are met (each goal's Thing to try tried and its problem solved) |
 | **Middle** | The page: its controls on the left (the system, then *Things to try*), its body running live with its plots in the center, and its tabs on the right |
 
