@@ -79,6 +79,25 @@ fn an_outer_race_defect_shows_in_the_envelope() {
 }
 
 #[test]
+fn the_gear_tab_is_worked_out_off_the_frame_and_lands() {
+    // its spectra take about 8 ms over a full record: on the worker, the last view shown until the new one comes
+    let mut h = harness();
+    let i = trial(h.state(), "Outer race defect");
+    h.state_mut().load_trial(i);
+    h.state_mut().step(3.0);
+    let mut seen = false;
+    for _ in 0..200 {
+        h.step();
+        if h.query_by_label_contains("BPFO = 107.4 Hz").is_some() {
+            seen = true;
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(seen, "the worker's view reached the tab");
+}
+
+#[test]
 fn a_fault_changed_as_it_runs_carries_on_and_is_marked() {
     let mut h = harness();
     h.state_mut().load_trial(0);
