@@ -8,6 +8,7 @@ from __future__ import annotations
 import importlib
 import subprocess
 import sys
+import warnings
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
@@ -66,8 +67,21 @@ def test_a_run_that_ends_in_the_window_is_timed_until_its_clock_stops():
 
 
 def test_peak_memory_is_the_apps_own():
-    # a child that holds 60 MB reads at least that, and this process's own (larger, with pytest) isn't it. The base
-    # interpreter, not the venv's: on Windows that's a launcher that runs the real one as its child
+    # a child that holds 60 MB reads at least that, and this process's own (larger, with pytest) isn't it. Once in
+    # about 25 nightlies Linux read about the pytest worker's size instead (T3-1, cause not found, not reproduced in
+    # 150 tries): a reading out of range is measured again, and warned of with what /proc showed, so a real fault
+    # (both readings wrong) still fails and a stray one leaves its evidence without failing the night
+    first = _child_peak()
+    if first[0] is not None and 60 <= first[0] < 400:
+        return
+    warnings.warn(f"peak memory misread once (T3-1): {first}, this process {_memory('self')}", stacklevel=1)
+    second = _child_peak()
+    assert second[0] is not None and 60 <= second[0] < 400, (first, second, _memory("self"))
+
+
+def _child_peak() -> tuple[float | None, str]:
+    """A child holding 60 MB for a second: its peak as `peak_mb` reads it, and what /proc said just after the exec.
+    The base interpreter, not the venv's: on Windows that's a launcher that runs the real one as its child."""
     proc = subprocess.Popen(
         [
             getattr(sys, "_base_executable", sys.executable),
@@ -78,7 +92,7 @@ def test_peak_memory_is_the_apps_own():
     seen = _memory(proc.pid)  # just after the exec: what /proc says of the child, against this process
     peak = egui_timings.peak_mb(proc)
     assert proc.returncode == 0
-    assert peak is not None and 60 <= peak < 400, (peak, seen, _memory("self"))
+    return peak, seen
 
 
 def _memory(pid: int | str) -> str:
