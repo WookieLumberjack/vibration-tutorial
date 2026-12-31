@@ -14,7 +14,8 @@
 //! The disk's whirl past `TRIP` stops the run, as a machine's protection would; Start runs it again from rest.
 //!
 //! The tab showing is worked out afresh after a change, and as it runs: the Shaft tab every frame (its orbit and
-//! trend are cheap, and at 4 a second the orbit jumped), Gear & bearing every `TAB_EVERY` s, as the Python's is, and
+//! trend are cheap, and at 4 a second the orbit jumped), Gear & bearing every `TAB_EVERY` s, as the Python's is, on
+//! a worker (`gear_tab_view`: its spectra take about 8 ms, which made every 15th frame late), and
 //! the run-up's maps, worked out from the whole run each time, as often as keeps them to a tenth of the time
 //! (`maps_every`: every `MAPS_EVERY` s at first, less often as the run grows).
 //!
@@ -43,6 +44,7 @@ use vib_models::text::{box_number, box_text, number};
 use crate::controls;
 use crate::data::ThemeData;
 use crate::diagnostics_drawn::machine;
+use crate::jobs::Worker;
 use crate::look::color;
 use crate::page::Page;
 use crate::plots::{dashed, dots, line, still};
@@ -152,6 +154,7 @@ pub struct DiagnosticsPage {
     budget: Budget,
     run_view: Cached<RunUpView>,
     gear_view: Cached<GearView>,
+    gear_jobs: Worker<GearView>, // Gear & bearing worked out off the frame (about 8 ms over a full record)
     shaft_view: Cached<ShaftView>,
     maps: [Option<egui::TextureHandle>; 2], // the run-up's maps, made when its view is
     maps_made: bool,
@@ -189,6 +192,7 @@ impl DiagnosticsPage {
             budget: Budget::default(),
             run_view: Cached::default(),
             gear_view: Cached::default(),
+            gear_jobs: Worker::new(),
             shaft_view: Cached::default(),
             maps: [None, None],
             maps_made: false,
@@ -222,6 +226,7 @@ impl DiagnosticsPage {
     fn stale(&mut self) {
         self.run_view.stale = true;
         self.gear_view.stale = true;
+        self.gear_jobs.cancel(); // what it was working out is of the machine before
         self.shaft_view.stale = true;
     }
 
@@ -790,11 +795,9 @@ impl DiagnosticsPage {
         });
         if self.state.view != was_view || (self.state.low, self.state.high) != was_band {
             self.gear_view.stale = true;
+            self.gear_jobs.cancel();
         }
-        if self.gear_view.due(self.running, TAB_EVERY) {
-            self.gear_view
-                .set(view::gear_bearing(&self.live, self.state.band(), self.state.view));
-        }
+        self.gear_tab_view(ui.ctx());
         let gv = self.gear_view.view.clone().expect("the gear's view");
         let h = ((ui.available_height() - 80.0) / 2.0).clamp(140.0, 300.0);
         let lin = (false, false);
@@ -875,6 +878,36 @@ impl DiagnosticsPage {
             });
         rich::tip(response.response, &self.tip("envelope_plot"));
         rich::label(ui, &gv.note, true);
+    }
+
+    /// The Gear & bearing view, worked out on the worker when due: the record, speed and casing moved in, the last
+    /// view shown until the new one comes (a frame or so later), so no frame carries its 8 ms. The first is waited
+    /// for, as there's nothing to show before it.
+    fn gear_tab_view(&mut self, ctx: &egui::Context) {
+        if let Some(v) = self.gear_jobs.heard().pop() {
+            self.gear_view.view = Some(v);
+        }
+        if self.gear_view.due(self.running, TAB_EVERY) && !self.gear_jobs.busy() {
+            let (_, x) = self.live.recent(vib_models::live_machine::SIGNAL_S);
+            let (speed, casing, band, which) = (
+                self.live.rpm() / 60.0,
+                self.live.casing,
+                self.state.band(),
+                self.state.view,
+            );
+            self.gear_jobs.ask(move |tell| {
+                tell.say(view::gear_bearing_of(&x, speed, &casing, band, which));
+            });
+            self.gear_view.at = Some(Instant::now());
+            self.gear_view.stale = false;
+            if self.gear_view.view.is_none() {
+                self.gear_view.view = self.gear_jobs.wait().pop();
+            }
+        }
+        if self.gear_jobs.busy() {
+            // to show it when it comes, running or not: a frame on, not at once (a headless run settles meanwhile)
+            ctx.request_repaint_after(std::time::Duration::from_millis(16));
+        }
     }
 
     fn shaft_tab(&mut self, ui: &mut egui::Ui, paint: &dyn Fn(&str) -> Color32) {

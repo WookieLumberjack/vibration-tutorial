@@ -14,7 +14,7 @@
 
 use std::f64::consts::{PI, TAU};
 
-use crate::diagnostics::{self as dg, BLOCK, BearingFault, FS, GearFault};
+use crate::diagnostics::{self as dg, BLOCK, BearingFault, Casing, FS, GearFault};
 use crate::live_machine::{DISK, LiveMachine, ShaftFault};
 use crate::live_rotor::col;
 use crate::rotor_simulator::RPM;
@@ -370,10 +370,15 @@ fn kept(f: &[f64], a: &[f64], keep: impl Fn(f64) -> bool) -> (Vec<f64>, Vec<f64>
 /// The tab's panels from the record since the last change: `view` 0 the whole spectrum, 1 round the mesh, 2 the
 /// cepstrum (`diagnostics_trials::VIEWS`).
 pub fn gear_bearing(live: &LiveMachine, band: (f64, f64), view: usize) -> GearView {
-    let speed = live.rpm() / 60.0;
-    let c = &live.casing;
-    let mesh = [1.0, 2.0, 3.0].map(|h| h * f64::from(c.teeth) * speed);
     let (_, x) = live.recent(crate::live_machine::SIGNAL_S);
+    gear_bearing_of(&x, live.rpm() / 60.0, &live.casing, band, view)
+}
+
+/// `gear_bearing` from what it reads of the machine, moved in: the casing's record since the last change (its last
+/// `SIGNAL_S`), the speed (Hz) and the casing. About 8 ms over a full record, so the page works it out off the frame
+/// (`jobs::Worker`).
+pub fn gear_bearing_of(x: &[f64], speed: f64, c: &Casing, band: (f64, f64), view: usize) -> GearView {
+    let mesh = [1.0, 2.0, 3.0].map(|h| h * f64::from(c.teeth) * speed);
     if x.len() < BLOCK || speed <= 0.0 {
         let note = if speed <= 0.0 {
             "Start it: the spectra build from the accelerometer's record.".to_string()
@@ -391,7 +396,7 @@ pub fn gear_bearing(live: &LiveMachine, band: (f64, f64), view: usize) -> GearVi
             ..GearView::default()
         };
     }
-    let sp = dg::amplitude_spectrum(&x, FS, BLOCK).expect("a block");
+    let sp = dg::amplitude_spectrum(x, FS, BLOCK).expect("a block");
     let (mut freqs, mut amp) = kept(&sp.freqs, &sp.amplitude, |f| f <= TOP_HZ);
     let (mut side_f, mut side_a) = (Vec::new(), Vec::new());
     if view == 1 {
@@ -403,14 +408,14 @@ pub fn gear_bearing(live: &LiveMachine, band: (f64, f64), view: usize) -> GearVi
     }
     let (mut q, mut cep, mut rahmonics) = (Vec::new(), Vec::new(), Vec::new());
     if view == 2 {
-        let (qq, cc) = dg::cepstrum(&x, FS, BLOCK).expect("a block");
+        let (qq, cc) = dg::cepstrum(x, FS, BLOCK).expect("a block");
         (q, cep) = kept(&qq, &cc, |q| q > 1e-3 && q <= CEPSTRUM_TOP_S);
         rahmonics = (1..4)
             .map(|k| f64::from(k) / speed)
             .filter(|r| *r <= CEPSTRUM_TOP_S)
             .collect();
     }
-    let env = dg::envelope_spectrum(&x, FS, band, BLOCK).expect("a block");
+    let env = dg::envelope_spectrum(x, FS, band, BLOCK).expect("a block");
     let (env_f, env_a) = kept(&env.freqs, &env.amplitude, |f| f > 0.0 && f <= ENVELOPE_TOP_HZ);
     let defect = c.defect_ratio() * speed;
     let lines: Vec<f64> = if defect != 0.0 {
@@ -428,7 +433,8 @@ pub fn gear_bearing(live: &LiveMachine, band: (f64, f64), view: usize) -> GearVi
         es_f = k.iter().map(|&k| defect + f64::from(k) * fm).collect();
         es_a = a;
     }
-    let (kurt, band_kurt) = (live.kurtosis(None), live.kurtosis(Some(band)));
+    // as `LiveMachine::kurtosis` reads them: the whole record, and the record band-passed
+    let (kurt, band_kurt) = (dg::kurtosis(x), dg::kurtosis(&dg::band_pass(x, FS, band)));
     let mut note = format!(
         "From the last {} s. Kurtosis {} over the whole record and {} in the band (3 for noise). The mesh at {} Hz.",
         fixed(x.len() as f64 / FS, 1),
