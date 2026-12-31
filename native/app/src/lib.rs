@@ -82,6 +82,7 @@ pub mod shown;
 pub mod signals_page;
 pub mod sim_drawn;
 pub mod sim_page;
+pub mod sim_proto_page; // PROTOTYPE (branch sim-proto)
 pub mod stability_page;
 pub mod state_page;
 pub mod table_drawn;

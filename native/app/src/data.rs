@@ -67,6 +67,16 @@ pub fn course() -> Vec<Group> {
     for p in groups.iter_mut().flat_map(|g| g.pages.iter_mut()) {
         p.title = p.title.replace("&&", "&");
     }
+    // PROTOTYPE (branch sim-proto): the proposed Simulation page listed right after the current one
+    for g in groups.iter_mut() {
+        if let Some(i) = g.pages.iter().position(|p| p.attr == "sim_page") {
+            let mut proto = g.pages[i].clone();
+            proto.attr = "sim_proto_page".into();
+            proto.title = "Simulation (proposed)".into();
+            proto.goals.clear();
+            g.pages.insert(i + 1, proto);
+        }
+    }
     groups
 }
 

@@ -331,6 +331,7 @@ pub const PAGES: &[Built] = &[
     page!("rigid_body_page", rigid_body_page::RigidBodyPage, rigid_body_problems),
     page!("stability_page", stability_page::StabilityPage, stability_problems),
     page!("sim_page", sim_page::SimPage, sim_problems),
+    page!("sim_proto_page", sim_proto_page::SimProtoPage, sim_problems), // PROTOTYPE
     page!("frf_page", frf_page::FrfPage, frf_problems),
     page!("mounts_page", mounts_page::MountsPage, mounts_problems),
     page!("coupling_page", coupling_page::CouplingPage, coupling_problems),
