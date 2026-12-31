@@ -80,21 +80,28 @@ fn an_outer_race_defect_shows_in_the_envelope() {
 
 #[test]
 fn the_gear_tab_is_worked_out_off_the_frame_and_lands() {
-    // its spectra take about 8 ms over a full record: on the worker, the last view shown until the new one comes
+    // its spectra take about 8 ms over a full record: a view the reader's change made stale is waited for, shown
+    // on that frame; the refresh as it runs goes to the worker, the last view shown until the new one comes
     let mut h = harness();
     let i = trial(h.state(), "Outer race defect");
     h.state_mut().load_trial(i);
     h.state_mut().step(3.0);
-    let mut seen = false;
+    h.step();
+    h.get_by_label_contains("BPFO = 107.4 Hz");
+    assert!(!h.state().gear_working(), "the stale view was waited for");
+    std::thread::sleep(std::time::Duration::from_millis(300)); // past the tab's refresh
+    h.step();
+    assert!(h.state().gear_working(), "the refresh as it runs is off the frame");
+    h.get_by_label_contains("BPFO = 107.4 Hz"); // the last view, shown meanwhile
     for _ in 0..200 {
-        h.step();
-        if h.query_by_label_contains("BPFO = 107.4 Hz").is_some() {
-            seen = true;
+        if !h.state().gear_working() {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
+        h.step();
     }
-    assert!(seen, "the worker's view reached the tab");
+    assert!(!h.state().gear_working(), "the worker's view reached the tab");
+    h.get_by_label_contains("BPFO = 107.4 Hz");
 }
 
 #[test]

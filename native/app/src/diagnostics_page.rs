@@ -163,6 +163,11 @@ pub struct DiagnosticsPage {
 }
 
 impl DiagnosticsPage {
+    /// Whether the Gear & bearing tab's worker is at a view not yet shown (the tests).
+    pub fn gear_working(&self) -> bool {
+        self.gear_jobs.busy()
+    }
+
     pub fn new() -> Self {
         let data: Value = serde_json::from_str(DATA).expect("native/data/diagnostics_page.json is the export's");
         let list = data["trials"].as_array().expect("trials");
@@ -880,14 +885,17 @@ impl DiagnosticsPage {
         rich::label(ui, &gv.note, true);
     }
 
-    /// The Gear & bearing view, worked out on the worker when due: the record, speed and casing moved in, the last
-    /// view shown until the new one comes (a frame or so later), so no frame carries its 8 ms. The first is waited
-    /// for, as there's nothing to show before it.
+    /// The Gear & bearing view, worked out on the worker when due: the record, speed and casing moved in. Its
+    /// refresh as the machine runs shows the last view until the new one comes (a frame or so later), so no frame
+    /// carries its 8 ms; a view the reader's own change made stale (a trial, a step, the tab, the band), or the first,
+    /// is waited for, so what they did shows on the frame they did it (and a headless run settles the same on any
+    /// machine: a view landing frames later moved the layout past `Harness::run`'s steps on a slow runner).
     fn gear_tab_view(&mut self, ctx: &egui::Context) {
         if let Some(v) = self.gear_jobs.heard().pop() {
             self.gear_view.view = Some(v);
         }
         if self.gear_view.due(self.running, TAB_EVERY) && !self.gear_jobs.busy() {
+            let waited = self.gear_view.stale || self.gear_view.view.is_none();
             let (_, x) = self.live.recent(vib_models::live_machine::SIGNAL_S);
             let (speed, casing, band, which) = (
                 self.live.rpm() / 60.0,
@@ -900,8 +908,8 @@ impl DiagnosticsPage {
             });
             self.gear_view.at = Some(Instant::now());
             self.gear_view.stale = false;
-            if self.gear_view.view.is_none() {
-                self.gear_view.view = self.gear_jobs.wait().pop();
+            if waited && let Some(v) = self.gear_jobs.wait().pop() {
+                self.gear_view.view = Some(v);
             }
         }
         if self.gear_jobs.busy() {
