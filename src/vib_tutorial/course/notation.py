@@ -3382,6 +3382,15 @@ SYMBOLS = (
         "transfer",
     ),
     Symbol(
+        "galerkin",
+        "N<sub>i</sub>, q<sub>i</sub>, ε",
+        "a trial function over the whole body and its amplitude; the residual the approximation leaves in the "
+        "equation of motion",
+        "–, m, N/m",
+        "continuum_page",
+        "galerkin",
+    ),
+    Symbol(
         "diag_machine",
         "x(t), f, f<sub>r</sub>, z, f<sub>m</sub>, k, Δf",
         "the casing's acceleration; a frequency; the shaft's speed; the pinion's teeth; the mesh frequency, zf<sub>r</sub>; a sideband's number; the spectra's line spacing",
