@@ -474,10 +474,31 @@ impl Shell {
                 self.practice.mark_solved(attr, key);
             }
         }
-        for (attr, numbers) in &saved.tried {
-            if let Some(i) = self.index(attr) {
-                self.tried[i].extend(numbers.iter().filter(|&&n| n > 0).map(|n| n - 1));
-            }
+        for (i, page) in self.order.iter().enumerate() {
+            let names = crate::page::trial_names(&page.attr);
+            let mut tried: BTreeSet<&str> = saved
+                .trials_tried
+                .get(&page.attr)
+                .into_iter()
+                .flatten()
+                .map(String::as_str)
+                .collect();
+            let then: Vec<String> = saved
+                .tried
+                .get(&page.attr)
+                .into_iter()
+                .flatten()
+                .filter_map(|&n| crate::settings::trial_name_then(&page.attr, n, names))
+                .collect();
+            tried.extend(then.iter().map(String::as_str));
+            // a name no longer in the list (a trial cut) is dropped
+            self.tried[i].extend(
+                names
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, n)| tried.contains(n.as_str()))
+                    .map(|(k, _)| k),
+            );
         }
         self.recapped.extend(saved.recapped.iter().cloned());
         self.finished = saved.finished;
@@ -653,18 +674,25 @@ impl Shell {
         for (attr, key) in self.practice.solved() {
             solved.entry(attr.clone()).or_default().insert(key.clone());
         }
-        let tried = self
+        let trials_tried = self
             .order
             .iter()
             .zip(&self.tried)
             .filter(|(_, t)| !t.is_empty())
-            .map(|(p, t)| (p.attr.clone(), t.iter().map(|n| n + 1).collect()))
+            .map(|(p, t)| {
+                let names = crate::page::trial_names(&p.attr);
+                (
+                    p.attr.clone(),
+                    t.iter().filter_map(|&n| names.get(n).cloned()).collect(),
+                )
+            })
             .collect();
         self.settings.save(Saved {
             theme: Some(self.themes[self.theme].name.clone()),
             seen: self.seen.clone(),
             solved,
-            tried,
+            trials_tried,
+            tried: Default::default(),
             recapped: self.recapped.clone(),
             reviewed: self.practice.reviewed().clone(),
             finished: self.finished,

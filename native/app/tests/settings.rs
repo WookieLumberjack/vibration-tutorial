@@ -239,10 +239,15 @@ fn the_trials_tried_carry_to_the_next_run() {
     h.step();
     h.step();
     assert!(h.state().trial_tried(&page.attr, goal.trial - 1));
+    let kept = read(&path);
     assert_eq!(
-        read(&path).tried[&page.attr],
-        [goal.trial].into(),
-        "kept by its number from 1"
+        kept.trials_tried[&page.attr],
+        [named(&page.attr, goal.trial)].into(),
+        "kept by its name"
+    );
+    assert!(
+        !std::fs::read_to_string(&path).unwrap().contains("\"tried\""),
+        "and not by number"
     );
     drop(h);
 
@@ -260,6 +265,46 @@ fn the_trials_tried_carry_to_the_next_run() {
 }
 
 #[test]
+fn a_file_that_kept_the_trials_by_number_carries_over_by_name() {
+    // 0.5.0 numbered Simulation's twelve trials; 0.6.0 cut 5, 7 and 10 (#1073 TST1).
+    let path = folder("tried-then").join(FILE);
+    let old = r#"{"seen": ["sdof_page", "sim_page"], "tried": {"sdof_page": [1, 3], "sim_page": [1, 5, 8, 12, 99]}}"#;
+    std::fs::write(&path, old).unwrap();
+    let mut h = harness(Settings::at(path.clone()));
+    let sim = vib_app::page::trial_names("sim_page");
+    let at = |name: &str| sim.iter().position(|n| n == name).expect(name);
+    let mut expect = vec![
+        0,
+        at("Friction: a straight-line decay"),
+        at("Tuned mass damper (Den Hartog)"),
+    ];
+    expect.sort_unstable();
+    for (n, name) in sim.iter().enumerate() {
+        assert_eq!(
+            h.state().trial_tried("sim_page", n),
+            expect.contains(&n),
+            "Simulation's trial {} ({name})",
+            n + 1
+        );
+    }
+    assert!(h.state().trial_tried("sdof_page", 0) && h.state().trial_tried("sdof_page", 2));
+    assert!(!h.state().trial_tried("sdof_page", 1));
+
+    h.state_mut().show("pendulum_page"); // a page newly seen: the file is written
+    h.run();
+    drop(h);
+    let kept = read(&path);
+    assert!(kept.tried.is_empty(), "the numbers aren't written back");
+    let names = |ns: &[usize]| {
+        ns.iter()
+            .map(|&n| sim[n].clone())
+            .collect::<std::collections::BTreeSet<_>>()
+    };
+    assert_eq!(kept.trials_tried["sim_page"], names(&expect), "a cut trial dropped");
+    assert!(kept.trials_tried["sdof_page"].contains(&named("sdof_page", 3)));
+}
+
+#[test]
 fn a_page_is_ticked_once_every_goal_is_met() {
     let h = harness(Settings::none());
     let page = h.state().order()[2].clone();
@@ -268,7 +313,11 @@ fn a_page_is_ticked_once_every_goal_is_met() {
         let goals = &page.goals[..page.goals.len() - usize::from(skip_last)];
         Saved {
             seen: [page.attr.clone()].into(),
-            tried: [(page.attr.clone(), goals.iter().map(|g| g.trial).collect())].into(),
+            trials_tried: [(
+                page.attr.clone(),
+                goals.iter().map(|g| named(&page.attr, g.trial)).collect(),
+            )]
+            .into(),
             solved: [(
                 page.attr.clone(),
                 page.goals.iter().map(|g| g.problem.clone()).collect(),
@@ -297,9 +346,14 @@ fn a_page_is_ticked_once_every_goal_is_met() {
 fn done(pages: &[vib_app::data::PageInfo]) -> Saved {
     Saved {
         seen: pages.iter().map(|p| p.attr.clone()).collect(),
-        tried: pages
+        trials_tried: pages
             .iter()
-            .map(|p| (p.attr.clone(), p.goals.iter().map(|g| g.trial).collect()))
+            .map(|p| {
+                (
+                    p.attr.clone(),
+                    p.goals.iter().map(|g| named(&p.attr, g.trial)).collect(),
+                )
+            })
             .collect(),
         solved: pages
             .iter()
@@ -489,4 +543,20 @@ fn the_strip_names_f1_where_the_page_has_notes() {
     h.run();
     assert!(h.state().strip_showing());
     h.get_by_label("F1 opens the page's notes.");
+}
+
+/// Page `attr`'s trial `n` (from 1, as a goal numbers it) by name, as the settings keep it.
+fn named(attr: &str, n: usize) -> String {
+    vib_app::page::trial_names(attr)[n - 1].clone()
+}
+
+#[test]
+fn every_pages_trials_have_names_of_their_own() {
+    // The settings keep a trial tried by its name, so two with one name would share a ✓.
+    for built in vib_app::page::PAGES {
+        let names = vib_app::page::trial_names(built.attr);
+        let unique: std::collections::BTreeSet<_> = names.iter().collect();
+        assert_eq!(unique.len(), names.len(), "{}: {names:?}", built.attr);
+        assert!(!names.is_empty(), "{} has Things to try", built.attr);
+    }
 }
