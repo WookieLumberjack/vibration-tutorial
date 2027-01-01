@@ -254,3 +254,57 @@ def test_the_worked_example_on_the_opening_rotor():
             peak, at = swing, run.rpm
     assert round(peak * 1e6) == 220 and round(at) == 2965 and not run.tripped
     assert v.recent_reach(run) == pytest.approx(at_speed, rel=0.01)  # settled on the steady curve
+
+
+def test_rotor_builder_transfer_matrices():
+    """Another way: Myklestad–Prohl transfer matrices on Things to try 1's pinned uniform shaft, its mass lumped
+    equally at the stations, with Timoshenko's shear in the field matrix and the sections' rotary inertia."""
+    import numpy as np
+    from scipy.optimize import brentq
+
+    from vib_tutorial.course.rotor_builder_trials import TRIALS
+
+    rotor = TRIALS[0].rotor
+    s, length = rotor.sections[0], sum(sec.length for sec in rotor.sections)
+    mat = s.material
+    ei, rho_a, kg = mat.E * s.inertia, mat.rho * s.area, s.kappa * mat.G * s.area
+    assert length == 1.0 and round(rho_a * length, 2) == quoted("rotor_builder", "15.41")
+
+    def det(f: float, stretches: int) -> float:
+        w2, el = (2 * math.pi * f) ** 2, length / stretches
+        field = np.array(
+            [
+                [1, el, el**2 / (2 * ei), el**3 / (6 * ei) - el / kg],
+                [0, 1, el / ei, el**2 / (2 * ei)],
+                [0, 0, 1, el],
+                [0, 0, 0, 1],
+            ]
+        )
+        point = np.eye(4)
+        point[3, 0] = rho_a * el * w2  # the shear steps by m ω² w
+        point[2, 1] = -mat.rho * s.inertia * el * w2  # the moment by −I_d ω² θ (no spin)
+        z = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 0.0], [0.0, 1.0]])  # pinned: w = M_s = 0; θ, V_s free
+        for i in range(stretches):
+            z = field @ z
+            if i < stretches - 1:
+                z = point @ z
+        return float(z[0, 0] * z[2, 1] - z[0, 1] * z[2, 0])  # w and M_s at the far end
+
+    def roots(stretches: int) -> list[float]:
+        fs = np.linspace(50.0, 1000.0, 3801)
+        d = [det(f, stretches) for f in fs]
+        return [brentq(det, fs[i], fs[i + 1], args=(stretches,)) for i in range(len(fs) - 1) if d[i] * d[i + 1] < 0]
+
+    assert [round(f, 1) for f in roots(4)] == [
+        101.2,  # 101.25 Hz to four figures, below
+        quoted("rotor_builder", "398.4"),
+        quoted("rotor_builder", "831.1"),
+    ]
+    assert round(roots(4)[0], 2) == 101.25
+    three = roots(12)
+    assert (round(three[0], 2), round(three[1], 1), round(three[2], 1)) == (
+        quoted("rotor_builder", "101.26"),
+        401.5,
+        quoted("rotor_builder", "890.1"),
+    )
+    assert three[2] < 890.3 < 891.3  # from below, where the consistent mass comes from above

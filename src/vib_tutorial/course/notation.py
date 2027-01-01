@@ -3374,6 +3374,15 @@ SYMBOLS = (
         "worked-example",
     ),
     Symbol(
+        "transfer_matrix",
+        "z<sub>i</sub>, M<sub>s</sub>, V<sub>s</sub>, l, F<sub>i</sub>, P<sub>i</sub>, Δ(ω)",
+        "the state at station i, [w, θ, M<sub>s</sub>, V<sub>s</sub>]; the shaft's bending moment and shear force; a "
+        "stretch's length; its field matrix, and a station's point matrix; the far end's determinant",
+        "–, N·m, N, m, –, –, –",
+        "rotor_builder_page",
+        "transfer",
+    ),
+    Symbol(
         "diag_machine",
         "x(t), f, f<sub>r</sub>, z, f<sub>m</sub>, k, Δf",
         "the casing's acceleration; a frequency; the shaft's speed; the pinion's teeth; the mesh frequency, zf<sub>r</sub>; a sideband's number; the spectra's line spacing",
