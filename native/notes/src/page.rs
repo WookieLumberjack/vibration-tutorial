@@ -33,7 +33,8 @@ const TOP_LEVEL: [&str; 6] = [
     "further-reading",
 ];
 
-static FIG_IMG: LazyLock<Regex> = LazyLock::new(|| re(r#"<img src="fig:([^"]+)"[^>]*>"#));
+static FIG_IMG: LazyLock<Regex> = LazyLock::new(|| re(r#"<img src="fig:([^"]+)"([^>]*)>"#));
+static WIDGET_ATTR: LazyLock<Regex> = LazyLock::new(|| re(r#"\bdata-widget="([a-z][a-z0-9-]*)""#));
 static PAGE_LINK: LazyLock<Regex> = LazyLock::new(|| re(r#"href="page:([a-z_]+)(#[^"]*)?""#));
 static GOAL_ACTIONS: LazyLock<Regex> =
     LazyLock::new(|| re(r#" (<a href="trial:[^"]*">[^<]*</a> · <a href="practice:[^"]*">[^<]*</a>)"#));
@@ -77,7 +78,7 @@ pub fn standalone(course: &Course, name: &str, html: &str) -> String {
             .sources
             .figure(&c[1])
             .unwrap_or_else(|| panic!("{name}'s notes show fig:{}, which native/data/figures lacks", &c[1]));
-        format!("<span class=\"fig\">{svg}</span>")
+        format!("<span class=\"fig\">{}</span>", with_widget(&svg, &c[2]))
     });
     let body = figures(&body);
     let body = NOTATION.replace_all(&body, |c: &Captures| {
@@ -115,6 +116,11 @@ pub fn standalone(course: &Course, name: &str, html: &str) -> String {
     let head = format!("<h1{id}>{}</h1>\n{toc}", escape(&title));
     let main = format!("{head}\n{body}\n{}", pager(course, name));
     let katex = body.contains("data-tex=\"");
+    let main = if body.contains("<svg data-widget=\"") {
+        format!("{main}\n<script type=\"module\" src=\"widgets/widgets.js\"></script>")
+    } else {
+        main
+    };
     document(&title, &main, katex, &sidebar(course, name))
 }
 
@@ -166,6 +172,15 @@ fn modern(body: &str) -> String {
             format!("<{}{class}{rest}>", &c[1])
         })
         .into_owned()
+}
+
+/// A figure marked `data-widget="name"` keeps its SVG, the static fallback, with the mark on it: `widgets.js`
+/// mounts the live widget in its place once the WebAssembly has loaded (`vib-widgets`, #950 B8).
+fn with_widget(svg: &str, attrs: &str) -> String {
+    match WIDGET_ATTR.captures(attrs) {
+        Some(w) => svg.replacen("<svg", &format!("<svg data-widget=\"{}\"", &w[1]), 1),
+        None => svg.to_string(),
+    }
 }
 
 /// Each figure's wrapper (a centering table, its second row a caption, or a paragraph of its own) a `<figure>`.
@@ -511,6 +526,21 @@ pub fn document(title: &str, body: &str, katex: bool, sidebar: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_widget_s_figure_keeps_its_svg_marked() {
+        let svg = "<svg width='360'><line/></svg>";
+        assert_eq!(
+            with_widget(svg, r#" width="360" data-widget="response-map""#),
+            "<svg data-widget=\"response-map\" width='360'><line/></svg>"
+        );
+        assert_eq!(with_widget(svg, r#" width="360""#), svg);
+        assert_eq!(
+            with_widget(svg, r#" data-widget="Bad name""#),
+            svg,
+            "a name the loader can't import"
+        );
+    }
 
     #[test]
     fn a_symbol_list_splits_at_its_own_commas_only() {

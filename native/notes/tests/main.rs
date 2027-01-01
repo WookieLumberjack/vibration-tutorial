@@ -5,6 +5,8 @@ use std::sync::LazyLock;
 
 use vib_notes::{Course, Sources, export, sections};
 
+mod widgets;
+
 /// The notes, exported once for every test into the target folder.
 static OUT: LazyLock<PathBuf> = LazyLock::new(|| {
     let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("notes");

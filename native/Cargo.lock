@@ -3930,6 +3930,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "vib-widgets"
+version = "0.6.0"
+dependencies = [
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "walkdir"
 version = "2.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -18,7 +18,7 @@ vib-kernels = { path = "kernels" }
 
 # The kernels (plain Rust), this binding over them, the models (plain Rust on faer) and the egui app (#689).
 [workspace]
-members = ["app", "kernels", "models", "notes"]
+members = ["app", "kernels", "models", "notes", "widgets"]
 
 # The release's version, pyproject.toml's too (tests/test_docs.py checks they agree; release.yml's tag checks both).
 [workspace.package]
@@ -32,6 +32,14 @@ lto = "fat"
 # panic = "abort" would save the unwinding tables, but a panic in a worker thread would then close the app rather
 # than end that thread; opt-level "s" outside the numerics would slow egui's paint, unmeasured on a Mac.
 strip = true
+
+# The notes' widgets for wasm32 (`scripts/build_widgets.py`): small, and without the unwinding a browser can't use.
+# Not stripped here: wasm-bindgen reads the target features from the module and removes the names itself.
+[profile.widgets]
+inherits = "release"
+opt-level = "s"
+panic = "abort"
+strip = false
 
 # The tests run the dev profile: faer's eigensolvers and the kernels' and models' steps unoptimized take the
 # rotor's golden runs from 2 s to 100 s (#689 step 3). faer's generic code is compiled in the crate calling it, so

@@ -1,0 +1,13 @@
+[package]
+name = "vib-widgets"
+version.workspace = true
+edition = "2024"
+publish = false
+description = "The notes' live figures: vib-models worked in the browser, built for wasm32 (#950 B8)"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wasm-bindgen = "0.2.130"

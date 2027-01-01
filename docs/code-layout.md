@@ -533,6 +533,11 @@ and holds the models' build to a size budget), for a browser front end.
   history) writing the same pages but the quizzes' numbers; its tests export the whole course and check them (and
   drive a page in a headless Chromium, `tests/smoke.js`), and
   `tests/test_notes_assets.py` what it takes from the package (the fonts, the pinned KaTeX, `notes.js`).
+- **The notes' widgets.** `native/widgets/` (`vib-widgets`, #950 B8): a few live figures in the notes, each showing
+  what the app can't, worked out in Rust and built for WebAssembly by `scripts/build_widgets.py` into
+  `native/data/widgets/` (committed; CI rebuilds it and fails if it differs), drawn by `native/widgets/js/`. A figure
+  marked `<img src="fig:…" data-widget="name">` keeps its static SVG, which `widgets.js` replaces once the module has
+  loaded; served from `file://`, where browsers won't fetch WebAssembly, the static figure stays.
 - **The Rust kernels.** `native/kernels/` (`vib-kernels`, plain Rust) is the numerics the models and the Python
   share; `native/src/` (`vib-native`) binds them for Python (`vib_tutorial._native`, built by maturin), and
   `core/native.py` falls back to each kernel's Python reference when the module isn't built (as `VIB_NATIVE=0`
