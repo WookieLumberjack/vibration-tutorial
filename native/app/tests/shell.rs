@@ -767,6 +767,7 @@ fn a_goals_try_it_asks_its_prediction_as_picking_the_trial_does() {
 
     // After play: asked first, not run.
     h.state_mut().page_mut().trial_box().unwrap().played = true;
+    h.run();
     h.get_by_label("Try it").click();
     h.run_steps(3);
     let b = h.state_mut().page_mut().trial_box().unwrap();
@@ -814,4 +815,26 @@ fn the_paths_go_through_the_courses_pages_in_its_order() {
         );
         assert!(!path.about.is_empty());
     }
+}
+
+#[test]
+fn now_predict_invites_a_trial_not_yet_run() {
+    // #1073 WLK-3: a predicting trial run before play has shown its answer, so "Now predict" invites another.
+    let ask = serde_json::json!({"prompt": "What happens?", "choices": ["a", "b"], "answer": 0, "why": ["", "no"], "order": [0, 1]});
+    let asks = vec![
+        vib_app::trials::Ask::from_json(&ask),
+        None,
+        vib_app::trials::Ask::from_json(&ask),
+    ];
+    let names = vec!["one".to_string(), "two".into(), "three".into()];
+    let mut b = vib_app::trials::TrialBox::new(names, vec![String::new(); 3], asks);
+    assert_eq!(b.invited(), None, "nothing before play");
+    let _ = b.pick(0); // before play: run, its answer shown
+    b.played = true;
+    assert_eq!(b.invited(), Some(2), "the one not yet run");
+    assert!(b.asks(0), "though picked again, the early one still asks");
+    let _ = b.pick(2);
+    assert_eq!(b.invited(), None, "asking: nothing else invited");
+    let _ = b.answer(0);
+    assert_eq!(b.invited(), None, "every predicting trial run");
 }

@@ -95,6 +95,39 @@ pub enum Run {
 }
 
 /// A page's controls' tips from its export (`data["tips"]`), by control.
+/// Play on a page with no clock to count it by (FRF matrix, Modal coupling, CMS; #1073 WLK-4): what the reader can
+/// change, as the page's key gives it, moved from where a trial, a setup or Defaults last put it. The key is taken
+/// at the end of the frame after the load, once the page has fitted what it loaded.
+#[derive(Debug)]
+pub struct Moved<K> {
+    loaded: Option<K>,
+}
+
+impl<K> Default for Moved<K> {
+    fn default() -> Self {
+        Self { loaded: None }
+    }
+}
+
+impl<K: PartialEq> Moved<K> {
+    /// A trial, a setup or Defaults has just put the page where it is: the next `played` takes its key.
+    pub fn loaded(&mut self) {
+        self.loaded = None;
+    }
+
+    /// At the end of a frame: whether the reader has moved the page from its last load (the first call after one
+    /// only notes where it is).
+    pub fn played(&mut self, now: K) -> bool {
+        match &self.loaded {
+            None => {
+                self.loaded = Some(now);
+                false
+            }
+            Some(k) => *k != now,
+        }
+    }
+}
+
 pub fn tips(data: &Value) -> std::collections::HashMap<String, String> {
     data["tips"]
         .as_object()
@@ -223,6 +256,20 @@ impl TrialBox {
             notes,
             trials.iter().map(|t| Ask::from_json(&t["predict"])).collect(),
         )
+    }
+
+    /// Whether trial i has a prediction to ask (once the reader has played).
+    pub fn predicts(&self, i: usize) -> bool {
+        self.asks.get(i).is_some_and(Option::is_some)
+    }
+
+    /// The trial "Now predict" invites: the first with a prediction not yet run at all. One run early, before play,
+    /// has shown its result, so it isn't invited, though picking it again still asks (#1073 WLK-3).
+    pub fn invited(&self) -> Option<usize> {
+        if !self.played || self.asking.is_some() {
+            return None;
+        }
+        (0..self.names.len()).find(|&i| self.predicts(i) && !self.tried.contains(&i))
     }
 
     /// Whether picking trial i asks its prediction first.
@@ -429,10 +476,7 @@ impl TrialBox {
         if step != 0 {
             out.extend(self.step(step));
         }
-        if self.played
-            && self.asking.is_none()
-            && let Some(next) = (0..self.names.len()).find(|&i| self.asks(i))
-        {
+        if let Some(next) = self.invited() {
             rich::label(
                 ui,
                 &format!(

@@ -504,3 +504,31 @@ fn every_course_page_is_built_once() {
         assert!(built.contains(&attr.as_str()), "{attr} isn't built");
     }
 }
+
+#[test]
+fn a_numbers_setup_waits_until_its_right_or_the_solution_shows() {
+    // #1073 PRB-1: critical-damping's setup puts c at its answer, so Show on the page waits.
+    let disabled = |h: &Harness<'_, Shell>| h.get_by_label("Show on the page").accesskit_node().is_disabled();
+    let mut h = asking("critical-damping", 1);
+    assert!(disabled(&h), "before an answer");
+    answer(&h, "1");
+    h.get_by_label("Check").click();
+    h.run();
+    assert!(disabled(&h), "a wrong answer doesn't open it");
+    let mut h = asking("critical-damping", 1); // a fresh box
+    let right = h.state_mut().practice().asked().unwrap().answer();
+    answer(&h, &format!("{right}"));
+    h.get_by_label("Check").click();
+    h.run();
+    h.get_by_label_contains("Right: ");
+    assert!(!disabled(&h), "right: it shows on the page");
+
+    h.get_by_label("New numbers").click();
+    h.run();
+    assert!(disabled(&h), "new numbers: asked again");
+    h.get_by_label("Hint").click();
+    h.run();
+    h.get_by_label("Solution").click();
+    h.run();
+    assert!(!disabled(&h), "the solution shown");
+}
