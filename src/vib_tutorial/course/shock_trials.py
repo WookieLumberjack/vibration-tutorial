@@ -21,8 +21,9 @@ from ..core.shock import Pulse, Shape, record, sample_rate, srs
 from ..view_models.chain_state import elements
 from ..view_models.shock import TAB_BUILDING, TAB_DESIGN, TAB_SPECTRUM, ShockState, design
 from ..view_models.text import number as sig
-from . import maths, shock_figures
+from . import shock_figures
 from .links import load_notes, page_link
+from .trials_text import trials_html
 
 Q = 10.0  # the row's, by custom
 _FIVE = elements(building(5))  # the earthquakes' building: five 10 t floors on 5 MN/m stories, ζ₁ 5 %
@@ -201,7 +202,7 @@ DESIGN_TIP = (
 NOTES_HTML = load_notes(
     "shock",
     figures=shock_figures.FIGURES,
-    trials="<ol>" + "".join(f"<li><b>{t.name}.</b> {maths.markup(t.note)}</li>" for t in TRIALS) + "</ol>",
+    trials=trials_html(TRIALS),
 )
 
 

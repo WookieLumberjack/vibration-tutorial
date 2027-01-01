@@ -68,6 +68,9 @@ def test_the_notes_data_holds_every_page_and_figure():
         "parts": {k: notes["pages"]["sdof_page"]["parts"][k] for k in ("course", "paths")},  # the keys the Rust's
     }
     assert notes["pages"]["duffing_page"]["trials"] == "presets"
+    # every page's Things to try are written by the Rust (`native/notes`), which holds a prediction's answer and a
+    # result after <then> back; a list made in Python gave Shock's away (#1073 RST-1)
+    assert [p for p, page in notes["pages"].items() if p != "glossary" and not page["trials"]] == []
     shown = {
         f.removeprefix("fig:")
         for f in re.findall(r'<img src="(fig:[^"]+)"', "".join(map(links.notes_source, links.order())))
