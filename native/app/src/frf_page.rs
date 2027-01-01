@@ -117,7 +117,11 @@ pub struct FrfPage {
     anti: Option<(Key, AntiresonanceView)>,
     forces: Option<(Key, Result<Forces, String>)>,
     practice: FrfTrial,
+    moved: crate::trials::Moved<MovedKey>, // the reader's own change, which counts as play (#1073 WLK-4)
 }
+
+/// What the reader changes on the page, for `Moved`: the chain, the terms summed and the controls (not the tab).
+type MovedKey = (ChainSystem, Vec<String>, usize, FrfTrial);
 
 impl FrfPage {
     pub fn new() -> Self {
@@ -152,6 +156,7 @@ impl FrfPage {
             anti: None,
             forces: None,
             practice: FrfTrial::default(),
+            moved: Default::default(),
         };
         page.refresh_practice();
         page
@@ -308,6 +313,15 @@ impl FrfPage {
         self.sync_build();
         self.shown.output = t.output.min(self.system.n() - 1);
         self.shown.inputs = t.inputs.clone();
+        self.moved.loaded();
+    }
+
+    fn moved_key(&self) -> MovedKey {
+        let shown = FrfTrial {
+            tab: 0,
+            ..self.shown.clone()
+        };
+        (self.system.clone(), self.unchecked.clone(), self.slider, shown)
     }
 
     /// The page's cell, what it shows and the modes left out, as a trial: what a practice spec checks
@@ -1421,6 +1435,9 @@ impl Page for FrfPage {
                     .show(ui, |ui| present::filled(ui, self.shown.tab, |ui| self.tabs(ui, &paint)));
             });
         present::center(ui, |ui| self.center(ui, &paint));
+        if self.moved.played(self.moved_key()) {
+            self.trial_box.played = true;
+        }
         if self.building {
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_secs_f64(BUILD_S / 3.0));

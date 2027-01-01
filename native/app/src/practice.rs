@@ -6,7 +6,9 @@
 //!   unit or a choice, and Check (Enter in the box), Hint, Solution (once an answer is checked or the hint read),
 //!   New numbers, Next unsolved (in the course's order) and Show on the page.
 //! - A wrong number says if it's out by one of the usual slips; a wrong choice says why it's wrong. A prediction's
-//!   setup is offered only once it's answered, and checking it runs it on the page: predict, then see. A spec is
+//!   setup is offered only once it's answered, and checking it runs it on the page: predict, then see. A number's
+//!   setup, which (with the page's readouts) would show its answer, is offered once it's right or the solution
+//!   shows (#1073 PRB-1). A spec is
 //!   answered on the page: tune its controls, and Check reads them (`Page::practice_state`) and lists each
 //!   requirement, met or not; once the solution shows, Show on the page loads a design that meets it.
 //! - The hint's link opens the page's notes in the browser at its section (the notes the shell's Notes opens).
@@ -194,7 +196,7 @@ pub struct PracticeWindow {
     hint: bool,
     solution: bool,
     checked: bool,  // an answer checked: Solution offered (or after the hint), not before
-    answered: bool, // a choice answered, or the solution shown: a prediction's setup offered
+    answered: bool, // a choice answered, a number got right, or the solution shown: a setup that shows it offered
     solved: BTreeSet<(String, String)>,
     seeds: RandomState,
     asked_count: u64,
@@ -498,10 +500,13 @@ impl PracticeWindow {
         } else {
             q.check_text(&self.typed)
         };
+        let right = verdict.right;
         self.mark(verdict);
         if choice {
             self.answered = true; // a choice, right or wrong, is answered: the working follows
             self.solution = true;
+        } else if right {
+            self.answered = true; // a number got right: its setup may show it now
         }
         out
     }
@@ -765,7 +770,10 @@ impl PracticeWindow {
             }
         }
         let offered = self.checked || self.hint || self.solution;
-        let can_set_up = q.setup().is_some() && (!q.predict() || self.answered);
+        // a number's setup, or the page's readouts, would show its answer: offered once it's right or the solution
+        // shows, as a prediction's once it's answered (#1073 PRB-1); a spec starts from its setup
+        let number = !q.is_spec() && q.choices().is_empty();
+        let can_set_up = q.setup().is_some() && (!(q.predict() || number) || self.answered);
         let solution_tip = "The working and the answer, once you've checked an answer or seen the hint.";
         ui.horizontal_wrapped(|ui| {
             if ui.button("Check").on_hover_text("Mark your answer (Enter).").clicked() {

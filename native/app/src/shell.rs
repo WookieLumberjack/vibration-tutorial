@@ -839,7 +839,8 @@ impl Shell {
     }
 
     /// The first-visit strip, on a page's first show (ever): what it builds on, a link to each; its first goal, with
-    /// its trial a click away; and F1 for its notes. A page opens on its system, its notes a key away.
+    /// its trial a click away (before play, the first whose trial asks no prediction, or where every goal's does, a
+    /// line to handle the system first); and F1 for its notes. A page opens on its system, its notes a key away.
     fn first_visit(&mut self, ui: &mut egui::Ui) {
         enum Do {
             Show(String),
@@ -848,6 +849,11 @@ impl Shell {
         }
         let info = self.order[self.current].clone();
         let has_notes = self.notes_url().is_some();
+        // the trials that would ask a prediction, which before play would run and show their answer instead
+        let early: BTreeSet<usize> = self.page().trial_box().map_or_else(BTreeSet::new, |b| {
+            let before = !b.played;
+            (0..b.names.len()).filter(|&i| before && b.predicts(i)).collect()
+        });
         let mut act = None;
         ui.horizontal_wrapped(|ui| {
             if info.builds_on.is_empty() {
@@ -872,7 +878,10 @@ impl Shell {
                     ui.label(joint);
                 }
             }
-            if let Some(goal) = info.goals.first() {
+            // before play, the first goal whose trial asks nothing: one with a prediction, run now, would show its
+            // answer before the reader has played and been asked (#1073 WLK-3); after, it's asked first
+            let first = info.goals.iter().find(|g| !early.contains(&(g.trial - 1)));
+            if let Some(goal) = first {
                 ui.label("First:");
                 crate::rich::label(ui, &format!("{}.", goal.text.trim_end_matches([';', '.', ','])), false);
                 let r = ui
@@ -881,6 +890,10 @@ impl Shell {
                 if r.clicked() {
                     act = Some(Do::Try(goal.trial - 1));
                 }
+            } else if !info.goals.is_empty() {
+                ui.label(
+                    "First, handle it: change what you like while it runs. Things to try then asks you to predict.",
+                );
             }
             if has_notes {
                 ui.weak("F1 opens the page's notes."); // only where there are notes to open (#950 B7, U-7)

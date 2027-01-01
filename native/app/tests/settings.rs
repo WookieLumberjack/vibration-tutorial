@@ -187,17 +187,36 @@ fn a_pages_first_visit_puts_up_its_strip_once() {
 
 #[test]
 fn try_it_sets_up_the_first_goals_trial() {
+    // Deriving's first goal's trial predicts, its second's doesn't: before play the strip offers the second (#1073
+    // WLK-3), which would otherwise run and show the first's answer unasked.
     let mut h = harness(Settings::none());
-    let goal = h.state().current().goals[0].clone();
+    h.state_mut().show("deriving_page");
+    h.run();
+    let goals = h.state().current().goals.clone();
+    let b = h.state_mut().page_mut().trial_box().unwrap();
+    assert!(b.predicts(goals[0].trial - 1) && !b.predicts(goals[1].trial - 1));
     h.get_by_label("Try it").click();
     h.step(); // a frame: running, it keeps repainting
     h.step();
     assert!(!h.state().strip_showing(), "done with it");
     assert!(
-        h.state_mut().page_mut().running(),
-        "trial {} set up and running",
-        goal.trial
+        h.state().trial_tried("deriving_page", goals[1].trial - 1),
+        "the second goal's trial"
     );
+    assert!(h.state_mut().page_mut().running(), "set up and running");
+}
+
+#[test]
+fn before_play_the_strip_offers_no_trial_that_would_answer_a_prediction() {
+    // Every goal's trial on the Single oscillator predicts: the strip asks the reader to handle it first.
+    let mut h = harness(Settings::none());
+    h.run();
+    assert!(h.state().strip_showing());
+    assert!(h.query_by_label("Try it").is_none(), "no Try it before play");
+    h.get_by_label_contains("First, handle it");
+    h.state_mut().page_mut().trial_box().unwrap().played = true;
+    h.run();
+    h.get_by_label("Try it"); // after play: its prediction is asked first
 }
 
 #[test]
@@ -233,8 +252,10 @@ fn every_pages_goals_and_what_it_builds_on_are_there() {
 fn the_trials_tried_carry_to_the_next_run() {
     let path = folder("tried").join(FILE);
     let mut h = harness(Settings::at(path.clone()));
+    h.state_mut().show("deriving_page");
+    h.run();
     let page = h.state().current().clone();
-    let goal = page.goals[0].clone();
+    let goal = page.goals[1].clone(); // the first whose trial asks nothing, which the strip offers
     h.get_by_label("Try it").click(); // the strip's: as if picked in Things to try
     h.step();
     h.step();
@@ -256,6 +277,8 @@ fn the_trials_tried_carry_to_the_next_run() {
         h.state().trial_tried(&page.attr, goal.trial - 1),
         "known before the page is built"
     );
+    h.state_mut().show(&page.attr);
+    h.run();
     let tried = h.state_mut().page_mut().trial_box().map(|b| b.tried.clone());
     assert_eq!(
         tried,

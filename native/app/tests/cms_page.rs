@@ -304,3 +304,27 @@ fn page_reset(h: &mut Harness<'static, CmsPage>) {
         "Reset: back at rest, stopped"
     );
 }
+
+#[test]
+fn its_predictions_wait_for_play_then_ask() {
+    // #1073 WLK-4: a page with no clock counts the reader's own change as play, not a trial's or Defaults'.
+    let mut h = harness();
+    for i in 0..h.state().trials.len() {
+        h.state_mut().load_trial(i);
+        h.run_steps(3);
+        assert!(
+            !h.state().trial_box.played,
+            "{}: a trial isn't play",
+            h.state().trials[i].name
+        );
+    }
+    h.state_mut().defaults();
+    h.run_steps(3);
+    assert!(!h.state().trial_box.played, "nor is Defaults");
+    h.state_mut().pick_row(1); // the reader draws another mode
+    h.run_steps(2);
+    assert!(h.state().trial_box.played, "the reader's change is");
+    let b = &h.state().trial_box;
+    let asked = (0..b.names.len()).find(|&i| b.predicts(i)).expect("a prediction");
+    assert!(b.asks(asked), "{} asks first", b.names[asked]);
+}

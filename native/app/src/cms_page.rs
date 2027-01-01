@@ -104,7 +104,12 @@ pub struct CmsPage {
     /// page asks for no frames (#950 B6).
     pub running: bool,
     practice: CmsTrial,
+    moved: crate::trials::Moved<MovedKey>, // the reader's own change, which counts as play (#1073 WLK-4)
 }
+
+/// What the reader changes on the page, for `Moved`: the chain, the cut, the modes kept, the row and component drawn
+/// and the controls (not the tab).
+type MovedKey = (ChainSystem, CmsTrial, Vec<usize>, Vec<usize>, usize, Option<usize>);
 
 impl CmsPage {
     pub fn new() -> Self {
@@ -144,6 +149,7 @@ impl CmsPage {
             recovery: RecoveryRun::new(),
             running: false,
             practice: CmsTrial::default(),
+            moved: Default::default(),
         };
         page.refresh();
         page
@@ -302,6 +308,16 @@ impl CmsPage {
         }
         self.interfaces_wanted = t.interfaces.clone(); // after the chain: a new N clears them
         self.refresh();
+        self.moved.loaded();
+    }
+
+    fn moved_key(&self) -> MovedKey {
+        let shown = CmsTrial {
+            tab: 0,
+            ..self.shown.clone()
+        };
+        let wanted = (self.interfaces_wanted.clone(), self.kept_wanted.clone());
+        (self.system.clone(), shown, wanted.0, wanted.1, self.row, self.component)
     }
 
     /// A trial's mode row and force, on the model just made (`_finish_trial`).
@@ -1028,6 +1044,9 @@ impl Page for CmsPage {
                     .show(ui, |ui| self.controls(ui, &paint));
             });
         present::center(ui, |ui| self.tabs(ui, &paint)); // running, the shell repaints
+        if self.moved.played(self.moved_key()) {
+            self.trial_box.played = true;
+        }
     }
 }
 

@@ -106,7 +106,11 @@ pub struct CouplingPage {
     /// paused, the page asks for no frames (#950 B6).
     pub swinging: bool,
     practice: CouplingTrial,
+    moved: crate::trials::Moved<MovedKey>, // the reader's own change, which counts as play (#1073 WLK-4)
 }
+
+/// What the reader changes on the page, for `Moved`: the chain, the split, the modes and the controls (not the tab).
+type MovedKey = (ChainSystem, CouplingTrial, Option<usize>, [usize; 2]);
 
 impl CouplingPage {
     pub fn new() -> Self {
@@ -159,6 +163,7 @@ impl CouplingPage {
             wall: 0.0,
             swinging: true,
             practice: CouplingTrial::default(),
+            moved: Default::default(),
         };
         page.refresh();
         page
@@ -252,6 +257,15 @@ impl CouplingPage {
         } else {
             self.set_system(system);
         }
+        self.moved.loaded();
+    }
+
+    fn moved_key(&self) -> MovedKey {
+        let shown = CouplingTrial {
+            tab: 0,
+            ..self.shown.clone()
+        };
+        (self.system.clone(), shown, self.split_wanted, self.modes_wanted)
     }
 
     pub fn practice(&self) -> &CouplingTrial {
@@ -1641,5 +1655,8 @@ impl Page for CouplingPage {
                     .show(ui, |ui| self.controls(ui, &paint));
             });
         present::center(ui, |ui| self.tabs(ui, &paint)); // swinging, the shell repaints
+        if self.moved.played(self.moved_key()) {
+            self.trial_box.played = true;
+        }
     }
 }
