@@ -485,3 +485,21 @@ fn numbers_print_as_the_pythons_do() {
         assert_eq!(text::entry(v, 1e8, 4), row["entry"].as_str().unwrap(), "entry({v})");
     }
 }
+
+#[test]
+fn the_transfer_function_is_the_receptance_on_the_axis() {
+    // H(s) off the axis, for the notes' s-plane widget: on s = iω it is the receptance, and it blows up at the
+    // poles.
+    for (m, k, c) in [(1.0, 400.0, 2.0), (2.5, 1.0e4, 80.0), (1.0, 1.0, 3.0)] {
+        let o = Oscillator::new(m, k, c).unwrap();
+        let f = o.frequency_grid(0.1, 3.0, 25);
+        for (f, h) in f.iter().zip(o.receptance(&f)) {
+            let t = o.transfer(faer::c64::new(0.0, std::f64::consts::TAU * f));
+            assert!((t - h).norm() <= 1e-12 * h.norm(), "{m} {k} {c} at {f} Hz");
+        }
+        for p in o.poles() {
+            let near = o.transfer(p + faer::c64::new(1e-9 * o.omega_n(), 0.0));
+            assert!(near.norm() > 1e6 / k, "at the pole {p:?}");
+        }
+    }
+}

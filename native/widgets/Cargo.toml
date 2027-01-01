@@ -10,4 +10,6 @@ license = "MIT"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+faer = { version = "0.24.4", default-features = false, features = ["std"] }
+vib-models = { path = "../models" }
 wasm-bindgen = "0.2.130"

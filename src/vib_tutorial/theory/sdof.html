@@ -219,6 +219,15 @@ that goes as <m>|X|²</m>: so the points where <m>|X|</m> falls to <m>1/√2</m>
 <eq>\zeta \approx \frac{f_2 - f_1}{2f_n} = \frac{1}{2Q}</eq>
 <p>A lightly damped peak is tall and narrow. This is how damping is read off a measured frequency response,
 and why a test needs fine frequency lines to see it.</p>
+<p>The poles and the frequency response are one function seen two ways. <m>H(s) = 1/(ms² + cs + k)</m> is
+defined over the whole plane of <m>s</m>: it is infinite at the two poles, and along the imaginary axis,
+<m>s = iΩ</m>, it is the frequency response. Light damping puts each pole close to that axis, <m>ζω<sub>n</sub></m>
+from it, and the response passes right by: a tall, narrow peak. Near a pole <m>|H|</m> goes as one over the
+distance from it, so it is down by <m>√2</m> on a circle of radius <m>√2 ζω<sub>n</sub></m> round the pole, which
+cuts the axis <m>ζω<sub>n</sub></m> either side of <m>ω<sub>d</sub></m>. So the half-power band,
+<m>2ζω<sub>n</sub></m>, is twice the pole's distance from the axis, to first order in <m>ζ</m>. The figure
+draws it at <m>ζ</m> = 0.2.</p>
+<table align='center' width='360' cellspacing='0' cellpadding='0'><tr><td align='center'><img src="fig:response-map" width="360" height="230" data-widget="response-map"></td></tr><tr><td><i>The size of H over the plane of s: the pole, the axis s = iΩ and, beside it on the same frequency scale, the frequency response along that axis. In the notes the app serves, the figure is live: move ζ and watch the poles and the peak.</i></td></tr></table>
 
 <h3><a name="beats"></a>Switching on: transients and beats</h3>
 <p>From rest, the steady response alone would start with the wrong position and velocity, so a free
