@@ -151,7 +151,8 @@ def _note(name):
     from vib_tutorial.course.torsional_trials import TRIALS
 
     t = next(t for t in TRIALS if t.name == name)
-    return t, t.note + (t.predict.prompt + " ".join(t.predict.choices) if t.predict else "")
+    shown = " ".join((t.predict.prompt, *t.predict.choices, *t.predict.why)) if t.predict else ""
+    return t, t.note + " " + shown
 
 
 def test_torsional_trials_closed_forms():
@@ -163,15 +164,15 @@ def test_torsional_trials_closed_forms():
     _, note = _note("Run up through a critical")
     f = modes(FAN)[0].freq_hz
     assert f"{f:.1f}" == "52.3" and "52.3 Hz" in note and f"{30 * f:.0f}" == "1569" and "1569 rpm" in note
-    soft = modes(FAN.with_link(0, dataclasses.replace(FAN.links[0], stiffness=4.5e4)))[0].freq_hz
-    assert f"{30 * soft:.0f}" == "785" and "785 rpm" in note
+    assert f"{60 * f:.0f}" == "3138" and "3138 rpm" in note  # the prediction's 1×, past the top speed
     _, note = _note("A softer coupling, as it runs")
     half = modes(FAN.with_link(0, dataclasses.replace(FAN.links[0], stiffness=9e4)))[0].freq_hz
     assert f"{half:.1f}" == "37.0" and "37.0 Hz" in note and f"{30 * half:.0f}" == "1110" and "1110 rpm" in note
     assert f"{2 * 1480 / 60:.1f}" == "49.3" and "49.3 Hz" in note
     _, note = _note("Twist it by hand")
-    heavy = modes(FAN.with_disc(1, dataclasses.replace(FAN.discs[1], inertia=20.0)))[0].freq_hz
-    assert f"{heavy:.1f}" == "50.1"  # the prediction's why
+    # the prediction: the motor, a fifth the fan's inertia, swings five times as far, the other way
+    shape = modes(FAN)[0].shape
+    assert [d.inertia for d in FAN.discs] == [2.0, 10.0] and shape[0] / shape[1] == pytest.approx(-5.0, rel=1e-6)
     assert f"{modes(FAN)[0].zeta:.3f}" == "0.018" and "0.018" in note
     _, note = _note("The gears' own mode")
     ms = [m.freq_hz for m in modes(COMPRESSOR)]
@@ -183,8 +184,7 @@ def test_torsional_trials_closed_forms():
     _, note = _note("The diesel's firing")
     g = modes(GENSET)[0].freq_hz
     assert f"{g:.1f}" == "18.9" and f"{60 * g / 6:.0f}" == "189" and f"{60 * g / 3:.0f}" == "378"
-    stiff = modes(GENSET.with_link(7, dataclasses.replace(GENSET.links[7], stiffness=4e5)))[0].freq_hz
-    assert f"{stiff:.1f}" == "37.4" and f"{20 * stiff:.0f}" == "748"
+    assert "18.9 Hz" in note and "189 rpm" in note and "378" in note
 
 
 @pytest.mark.slow

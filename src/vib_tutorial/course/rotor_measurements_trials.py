@@ -193,14 +193,17 @@ TRIALS = (
         band_lo=BOTH_HALVES[0],
         band_hi=BOTH_HALVES[1],
         predict=Prediction(
-            "The next trial puts the probes up and sideways instead, along the two whirls. What does each probe see "
-            "through the split critical?",
-            ("Both halves, as the 45° probes do", "Mostly one half each", "Neither half"),
+            'Supports softer sideways than up split the first critical in two, each whirl a straight line, sideways and up. What does one probe at 45° see through the split critical?',
+            (
+                'Only one half',
+                'Both halves',
+                'Neither half',
+            ),
             1,
             why=(
-                "A probe at 45° has a share of both whirls; along one whirl, a probe is nearly square to the other.",
-                "",
-                "Each whirl is a line along x or y: the probe along it reads it in full.",
+                'At 45° the probe has a share of both whirls, the sideways one and the up one.',
+                '',
+                'Each whirl is a line, sideways or up, and a probe at 45° reads a share of each.',
             ),
         ),
     ),

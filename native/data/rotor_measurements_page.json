@@ -907,23 +907,23 @@
       "tab": 1,
       "playback": 2,
       "predict": {
-        "prompt": "The next trial puts the probes up and sideways instead, along the two whirls. What does each probe see through the split critical?",
+        "prompt": "Supports softer sideways than up split the first critical in two, each whirl a straight line, sideways and up. What does one probe at 45° see through the split critical?",
         "choices": [
-          "Both halves, as the 45° probes do",
-          "Mostly one half each",
+          "Only one half",
+          "Both halves",
           "Neither half"
         ],
         "answer": 1,
         "ordered": false,
         "why": [
-          "A probe at 45° has a share of both whirls; along one whirl, a probe is nearly square to the other.",
+          "At 45° the probe has a share of both whirls, the sideways one and the up one.",
           "",
-          "Each whirl is a line along x or y: the probe along it reads it in full."
+          "Each whirl is a line, sideways or up, and a probe at 45° reads a share of each."
         ],
         "order": [
+          1,
           0,
-          2,
-          1
+          2
         ]
       }
     },

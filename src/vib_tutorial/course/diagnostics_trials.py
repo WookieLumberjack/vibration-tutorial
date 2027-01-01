@@ -152,13 +152,18 @@ TRIALS = (
         "a Gaussian's 3: a sum of steady sines is flatter-topped than noise. Change the speed and the lines move "
         "with it. Knock the casing: it rings at its 3 kHz resonance.",
         predict=Prediction(
-            "Run the healthy gearbox twice as fast, at 3594 rpm. Where is the mesh's line now?",
-            ("At 1617 Hz", "At 808.65 Hz still", "At 404 Hz"),
+            "A healthy gearbox: steady sines (the mesh, 1X, 2X) and noise. Against a Gaussian's 3, its record's kurtosis is…",
+            (
+                'below 3',
+                'about 3',
+                'well above 3',
+            ),
             0,
+            ordered=True,
             why=(
-                "",
-                "The mesh is a tooth meeting its mate: 27 a turn, so it moves with the speed, to 27 × 59.9 Hz.",
-                "Faster, the teeth meet more often, not less: 27 × 59.9 = 1617 Hz.",
+                '',
+                "Steady sines are flatter-topped than noise: their sum's kurtosis is below 3.",
+                "Only a fault's short kicks raise it above 3; steady sines are flatter-topped than noise.",
             ),
         ),
     ),
@@ -191,15 +196,17 @@ TRIALS = (
         bearing=BearingFault.OUTER,
         noise=1.0,
         predict=Prediction(
-            "The same spall with the shaft at 3000 rpm. Where is the envelope's first line now?",
-            ("At 179 Hz", "At 107.4 Hz still", "At 3 kHz"),
-            0,
+            "A spall on the outer race of a noisy machine: each ball's strike, at BPFO = 107.4 Hz, rings the casing's 3 kHz resonance. Where does the fault show most clearly?",
+            (
+                'The plain spectrum, at 107.4 Hz',
+                'The plain spectrum, at 3 kHz',
+                "The envelope's spectrum, at 107.4 Hz",
+            ),
+            2,
             why=(
-                "",
-                "BPFO is the balls passing a point on the race: 3.585 a turn of the shaft, so it moves with the "
-                "speed, to 3.585 × 50 Hz.",
-                "The resonance is where the strikes ring, the envelope's carrier; its lines are at their rate, "
-                "3.585 × 50 Hz.",
+                "The strikes are short, their energy spread high: at 107 Hz the plain spectrum's line barely clears the noise.",
+                "The resonance rings there whatever rings it; the strikes' rate, BPFO, shows in the envelope of the band round it.",
+                '',
             ),
         ),
     ),
@@ -211,14 +218,17 @@ TRIALS = (
         bearing=BearingFault.INNER,
         noise=1.0,
         predict=Prediction(
-            "The spall on a ball instead, riding round with the cage. What spaces the sidebands round its line?",
-            ("± FTF, the cage's speed", "± 1X, the shaft's speed", "Nothing: it has none"),
-            0,
+            'The defect on the inner race turns with the shaft, through the load zone at the bottom once a turn. What spaces the sidebands round BPFI?',
+            (
+                "± FTF, the cage's speed",
+                "± 1X, the shaft's speed",
+                'Nothing: it has none',
+            ),
+            1,
             why=(
-                "",
-                "A ball's defect rides round with the cage, through the load zone once a turn of the cage: "
-                "± FTF, 11.9 Hz.",
-                "It passes through the load zone as the cage turns, so its strikes swell and fade at FTF.",
+                "The cage carries a ball's defect round; an inner race's turns with the shaft, through the load zone once a turn.",
+                '',
+                'Its strikes are hard at the bottom and soft at the top, once a turn: that swell and fade makes sidebands.',
             ),
         ),
     ),
@@ -233,14 +243,18 @@ TRIALS = (
         run=True,
         tab=TAB_RUNUP,
         predict=Prediction(
-            "Run it up five times faster, in 4 s. What does the tracked 1X's peak do?",
-            ("It peaks lower and later", "It peaks higher and earlier", "It doesn't change"),
+            "Run up in 20 s through the casing's 40 Hz mode, the 2X crossing it at half the speed, and so twice as fast as the 1X. Against its steady curve's peak, the tracked 2X's peak is…",
+            (
+                'a little lower',
+                'the same',
+                'higher',
+            ),
             0,
+            ordered=True,
             why=(
-                "",
-                "A fast run gives the response too few cycles to build up: it peaks lower, and late, as the "
-                "build-up lags.",
-                "The 1X crosses the half-power band in about six of its cycles, too few to build up: lower and later.",
+                '',
+                'Sweeping through the mode twice as fast as the 1X, it has fewer cycles to build up: it peaks lower.',
+                'A sweep never builds more than the steady response: with too few cycles, it peaks lower.',
             ),
         ),
     ),
@@ -258,15 +272,17 @@ TRIALS = (
         run_s=15.0,
         tab=TAB_SHAFT,
         predict=Prediction(
-            "Run the shaft up the same way with no crack. What's left of the 2X peak at half the critical?",
-            ("None: the 2X stays small", "The same peak: the weight makes it", "A larger one"),
-            0,
+            "A crack 40 % deep at midspan, the shaft's weight opening and shutting it twice a turn, run up through its 1590 rpm critical. Besides the 1X at the critical, what peaks?",
+            (
+                'Nothing else',
+                'A 2X near 800 rpm, half the critical',
+                'A 2X at the critical itself',
+            ),
+            1,
             why=(
-                "",
-                "The weight only sags the shaft; it is the crack's breathing, its stiffness changing twice a turn, "
-                "that turns the sag into 2X.",
-                "Without the crack nothing changes twice a turn: the shaft sags steadily, and the 2X stays near "
-                "nothing.",
+                "The crack's breathing changes the stiffness twice a turn, turning the weight's sag into a 2X force: it peaks where 2X meets the mode.",
+                '',
+                '2X meets the mode where twice the speed is the critical: at half the critical speed, about 800 rpm.',
             ),
         ),
     ),
@@ -282,14 +298,17 @@ TRIALS = (
         shaft=ShaftFault.RUB,
         tab=TAB_SHAFT,
         predict=Prediction(
-            "The hot journal at 1100 rpm instead of 1450. What does the 1X vector do?",
-            ("It settles", "It spirals out more slowly", "It spirals out faster"),
-            0,
+            'The disk brushing a ring at 1300 rpm, below the 1584 rpm critical, each brush heating the shaft and bowing it toward the rub. What does the 1X vector do?',
+            (
+                'It settles',
+                'It spirals out slowly, with the spin',
+                'It spirals out against the spin, faster and faster',
+            ),
+            2,
             why=(
-                "",
-                "Slower, the film's bow feeds back too little to grow: the loop is stable below its onset (about "
-                "1300 rpm), and the vector settles near 11 µm.",
-                "Below its onset, about 1300 rpm, the bow's feedback is too weak to grow: it settles.",
+                'Below the critical the bow points toward the rub: it rubs harder, heats more, bows more, and the vector grows until the protection trips.',
+                'It grows, but against the spin, the hot spot lagging, and faster and faster: the Newkirk effect.',
+                '',
             ),
         ),
     ),

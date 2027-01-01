@@ -78,16 +78,15 @@ TRIALS = (
         shake=True,
         freq_hz=200.0,
         predict=Prediction(
-            "The beads carry waves up to their cut-off at 629.5 Hz. Shaken at 700 Hz, what does the bead chain do?",
-            (
-                "Carries a shorter wave",
-                "Carries the string's wave",
-                "Shakes only the first few beads, and no wave travels",
-            ),
+            "Shaken at 200 Hz, well below the beads' cut-off at 629.5 Hz. Against the string's wave, the beads' is…",
+            ("longer", "the same", "a little shorter"),
             2,
+            ordered=True,
             why=(
-                "No wave on the chain is shorter than two beads: past the cut-off there's none at all to carry it.",
-                "The string carries it; the chain's waves stop at 629.5 Hz.",
+                "The beads are the string's mass lumped: well below the cut-off they carry nearly the string's wave, "
+                "and a little shorter, not longer.",
+                "Nearly, but the lumping slows the wave a little: the beads' wavenumber lands a little beyond the "
+                "string's.",
                 "",
             ),
         ),
@@ -151,13 +150,14 @@ TRIALS = (
         joint=True,
         elements=120,
         predict=Prediction(
-            "Joined to a string with half the impedance instead (lighter), what comes back from the joint?",
+            "Joined halfway to a string twice the impedance (heavier), what comes back from the joint?",
             ("A third of it, upright", "A third of it, upside down", "Nothing"),
-            0,
+            1,
             why=(
+                "Upright is into something lighter. Into a heavier string R = (Z₁ − Z₂)/(Z₁ + Z₂) = (1 − 2)/(1 + 2) "
+                "is negative.",
                 "",
-                "Upside down is into something heavier. Into a lighter string R = (Z₁ − Z₂)/(Z₁ + Z₂) is positive.",
-                "Only matched impedances pass a wave whole. Here R = (1 − ½)/(1 + ½) = 1/3.",
+                "Only matched impedances pass a wave whole. Here R = (1 − 2)/(1 + 2) = −1/3.",
             ),
         ),
     ),

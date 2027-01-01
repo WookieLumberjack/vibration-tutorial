@@ -44,15 +44,18 @@ TRIALS = (
         pluck=(0.05, 0.0),
         tab=TAB_COUPLING,
         predict=Prediction(
-            "The coupling spring made much weaker, 10 N/m instead of 100, and m₁ plucked again. The energy reaches m₂…",
-            ("sooner", "just as soon", "later"),
+            "Only m₁ pulled 50 mm and let go, m₂ at rest, the coupling spring between them. What does m₂ do?",
+            (
+                "Stays nearly still: the pull was on m₁",
+                "Swings as much as m₁ from the start",
+                "Slowly takes m₁'s swing, then gives it back",
+            ),
             2,
-            ordered=True,
             why=(
-                "A weaker coupling spring passes the energy across more slowly: the two modes' frequencies come "
-                "closer, and the beat, 1/(f₂ − f₁), grows long.",
-                "The beat's length is set by how far apart the two frequencies are, and a weaker coupling brings "
-                "them together: 3.183 and 3.262 Hz, a beat of 12.7 s.",
+                "The coupling spring pulls on m₂ as soon as m₁ moves: m₂'s swing grows until it has nearly all of "
+                "the energy, then hands it back.",
+                "m₂ starts at rest and gains its swing over time: the energy crosses through the coupling spring, "
+                "then comes back, over and over.",
                 "",
             ),
         ),
@@ -76,16 +79,18 @@ TRIALS = (
         "stretches, and nothing beats.",
         pluck=(0.035, 0.035),
         predict=Prediction(
-            "Both masses pulled 35 mm, but in opposite ways (one out, one in). Compared with pulling them the same "
-            "way, it swings…",
-            ("slower", "at the same rate", "faster"),
+            "Both masses pulled 35 mm the same way and let go together. What do they do?",
+            (
+                "Trade their swing back and forth, as when one is plucked",
+                "Drift out of step, one swinging more than the other",
+                "Swing together, in step, with nothing passing between them",
+            ),
             2,
-            ordered=True,
             why=(
-                "Pulled opposite ways, the coupling spring is stretched by both: it adds to each mass's stiffness, "
-                "so it swings faster, at 3.898 Hz.",
-                "Pulled the same way the coupling spring is idle; pulled opposite ways it works on both masses: "
-                "a stiffer mode, at 3.898 Hz.",
+                "Pulled the same way they start in a mode's shape: the coupling spring never stretches, so nothing "
+                "passes across, and there's no beat.",
+                "Equal masses pulled equally stay equal: that's mode 1's shape, and a mode keeps its shape as it "
+                "swings.",
                 "",
             ),
         ),
@@ -162,15 +167,16 @@ TRIALS = (
         weighted=True,
         pluck=(0.05, 0.0),
         predict=Prediction(
-            "m₂ made 10 kg instead of 2, the plane still mass-weighted. The modes are drawn…",
+            "m₂ = 2 kg, so in x the modes are 80.1° apart. On the plane mass-weighted, stretched by √M, the modes "
+            "are drawn…",
             ("closer together than 90°", "at right angles", "further apart than 90°"),
             1,
             why=(
-                "The weighting is made from the masses themselves: whatever they are, the modes are orthogonal "
-                "through M, and in √M·x that is a right angle.",
+                "The weighting is made from the masses themselves: the modes are orthogonal through M, and in √M·x "
+                "that is a right angle.",
                 "",
-                "The angle between the modes in x does change with the masses (78.8° at 10 kg), but the weighted "
-                "plane is stretched by them too, and there the modes are always at 90°.",
+                "In x they are 80.1° apart, but the weighted plane is stretched by the masses too, and there modes "
+                "orthogonal through M are at 90°.",
             ),
         ),
     ),

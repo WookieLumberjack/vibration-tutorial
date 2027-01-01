@@ -53,15 +53,20 @@ TRIALS = (
         start=UNDAMPED_TWO,
         tab=TAB_SIZES,
         predict=Prediction(
-            "The dampers twice as strong, c = 2 N·s/m, and started in mode 2 of M and K again. Mode 1's pair climbs…",
-            ("less high", "just as high", "higher"),
-            2,
-            ordered=True,
+            "Started in mode 2 of M and K, mode 1's pair at zero, with dampers that don't follow M and K. What does "
+            "mode 1's pair do?",
+            (
+                "Stays at zero: the modes of M and K are uncoupled",
+                "Climbs from zero, fed by mode 2",
+                "Grows without end",
+            ),
+            1,
             why=(
-                "The coupling is the dampers' doing: the term that passes the motion across is c's, so stronger dampers "
-                "pass more, even though everything dies away faster.",
-                "The red term in T⁻¹AT grows with c, so the motion passed across does too: 2.28 mm instead of 1.48.",
+                "The modes of M and K uncouple the springs, not these dampers: the term left in each velocity row of "
+                "T⁻¹AT passes motion from mode 2 to mode 1.",
                 "",
+                "The dampers only take energy out: what they pass to mode 1 is a little of mode 2's, and it dies away "
+                "with the rest.",
             ),
         ),
     ),
@@ -105,16 +110,18 @@ TRIALS = (
         basis=STATE,
         start=STATE_ONE,
         predict=Prediction(
-            "Each damper 10 N·s/m instead of 5. In mode 1, m₂ lags m₁ by…",
-            ("less than 18.8°", "about the same, 18.8°", "more than 18.8°"),
-            2,
-            ordered=True,
+            "Each damper 5 N·s/m, not in proportion to M and K. In mode 1, how do the two masses move?",
+            (
+                "Exactly together, reaching their peaks at the same moment",
+                "Together, but m₂ a little behind m₁",
+                "Exactly opposed",
+            ),
+            1,
             why=(
-                "The lag is the dampers' doing: they don't follow M and K, and stronger ones pull the masses further "
-                "out of step, 24.0° here (it doesn't grow for ever: by 15 N·s/m it's back to 21.4°).",
-                "The masses' lag comes from the dampers that don't follow M and K: twice as strong, they pull mode 1's "
-                "masses further apart in time, 24.0°.",
+                "That's a proportionally damped mode, whose shape is real. These dampers don't follow M and K, and "
+                "they pull the masses out of step: m₂ lags.",
                 "",
+                "In mode 1 the masses move the same way; with these dampers m₂ just lags behind m₁.",
             ),
         ),
     ),
