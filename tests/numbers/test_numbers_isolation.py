@@ -113,3 +113,62 @@ def test_isolation_worked_example():
     assert Isolator(rpm=60 * 50 * iso.natural_hz).at_speed()[0] == pytest.approx(
         quoted("isolation", "0.01") / 100, rel=1e-3
     )
+
+
+def test_isolation_two_stages_block_and_surge():
+    """Two stages on the page's machine (μ = 0.5, each stage sagging 5 mm) against one stage sagging 5 or 10 mm;
+    a 200 kg inertia block; and a mount whose springs weigh 2 kg, as a uniform bar."""
+    import numpy as np
+
+    from vib_tutorial.core.isolation import Isolator, Mount
+
+    two = Isolator(mount=Mount.TWO_STAGE)
+    mu = two.stage_mass
+    assert mu == quoted("isolation", "0.5")
+    # the two resonances, from the formula and from the model's own matrices
+    fn = two.natural_hz
+    roots = [(1 + mu + s * math.sqrt(1 + mu)) / mu for s in (-1, 1)]
+    M, _, K = two._two_stage()
+    modes = np.sort(np.sqrt(np.linalg.eigvals(np.linalg.solve(M, K)).real)) / (2 * math.pi)
+    assert modes == pytest.approx([fn * math.sqrt(q) for q in roots])
+    assert [round(f, 2) for f in modes] == [quoted("isolation", "5.23"), quoted("isolation", "16.45")]
+    # the undamped formula against the model, and the far-off asymptote
+    r = 25 / fn
+    undamped = Isolator(mount=Mount.TWO_STAGE, zeta=0.0).transmissibility(np.array([25.0]))[0]
+    assert undamped == pytest.approx((1 + mu) / abs(mu * r**4 - 2 * (1 + mu) * r**2 + 1 + mu))
+    far = Isolator(mount=Mount.TWO_STAGE, zeta=0.0).transmissibility(np.array([2000.0]))[0]
+    assert far == pytest.approx((1 + mu) / (mu * (2000 / fn) ** 4), rel=1e-3)
+    f = np.array([25.0, 100.0])
+    t2, t10, t5 = (i.transmissibility(f) for i in (two, Isolator(deflection=0.010), Isolator()))
+    assert round(100 * t2[0], 2) == quoted("isolation", "3.80 %")
+    assert round(100 * t10[0], 2) == quoted("isolation", "4.63 %")
+    assert round(100 * t5[0], 2) == quoted("isolation", "9.16 %")
+    assert round(100 * t2[1], 3) == quoted("isolation", "0.023 %")
+    assert round(100 * t10[1], 2) == quoted("isolation", "0.56 %")
+    assert round(t10[1] / t2[1]) == 24
+    # an inertia block of 200 kg: a third of the motion, the same floor force
+    iso, block = Isolator(), Isolator(block=200.0)
+
+    def x(i: Isolator) -> float:
+        return abs(i.response(np.array([25.0]))[0][0]) * float(i.force_at(25.0))
+
+    assert round(1e6 * x(iso)) == 109 and round(1e6 * x(block)) == 36
+    assert float(block.force_at(25.0)) * block.transmissibility(np.array([25.0]))[0] == pytest.approx(22.6, abs=0.05)
+    # surge: 2 kg of spring under the 100 kg machine
+    k, ms = iso.stiffness, 2.0
+    fs = 0.5 * math.sqrt(k / ms)
+    assert fs == pytest.approx(math.pi * math.sqrt(100 / ms) * iso.natural_hz)
+    assert round(fs) == 157 and round(fs / iso.natural_hz) == 22
+
+    def bar(freq: float) -> float:
+        beta = 2 * math.pi * freq * math.sqrt(ms / k)
+        return 1 / abs(math.cos(beta) - (100 / ms) * beta * math.sin(beta))
+
+    def massless(freq: float) -> float:
+        return 1 / abs(1 - (freq / iso.natural_hz) ** 2)
+
+    assert bar(1e-3) == pytest.approx(massless(1e-3))  # the small-β limit
+    assert round(100 * bar(25), 1) == quoted("isolation", "8.9 %")
+    assert round(100 * massless(25), 1) == quoted("isolation", "8.6 %")
+    assert round(100 * bar(100), 2) == quoted("isolation", "1.09 %")
+    assert round(100 * massless(100), 2) == quoted("isolation", "0.50 %")

@@ -3410,6 +3410,25 @@ SYMBOLS = (
         "newmark",
     ),
     Symbol(
+        "two_stage",
+        "k<sub>2</sub>, x<sub>1</sub>, x<sub>2</sub>, μ",
+        "two stages' lower mounts (the upper are k); the machine's and the intermediate mass's motions; the "
+        "intermediate "
+        "mass over the machine's, m<sub>2</sub>/M",
+        "N/m, m, m, –",
+        "isolation_page",
+        "two-stage",
+    ),
+    Symbol(
+        "surge",
+        "m<sub>s</sub>, u, s, β, f<sub>s</sub>",
+        "a spring's own mass; its motion at a fraction s of the way up; the phase a wave gathers along it, "
+        "Ω√(m<sub>s</sub>/k); its first surge frequency",
+        "kg, m, –, –, Hz",
+        "isolation_page",
+        "surge",
+    ),
+    Symbol(
         "diag_machine",
         "x(t), f, f<sub>r</sub>, z, f<sub>m</sub>, k, Δf",
         "the casing's acceleration; a frequency; the shaft's speed; the pinion's teeth; the mesh frequency, zf<sub>r</sub>; a sideband's number; the spectra's line spacing",
