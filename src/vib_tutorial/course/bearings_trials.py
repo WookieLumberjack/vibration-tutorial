@@ -25,7 +25,7 @@ from ..core.rotor_presets import RotorPreset
 from ..core.rotor_simulator import RPM
 from ..core.rotor_stability import stability_onset
 from ..view_models.text import number
-from . import rotor_figures
+from . import bearings_figures, rotor_figures
 from .links import load_notes, page_link
 from .rotor_practice import RotorSetup
 from .trials_text import trials_html
@@ -398,7 +398,12 @@ PROBLEMS = tuple(
     )
 )
 
-NOTES_HTML = load_notes("bearings", figures=rotor_figures.FIGURES, problems=PROBLEMS, trials=trials_html(TRIALS))
+NOTES_HTML = load_notes(
+    "bearings",
+    figures={**rotor_figures.FIGURES, **bearings_figures.FIGURES},
+    problems=PROBLEMS,
+    trials=trials_html(TRIALS),
+)
 
 __all__ = [
     "JOURNAL",
