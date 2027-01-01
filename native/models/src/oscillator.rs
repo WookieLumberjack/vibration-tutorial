@@ -149,6 +149,17 @@ impl Oscillator {
         Some((self.natural_hz() * lo2.sqrt(), self.natural_hz() * hi2.sqrt()))
     }
 
+    /// The transfer function 1/(ms² + cs + k) anywhere in the complex plane: the receptance is its value on
+    /// s = iω, and its two poles are `poles`. Complex infinity at a pole.
+    pub fn transfer(&self, s: c64) -> c64 {
+        let d = s * s * self.mass + s * self.damping + c64::new(self.stiffness, 0.0);
+        if d == c64::new(0.0, 0.0) {
+            c64::new(f64::INFINITY, 0.0)
+        } else {
+            d.inv()
+        }
+    }
+
     /// H = X/F = 1/(k − ω²m + iωc), complex infinity on an undamped oscillator's natural frequency.
     pub fn receptance(&self, freqs_hz: &[f64]) -> Vec<c64> {
         freqs_hz

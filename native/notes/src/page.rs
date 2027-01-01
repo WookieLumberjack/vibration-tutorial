@@ -116,7 +116,7 @@ pub fn standalone(course: &Course, name: &str, html: &str) -> String {
     let head = format!("<h1{id}>{}</h1>\n{toc}", escape(&title));
     let main = format!("{head}\n{body}\n{}", pager(course, name));
     let katex = body.contains("data-tex=\"");
-    let main = if body.contains("<svg data-widget=\"") {
+    let main = if body.contains(" data-widget=\"") {
         format!("{main}\n<script type=\"module\" src=\"widgets/widgets.js\"></script>")
     } else {
         main
@@ -178,7 +178,14 @@ fn modern(body: &str) -> String {
 /// mounts the live widget in its place once the WebAssembly has loaded (`vib-widgets`, #950 B8).
 fn with_widget(svg: &str, attrs: &str) -> String {
     match WIDGET_ATTR.captures(attrs) {
-        Some(w) => svg.replacen("<svg", &format!("<svg data-widget=\"{}\"", &w[1]), 1),
+        Some(w) => match svg.find('>') {
+            // at the end of the opening tag, after the figure's role and name
+            Some(end) if svg.starts_with("<svg") => {
+                let open = svg[..end].trim_end_matches('/');
+                format!("{open} data-widget=\"{}\"{}", &w[1], &svg[open.len()..])
+            }
+            _ => svg.to_string(),
+        },
         None => svg.to_string(),
     }
 }
@@ -532,7 +539,7 @@ mod tests {
         let svg = "<svg width='360'><line/></svg>";
         assert_eq!(
             with_widget(svg, r#" width="360" data-widget="response-map""#),
-            "<svg data-widget=\"response-map\" width='360'><line/></svg>"
+            "<svg width='360' data-widget=\"response-map\"><line/></svg>"
         );
         assert_eq!(with_widget(svg, r#" width="360""#), svg);
         assert_eq!(

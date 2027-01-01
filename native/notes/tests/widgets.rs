@@ -61,23 +61,15 @@ fn serve(root: &'static Path) -> String {
     format!("http://127.0.0.1:{port}")
 }
 
-#[test]
-fn the_widgets_load_in_a_browser() {
-    let Some(browser) = browser() else {
-        assert!(
-            std::env::var_os("CI").is_none(),
-            "no headless Chromium on CI: set VIB_BROWSER"
-        );
-        return;
-    };
-    let page = "<!doctype html><html><head><meta charset=\"utf-8\"></head><body>\
-        <svg data-widget=\"no-such-widget\"><text>static</text></svg><pre id=\"smoke\"></pre>\
-        <script type=\"module\" src=\"widgets/widgets.js\"></script><script src=\"widgets_probe.js\"></script>\
-        </body></html>";
-    std::fs::write(OUT.join("widgets_probe.html"), page).unwrap();
-    std::fs::write(OUT.join("widgets_probe.js"), include_str!("widgets.js")).unwrap();
-    let url = serve(OUT.as_path()) + "/widgets_probe.html";
-    let run = std::process::Command::new(&browser)
+/// `html` (a page of the export, or one written for the test) served over loopback HTTP with `script` (written
+/// beside it as `file`) run after it, in the headless browser: what the script wrote into `<pre id="smoke">`.
+fn served(browser: &Path, html: &str, file: &str, script: &str) -> String {
+    std::fs::write(OUT.join(file), script).unwrap();
+    let html = html.replace("</body>", &format!("<script src=\"{file}\"></script>\n</body>"));
+    let copy = format!("served_{}.html", file.trim_end_matches(".js"));
+    std::fs::write(OUT.join(&copy), html).unwrap();
+    let url = format!("{}/{copy}", serve(OUT.as_path()));
+    let run = std::process::Command::new(browser)
         .args([
             "--headless",
             "--disable-gpu",
@@ -93,14 +85,55 @@ fn the_widgets_load_in_a_browser() {
         .split_once("<pre id=\"smoke\">")
         .and_then(|(_, rest)| rest.split_once("</pre>"))
         .map(|(lines, _)| lines.to_string())
-        .unwrap_or_else(|| panic!("no result: {}", String::from_utf8_lossy(&run.stderr)));
-    assert!(found.lines().any(|l| l == "done"), "the checks ran:\n{found}");
+        .unwrap_or_else(|| panic!("no result from {file}: {}", String::from_utf8_lossy(&run.stderr)));
+    assert!(found.lines().any(|l| l == "done"), "{file}'s checks ran:\n{found}");
     assert!(
         found.lines().all(|l| !l.starts_with("FAIL")),
-        "in the browser:\n{found}"
+        "{file} in the browser:\n{found}"
     );
+    found
+}
+
+#[test]
+fn the_widgets_load_in_a_browser() {
+    let Some(browser) = browser() else {
+        assert!(
+            std::env::var_os("CI").is_none(),
+            "no headless Chromium on CI: set VIB_BROWSER"
+        );
+        return;
+    };
+    let page = "<!doctype html><html><head><meta charset=\"utf-8\"></head><body>\
+        <svg data-widget=\"no-such-widget\"><text>static</text></svg><pre id=\"smoke\"></pre>\
+        <script type=\"module\" src=\"widgets/widgets.js\"></script></body></html>";
+    let found = served(&browser, page, "widgets_probe.js", include_str!("widgets.js"));
     assert!(
         found.contains(&format!("ok loaded {}", env!("CARGO_PKG_VERSION"))),
         "{found}"
     );
+}
+
+#[test]
+fn the_response_map_runs_on_its_page() {
+    // the Single oscillator's notes: their s-plane figure marked, and live once served
+    let html = crate::page("sdof_page.html");
+    assert!(html.contains(" data-widget=\"response-map\">"), "the figure is marked");
+    assert!(
+        html.contains("<script type=\"module\" src=\"widgets/widgets.js\"></script>"),
+        "the page loads them"
+    );
+    let Some(browser) = browser() else {
+        assert!(
+            std::env::var_os("CI").is_none(),
+            "no headless Chromium on CI: set VIB_BROWSER"
+        );
+        return;
+    };
+    let found = served(
+        &browser,
+        &html,
+        "response_map_probe.js",
+        include_str!("response_map.js"),
+    );
+    assert_eq!(found.lines().filter(|l| l.starts_with("ok ")).count(), 5, "{found}");
 }

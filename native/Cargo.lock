@@ -3933,6 +3933,8 @@ dependencies = [
 name = "vib-widgets"
 version = "0.6.0"
 dependencies = [
+ "faer",
+ "vib-models",
  "wasm-bindgen",
 ]
 

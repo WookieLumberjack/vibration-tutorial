@@ -13,6 +13,9 @@
 
 use wasm_bindgen::prelude::*;
 
+mod response_map;
+pub use response_map::ResponseMap;
+
 /// The crate's version, which `js/widgets.js` reads once loaded: the notes and their widgets come from one build.
 #[wasm_bindgen]
 pub fn version() -> String {

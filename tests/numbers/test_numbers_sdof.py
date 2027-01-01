@@ -212,3 +212,22 @@ def test_damping_layers():
 
     assert free_layer(200e9, 2e-3, 2e9, 2e-3, 1.0) == pytest.approx(quoted("sdof", "0.12"), abs=0.005)
     assert free_layer(200e9, 2e-3, 2e9, 4e-3, 1.0) == pytest.approx(quoted("sdof", "0.38"), abs=0.005)
+
+
+def test_single_oscillator_response_map():
+    """The s-plane figure (and its live widget, `vib-widgets`' ResponseMap, whose tests check the same): at
+    ζ = 0.2 a circle of radius √2·ζω_n round the pole cuts s = iΩ ζω_n either side of ω_d, close to the exact
+    half-power points, and the band is 2ζω_n to first order in ζ."""
+    from vib_tutorial.core.sdof import Oscillator
+
+    zeta = quoted("sdof", "0.2")
+    o = Oscillator.from_modal(1.0, 1.0 / (2 * math.pi), zeta)  # ω_n = 1
+    pole = o.poles()[np.argmax(o.poles().imag)]
+    radius = math.sqrt(2) * zeta
+    across = math.sqrt(radius**2 - pole.real**2)
+    assert pole.real == pytest.approx(-zeta) and across == pytest.approx(zeta)
+    lo, hi = (2 * math.pi * f for f in o.half_power_hz())
+    assert (pole.imag - across, pole.imag + across) == pytest.approx((lo, hi), abs=1.4 * zeta**2)
+    for small in (0.01, 0.05):
+        lo, hi = (2 * math.pi * f for f in Oscillator.from_modal(1.0, 1.0 / (2 * math.pi), small).half_power_hz())
+        assert (hi - lo) / (2 * small) == pytest.approx(1, abs=2 * small**2)

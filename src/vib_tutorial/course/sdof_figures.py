@@ -105,4 +105,60 @@ def unbalance_svg() -> str:
     return fig.svg(380, 195, "".join(parts))
 
 
-FIGURES = {"fig:oscillator": oscillator_svg, "fig:springs": springs_svg, "fig:unbalance": unbalance_svg}
+def response_map_svg() -> str:
+    """The response over the plane of s at ζ = 0.2: the upper pole, the axis s = iΩ, the circle of radius √2·ζωₙ
+    round the pole that cuts the axis at the half-power points, and beside it |H|k along that axis on the same
+    frequency scale."""
+    # the live widget's static fallback (vib-widgets' ResponseMap): the docstring above is its screen-reader name
+    import math
+
+    fg, muted, faint, axis_color = colors.foreground, colors.muted, colors.faint, colors.mass[1]
+    zeta = 0.2
+    unit = 100.0  # px per ω_n, both ways, so the circle is round
+
+    def x_of(sigma: float) -> float:
+        return 165.0 + unit * sigma
+
+    def y_of(w: float) -> float:
+        return 190.0 - unit * w
+
+    sigma, wd = -zeta, math.sqrt(1 - zeta * zeta)
+    lo, hi = (math.sqrt(1 - 2 * zeta**2 + k * 2 * zeta * math.sqrt(1 - zeta**2)) for k in (-1, 1))
+    left, right = 222.0, 350.0  # the response panel, |H|k from 0.1 to 10, log
+
+    def gain_x(g: float) -> float:
+        return left + (math.log10(g) + 1) / 2 * (right - left)
+
+    parts = [
+        fig.line(x_of(-1.3), y_of(0), x_of(0.3), y_of(0), faint, 1.0),
+        fig.line(x_of(0), y_of(-0.1), x_of(0), y_of(1.6), axis_color, 2.5),
+        fig.text(x_of(0) + 5, y_of(1.6) + 12, "s = iΩ", axis_color, "start", size=12),
+        fig.circle(x_of(sigma), y_of(wd), unit * math.sqrt(2) * zeta, fg, width=1.2, dash="4 3"),
+        fig.line(x_of(sigma), y_of(wd), x_of(0), y_of(wd), fg, 1.2),
+        fig.text(x_of(sigma / 2), y_of(wd) + 14, "ζωₙ", fg, size=12),
+        fig.line(x_of(sigma) - 6, y_of(wd) - 6, x_of(sigma) + 6, y_of(wd) + 6, fg, 2.5),
+        fig.line(x_of(sigma) - 6, y_of(wd) + 6, x_of(sigma) + 6, y_of(wd) - 6, fg, 2.5),
+        fig.text(x_of(-0.62), y_of(wd) - 8, "pole", fg, size=12),
+        fig.text(x_of(-0.55), y_of(-0.1) + 16, "decay, σ", muted, size=12),
+    ]
+    for w in (lo, hi):
+        parts.append(fig.line(x_of(0), y_of(w), right, y_of(w), muted, 1.0, dash="3 3"))
+    for g in (0.1, 1, 10):
+        parts.append(fig.line(gain_x(g), y_of(-0.1), gain_x(g), y_of(1.6), faint, 1.0))
+        parts.append(fig.text(gain_x(g), y_of(-0.1) + 16, f"{g:g}", muted, size=12))
+    points = []
+    for j in range(161):
+        w = -0.1 + j * 1.7 / 160
+        g = 1 / math.hypot(1 - w * w, 2 * zeta * w)
+        points.append((gain_x(g), y_of(w)))
+    parts.append(fig.curve(points, axis_color, 2.0))
+    parts.append(fig.text((left + right) / 2, 14, "|H|k along s = iΩ", muted, size=12))
+    return fig.svg(360, 230, "".join(parts))
+
+
+FIGURES = {
+    "fig:oscillator": oscillator_svg,
+    "fig:springs": springs_svg,
+    "fig:unbalance": unbalance_svg,
+    "fig:response-map": response_map_svg,
+}
