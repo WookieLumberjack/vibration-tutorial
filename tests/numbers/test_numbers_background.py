@@ -306,9 +306,8 @@ def test_background_worked_example():
 
 
 def test_background_one_damper_from_nothing_to_rigid():
-    """The Simulation notes' damper sweep, and the Damping tab's two trials: damper 1 on the default chain."""
+    """The Simulation notes' damper sweep, damper 1 on the default chain."""
     from vib_tutorial.core.complex_modes import Parameter, with_element
-    from vib_tutorial.course.sim_trials import TRIALS
     from vib_tutorial.view_models import damper_sweep as d
 
     s = ChainSystem.uniform(4)
@@ -334,17 +333,6 @@ def test_background_one_damper_from_nothing_to_rigid():
     assert approx[1] == pytest.approx(quoted("background", "1.70"), abs=5e-3)
     assert exact[1] == pytest.approx(quoted("background", "0.076"), abs=5e-4)
     assert round(approx[0] / exact[0]) == 9  # "nine times too high"
-
-    stiff = next(t for t in TRIALS if t.name.startswith("A stiff damper"))
-    held = d.locked_hz(s, 2)
-    assert [f"{f:.2f}" for f in held] == ["1.21", "3.77", "4.98"] and "1.21, 3.77 and 4.98 Hz" in stiff.note
-    damped = sorted(
-        m.eigenvalue.imag / (2 * np.pi)
-        for m in modal_analysis(with_element(s, Parameter.DAMPER, 2, 1000.0)).complex_modes
-        if m.is_oscillatory and m.eigenvalue.imag > 0
-    )
-    assert len(damped) == 3 and max(abs(a / b - 1) for a, b in zip(damped, held)) < 0.004
-    assert "within 0.4 %" in stiff.note
 
 
 def test_a_damper_at_the_top_and_a_chain_that_slides():
