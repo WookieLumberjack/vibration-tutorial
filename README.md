@@ -1,20 +1,36 @@
 # Vibration Tutorial
 
-An interactive course in mechanical vibration, in 39 pages: on each, a system runs live on screen (a mass on a
-spring, a chain of them, a rotor, a car on a road, a bracket shaken to fatigue), and you change its masses, springs,
-dampers and forcing as it moves. Its forces are drawn on it, and its plots (frequency responses, spectra, modes)
-build up from the run. Each page has notes that open in your browser, Things to try, and practice problems with new
-numbers each time.
+An interactive course in mechanical vibration, in 39 pages, from one mass on a spring to rotors, modal testing,
+random vibration and feedback control. On each page a system runs live on screen, and you learn by handling it:
+
+- **It runs as you change it.** Masses, springs, dampers and the forcing change while it moves, by a grip on the
+  body or in the boxes, and the motion carries on by the physics.
+- **What's hidden is drawn.** The forces on the body are a live free-body diagram beside it; a body that turns is
+  drawn as itself.
+- **You build the plots.** A frequency response, a spectrum or a transmissibility builds up from the run, as you
+  dwell or sweep, before a later page shows many at once.
+- **Then you check yourself.** Things to try set the page up for an idea and ask you to predict first; practice
+  problems have new numbers each time; each page's notes, in your browser, derive what it shows, with worked
+  examples on the page's own numbers and books to read further.
 
 > **Disclaimer:** This entire project was created with [Claude Code](https://claude.com/claude-code).
 > It is for educational use only, with no warranty, and its results are not guaranteed to be
 > technically correct (see [Disclaimer and license](#disclaimer-and-license)).
 
-```
-ground ──[k1,c1]── m1 ──[k2,c2]── m2 ──[k3,c3]── m3 ──[k4,c4]── m4
-```
+![The first page, the Single oscillator: a frequency response built by sweeping the drive, a point a frequency, beside the live mass and its forces](docs/images/single_oscillator.png)
 
-![Main window: a harmonic force tuned to mode 2 drives the chain; the modal table and mode shapes are on the right](docs/images/main_window.png)
+<table>
+<tr>
+<td width="50%"><img src="docs/images/rotor_builder_run_up.png" alt="Rotor builder: a rotor built from shafts, a disk and bearings, run up through its critical speed live"></td>
+<td width="50%"><img src="docs/images/quarter_car.png" alt="Quarter-car: a car driven over a random road, the body's acceleration spectrum built by driving"></td>
+</tr>
+<tr>
+<td><i>Rotor builder: a rotor built from parts and run up through its critical speed, its orbit and lag building as
+it goes.</i></td>
+<td><i>Quarter-car: driven over an ISO 8608 road, the body's acceleration spectrum builds up against the exact
+one.</i></td>
+</tr>
+</table>
 
 ## Who it's for
 
@@ -41,6 +57,31 @@ aren't code-signed, so the system warns the first time you open one:
   `libxkbcommon-x11-0` on X11).
 
 [The window](docs/the-window.md) describes the run bar, the notes, Practice, the themes and presenting.
+
+## What it does on your computer
+
+The app draws its pages and keeps a few settings; it has no network client and sends nothing anywhere. In full:
+
+- **A settings file**, `egui-settings.json`, in your settings folder: `%APPDATA%\vib-tutorial` on Windows,
+  `~/Library/Application Support/vib-tutorial` on macOS, `~/.config/vib-tutorial` (or `$XDG_CONFIG_HOME`) on
+  Linux. It holds the theme, the Size, the window's place, the pages you've seen and the problems you've solved.
+  If the app ever crashes, it writes `crash.txt` beside it. Delete the folder and the app starts afresh.
+- **A notes server, on this computer only.** F1 opens a page's notes in your browser. So that a goal's *Try it*
+  and *Practice it* in the notes can reach back into the running app, the app serves the `notes` folder itself, at
+  `http://127.0.0.1:47815/<token>/` (any free port if that one is taken). 127.0.0.1 is the loopback address:
+  the server listens there alone, so nothing else on your network, nor the internet, can connect to it. It also
+  refuses a request that names any other host, serves only the notes folder's files, and puts a random token,
+  kept in the settings folder, in every path, so another web page open in your browser can't guess its way in. It
+  runs only while the app does.
+- **Nothing from the internet.** The notes are plain HTML, CSS and JavaScript, with their fonts and KaTeX (the
+  maths) in the folder; they load nothing from elsewhere.
+
+**To run it without the server**, add `"serve_notes": false` to the settings file (the app writes
+`"serve_notes": true` there after its first run; edit it while the app is closed), or start the app with
+`--no-notes-server` for one run. F1 then opens the notes as files. Everything in them works but three things: the
+*Try it* and *Practice it* links are hidden, and a live figure shows its static picture instead, since browsers
+won't run WebAssembly from a file. You can also skip the app altogether and open `notes/index.html` in any
+browser.
 
 ### From source
 

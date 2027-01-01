@@ -10,6 +10,9 @@
 //! The theme, the pages seen and the problems solved are kept between runs (`settings`); the timing runs keep
 //! nothing.
 //!
+//! `--no-notes-server` opens the notes as files for this run, without the server (as `"serve_notes": false` in the
+//! settings does for every run).
+//!
 //! `--startup <file.json>` times the start-up and closes once the first frame is painted (`timing::Startup`): the
 //! release build's smoke test.
 
@@ -34,8 +37,11 @@ struct Timing {
     theme: String,
 }
 
+/// Whether the command line turns the notes server off for this run.
+const NO_NOTES_SERVER: &str = "--no-notes-server";
+
 fn timing_args() -> Result<Option<Timing>, String> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<String> = std::env::args().skip(1).filter(|a| a != NO_NOTES_SERVER).collect();
     if args.is_empty() {
         return Ok(None);
     }
@@ -115,6 +121,9 @@ fn main() -> eframe::Result {
     };
     // the reader's settings, read before the window opens so it opens where it closed (the timing runs keep none)
     let settings = (run.is_none() && startup.is_none()).then(Settings::user);
+    // the notes served on the loopback address unless the settings or the command line turn it off
+    let serve =
+        settings.as_ref().is_some_and(|s| s.saved().serve_notes.0) && !std::env::args().any(|a| a == NO_NOTES_SERVER);
     let place = settings
         .as_ref()
         .and_then(|s| s.saved().window)
@@ -153,8 +162,10 @@ fn main() -> eframe::Result {
             let mut shell = Shell::new(notes_folder(), open);
             if let Some(settings) = settings {
                 shell = shell.with_settings(settings); // the timing runs keep nothing
-                let ctx = cc.egui_ctx.clone();
-                shell.serve_notes(move || ctx.request_repaint()); // a goal's Try it in the notes comes back here
+                if serve {
+                    let ctx = cc.egui_ctx.clone();
+                    shell.serve_notes(move || ctx.request_repaint()); // a goal's Try it in the notes comes back here
+                }
             }
             if let Some((scenarios, theme)) = run {
                 shell.set_theme(&theme);

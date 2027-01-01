@@ -28,7 +28,9 @@ seen, the Things to try you've tried and the problems you've solved are kept bet
 
 **Notes** (F1) opens the page's notes in your web browser. They are HTML files in the `notes` folder that comes
 with the app, so keep that folder beside the app when you unpack it. The app serves them to the browser from this
-computer only (127.0.0.1). Each page's notes start with what to read first and link back to the sections the page
+computer only (127.0.0.1); the README's [What it does on your computer](../README.md#what-it-does-on-your-computer)
+says how, and how to turn it off (`"serve_notes": false` in the settings, or `--no-notes-server`), when they open
+as files. Each page's notes start with what to read first and link back to the sections the page
 builds on. They end with *Things to try*, *What to take away*, a table of the page's symbols, books to read
 further, and questions to check yourself. The first page's notes open with *Start here*: the map of the course,
 five shorter *paths* through it (Essentials, Testing, Rotating machinery, Vibration environments, Structural models:

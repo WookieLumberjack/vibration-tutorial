@@ -72,6 +72,33 @@ fn the_size_carries_to_the_next_run() {
 }
 
 #[test]
+fn the_notes_server_is_on_unless_the_file_turns_it_off() {
+    // the switch shows in the file the app writes, an older file without it keeps the server on, and a reader's
+    // "serve_notes": false stays false as the app saves the rest round it
+    let path = folder("serve").join(FILE);
+    let mut h = harness(Settings::at(path.clone()));
+    h.ctx.set_zoom_factor(1.5);
+    h.run();
+    let written = std::fs::read_to_string(&path).unwrap();
+    assert!(
+        written.contains("\"serve_notes\": true"),
+        "the file shows the switch:\n{written}"
+    );
+    drop(h);
+    let older: Saved = serde_json::from_str(r#"{"theme": "Dark"}"#).unwrap();
+    assert!(older.serve_notes.0, "an older file: the server on");
+    std::fs::write(
+        &path,
+        written.replace("\"serve_notes\": true", "\"serve_notes\": false"),
+    )
+    .unwrap();
+    let mut h = harness(Settings::at(path.clone()));
+    h.ctx.set_zoom_factor(1.0);
+    h.run();
+    assert!(!read(&path).serve_notes.0, "kept as the reader set it");
+}
+
+#[test]
 fn a_file_that_cant_be_read_is_put_aside_not_written_over() {
     let dir = folder("bad");
     let path = dir.join(FILE);

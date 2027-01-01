@@ -7,6 +7,8 @@
 //! - A file that's missing or can't be read starts the defaults; one that can't be parsed is kept aside, beside it
 //!   as `egui-settings.json.bad`, rather than written over unread.
 //! - It's written whole, to a temporary file renamed over the old, so a crash mid-write leaves the last one.
+//! - `serve_notes` turns the notes server off by hand (`"serve_notes": false`): no control in the window sets it,
+//!   and the app keeps what the file says.
 //! - `Settings::none()` keeps nothing: the tests' shells and the timing runs use it, so they never touch the
 //!   reader's file.
 //!
@@ -57,6 +59,22 @@ pub struct Saved {
     /// The paths whose end has shown (once each, as every page on it is done), by name.
     #[serde(default)]
     pub paths_done: BTreeSet<String>,
+    /// Whether the app serves the notes to the browser on this computer's loopback address (`notes_server`):
+    /// on unless the reader sets `"serve_notes": false` in the file (or runs it with `--no-notes-server`), when
+    /// the notes open as files instead. The app writes it with the rest, so the file shows the switch.
+    #[serde(default)]
+    pub serve_notes: On,
+}
+
+/// A switch that's on unless the file says otherwise (`Saved::serve_notes`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct On(pub bool);
+
+impl Default for On {
+    fn default() -> Self {
+        On(true)
+    }
 }
 
 /// A window's place: its outer top-left corner (where the platform says, not on Wayland) and its inner size, in
