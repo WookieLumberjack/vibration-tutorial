@@ -93,6 +93,11 @@ driven model moves toward the structure as you watch. Press again until nothing 
 model does, so one step isn't enough). <m>θ</m> counts from where the updating started, the model as it was
 when you last changed it, so <m>λ</m> holds every press near there. The <i>Updating</i> tab follows each
 parameter, as a fraction of the structure's true value, press by press.</p>
+<p>The shapes move with the parameters too. Fox and Kapoor wrote a shape's slope as a sum over every other mode,
+each weighted by how the change couples it in, over the gap between their frequencies; Nelson's method
+<cite>nelson-1976</cite> finds it from the mode itself, without the others, which a large model can't afford to
+compute. A close pair of modes shares its shape change between them, so near a crossing the shapes are the
+least steady part of the residual. The page takes <m>J</m> by finite differences, a step in each parameter.</p>
 
 <h3><a name="unidentifiable"></a>What the data can't settle</h3>
 <p>With fewer independent residuals than parameters some combinations of them change nothing measured:
@@ -105,6 +110,44 @@ near where it started, at the price of the fit. Too much, and the model keeps it
 fewer parameters chosen with engineering judgment (the joints, not every element), are better than a large
 <m>λ</m>. And the test's own errors go into the model: the updated parameters are only as good as the modes
 they were fitted to <cite>friswell-mottershead</cite>.</p>
+
+<h3><a name="weights"></a>Weighting the residual</h3>
+<p>The residual mixes kinds: relative frequency errors, which a test knows to a fraction of a percent, and
+shape entries, known to a few percent, and the damping ratios, worse still. A least-squares fit counts each the
+same unless told otherwise, so each is weighted by how well it is known: with <m>W</m> the inverse of the test's
+variances, the fit minimizes <m>ε<sup>T</sup>Wε</m>. The page weighs a shape entry (its peak 1) like a relative
+frequency error, the frequencies being the sharper evidence as above. Collins and his colleagues' <b>minimum
+variance</b> method <cite>collins-1974</cite> treats the model's starting parameters as uncertain too, each with
+its own variance, and weighs their change by it: the penalty <m>λ²‖θ + Δ‖²</m> is that belief, one variance for
+every parameter. Read so, updating combines two estimates, the model's and the test's, each by how far it can be
+trusted, and the updated parameters carry a variance of their own.</p>
+
+<h3><a name="direct"></a>Direct methods</h3>
+<p>Updating need not go through parameters. A <b>direct</b> method changes the matrices themselves, as little as
+possible in a weighted sense, so that the model reproduces the measured modes exactly: Baruch's
+<cite>baruch-1978</cite> corrects the stiffness matrix, Berman and Nagy's <cite>berman-nagy-1983</cite> the mass
+and the stiffness, each in closed form, with no iteration. The price is meaning. The changes spread over the
+whole matrix, so the updated model has springs between masses that nothing joins, and no element to point to;
+it needs the test's shapes at every DOF, expanded from the sensors; and it reproduces the test's noise exactly,
+as part of the structure. So updating by the parameters of a model one believes in, as the page does, is the
+usual way, with direct methods kept for a model that must match a test closely and need not be taken apart.</p>
+
+<h3><a name="validation"></a>Checking the updated model</h3>
+<p>A fit to the data it was fitted to proves little: given as many parameters as residuals, a model fits
+anything. The check is data the updating didn't see, a mode left out, a response at another point, or the
+structure changed and tested again. Take the opening model (<m>k<sub>3</sub></m> 1.3 times too stiff) against
+the page's test, fitting only modes 1 to 3's frequencies, and predict mode 4, 6.5 % high before updating:</p>
+<ul>
+<li><b><m>k<sub>3</sub></m> alone</b>, the right parameter: mode 4 comes out 0.35 % low, and
+<m>k<sub>3</sub></m> 0.99 of the structure's, the test's noise the rest.</li>
+<li><b>All four springs</b>: three residuals for four parameters, fitted exactly, and mode 4 still 4.3 % high,
+with <m>k<sub>3</sub></m> at 1.16: the least-norm step spread the change over the springs.</li>
+<li><b><m>k<sub>1</sub></m>, <m>k<sub>2</sub></m> and <m>k<sub>4</sub></m></b>, the wrong three: modes 1 to 3
+fitted exactly, and mode 4 7.8 % high, worse than before the updating. The errors went where the parameters
+were, not where the error was.</li>
+</ul>
+<p>A model updated with the wrong parameters fits its test and predicts worse than it did. Only the held-out
+mode tells them apart.</p>
 
 <h3><a name="worked-example"></a>Worked example</h3>
 <p>The page opens with the model's <m>k<sub>3</sub></m> 1.3 times the structure's, on the uniform 4-mass chain

@@ -297,6 +297,33 @@ REFERENCES = (
         "",
     ),
     Reference(
+        "nelson-1976",
+        "Nelson 1976",
+        "R. B. Nelson, Simplified calculation of eigenvector derivatives, <i>AIAA Journal</i> 14(9), 1201–1205, 1976",
+        "",
+    ),
+    Reference(
+        "collins-1974",
+        "Collins et al. 1974",
+        "J. D. Collins, G. C. Hart, T. K. Hasselman and B. Kennedy, Statistical identification of structures, "
+        "<i>AIAA Journal</i> 12(2), 185–190, 1974",
+        "",
+    ),
+    Reference(
+        "baruch-1978",
+        "Baruch 1978",
+        "M. Baruch, Optimization procedure to correct stiffness and flexibility matrices using vibration tests, "
+        "<i>AIAA Journal</i> 16(11), 1208–1210, 1978",
+        "",
+    ),
+    Reference(
+        "berman-nagy-1983",
+        "Berman and Nagy 1983",
+        "A. Berman and E. J. Nagy, Improvement of a large analytical model using test data, <i>AIAA Journal</i> "
+        "21(8), 1168–1173, 1983",
+        "",
+    ),
+    Reference(
         "poincare",
         "Poincaré 1890",
         "H. Poincaré, Sur les équations aux dérivées partielles de la physique mathématique, <i>American Journal "

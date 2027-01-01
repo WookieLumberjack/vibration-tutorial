@@ -2355,9 +2355,10 @@ SYMBOLS = (
     ),
     Symbol(
         "updating",
-        "p, θ, ε, J, Δ, λ, S<sub>r</sub>",
+        "p, θ, ε, J, Δ, λ, S<sub>r</sub>, W",
         "updating: the model's parameters; the change in ln p so far; the residual, test minus model; its slopes "
-        "against θ; a Gauss–Newton step; the regularization's weight; a frequency's sensitivity, ∂ln f/∂ln p",
+        "against θ; a Gauss–Newton step; the regularization's weight; a frequency's sensitivity, ∂ln f/∂ln p; the "
+        "residual's weights, the inverse of the test's variances",
         "–",
         "updating_page",
         "sensitivities",

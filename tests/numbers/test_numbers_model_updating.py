@@ -200,3 +200,42 @@ def test_model_updating_driven_at_mode_1():
     share, model_lag = quoted("model_updating", "0.68"), quoted("model_updating", "41.8")
     assert f"the structure swings {swing} mm, {lag}° behind" in text
     assert f"the model 60 mm ({share} of it), {model_lag}° behind" in text
+
+
+def test_model_updating_checking_the_updated_model():
+    """Checking the updated model: the opening model fitted to the page's test on modes 1 to 3's frequencies, with
+    three sets of springs, and mode 4 predicted."""
+    from vib_tutorial.core import model_updating as mu
+
+    chain = ChainSystem.uniform(4)
+    start = mu.Errors(np.ones(4), np.array([1.0, 1.0, 1.3, 1.0]), np.ones(4))
+    test = mu.measure(chain, mu.Source.EXACT, np.ones(4, bool), seed=1)
+    assert round(test.modes[0].fn_hz, 4) == 1.1075  # the worked example's test
+    fitted = [(0, 0), (1, 1), (2, 2)]
+    what = mu.Residuals(shapes=False)
+
+    def mode_4(errors: mu.Errors) -> float:
+        """Mode 4's frequency error against the test, %."""
+        f = modal_analysis(errors.model(chain)).modes[3].damped.fn_hz
+        return 100 * (f / test.modes[3].fn_hz - 1)
+
+    def fit(springs: list[int]) -> mu.Errors:
+        params = [mu.Parameter(mu.Kind.SPRING, j) for j in springs]
+        theta = np.zeros(len(params))
+        for _ in range(20):
+            step, biggest = mu.gauss_newton_step(chain, start, test, params, fitted, theta, what)
+            theta = step.theta
+            if biggest < 1e-10:
+                break
+        assert np.abs(mu.residual(chain, step.errors, test, fitted, what)).max() < (5e-3 if len(springs) == 1 else 1e-8)
+        return step.errors
+
+    assert round(mode_4(start), 1) == quoted("model_updating", "6.5 %")
+    alone = fit([2])
+    assert round(-mode_4(alone), 2) == quoted("model_updating", "0.35 %")
+    assert round(alone.stiffness[2], 2) == quoted("model_updating", "0.99")
+    every = fit([0, 1, 2, 3])
+    assert round(mode_4(every), 1) == quoted("model_updating", "4.3 %")
+    assert round(every.stiffness[2], 2) == quoted("model_updating", "1.16")
+    wrong = fit([0, 1, 3])
+    assert round(mode_4(wrong), 1) == quoted("model_updating", "7.8 %") and mode_4(wrong) > mode_4(start)
