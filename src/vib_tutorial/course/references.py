@@ -297,6 +297,20 @@ REFERENCES = (
         "",
     ),
     Reference(
+        "myklestad-1944",
+        "Myklestad 1944",
+        "N. O. Myklestad, A new method of calculating natural modes of uncoupled bending vibration of airplane "
+        "wings and other types of beams, <i>Journal of the Aeronautical Sciences</i> 11(2), 153–162, 1944",
+        "",
+    ),
+    Reference(
+        "prohl-1945",
+        "Prohl 1945",
+        "M. A. Prohl, A general method for calculating critical speeds of flexible rotors, <i>Journal of Applied "
+        "Mechanics</i> 12(3), A142–A148, 1945",
+        "",
+    ),
+    Reference(
         "poincare",
         "Poincaré 1890",
         "H. Poincaré, Sur les équations aux dérivées partielles de la physique mathématique, <i>American Journal "
