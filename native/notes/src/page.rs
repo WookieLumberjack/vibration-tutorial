@@ -88,7 +88,10 @@ pub fn standalone(course: &Course, name: &str, html: &str) -> String {
         )
     });
     let body = symbol_lists(&body);
-    let body = DERIVATION.replace_all(&body, "<details class=\"derivation\"><summary>$1</summary>$2</details>");
+    let body = DERIVATION.replace_all(
+        &body,
+        "<details class=\"derivation\" open><summary>$1</summary>$2</details>",
+    );
     let body = NEXT_LINE.replace_all(&body, ""); // the pager says it
     let body = PAGE_LINK.replace_all(&body, |c: &Captures| {
         format!("href=\"{}{}\"", file_name(&c[1]), c.get(2).map_or("", |m| m.as_str()))

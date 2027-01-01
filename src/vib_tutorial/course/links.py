@@ -12,7 +12,7 @@ to teach, an `<li trial="n" problem="key">` each, whose links set up its Thing t
 practice problem `key` (`trial:` and `practice:` links, `notes_view.ACTIONS`); `<recap problems="key …">`, a
 part's closing points (an `<li>` each) and links to its problems (`load_notes(..., problems=PROBLEMS)`); `<takeaways>`,
 one `<li>` each; `<derivation summary="…">`, a derivation a reader may skip (the summary plain text), which the
-app shows in full under its summary in bold and the exported notes fold away (`derivation`); `<eq>` (a
+exported notes show open under its summary, which folds it away (`derivation`); `<eq>` (a
 display equation in LaTeX) and `<m>` (inline math), see `maths`; `<notation>`, the page's table of
 symbols, see `notation`; `<cite>` and `<reading>`, its Further reading, see `references`. Figures are
 `<img src="fig:…">`, see `figures`. Show the notes in a `notes_view.NotesBrowser`, which draws them.
@@ -51,7 +51,7 @@ def goals(page: str, *items: tuple[str, str, str]) -> str:
 
 def derivation(summary: str, body: str) -> str:
     """A derivation (`<derivation summary="…">`): its summary in bold over it, in a `derivation` div, which the
-    exported notes fold into a `<details>` (`native/notes`)."""
+    exported notes make a `<details>`, shown open (`native/notes`)."""
     return f'<div class="derivation"><p><b>{summary}</b></p>{body.strip()}</div>'
 
 

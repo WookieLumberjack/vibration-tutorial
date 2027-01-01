@@ -193,6 +193,7 @@ more stiffness there than <m>mΩ²</m>. Below the soft axis's critical speed it 
 axes' critical speeds the centrifugal force beats the soft axis but not the stiff one, so a bend along the
 soft axis grows. It turns with the shaft, so from the bearings it is a growing forward whirl locked at
 exactly 1X.</p>
+<derivation summary="Why the band: the rotor in the shaft's own axes">
 <p>For the classic Jeffcott rotor on rigid bearings, with <m>x<sub>r</sub></m> and <m>y<sub>r</sub></m> along the
 stiff and soft axes, undamped:</p>
 <eq>m(\ddot{x}_r - 2\Omega\dot{y}_r - \Omega^2x_r) + k(1 + \Delta)x_r = 0,</eq>
@@ -202,6 +203,7 @@ determinant is a quadratic in s², and its constant term is <m>(k(1 + Δ) − m�
 axes' critical speeds, k(1 − <m>Δ</m>) &lt; <m>mΩ²</m> &lt; k(1 + <m>Δ</m>), that is negative, so one root s² is positive. Its
 s is real and positive: a bend that grows without turning in these axes. Outside the band both roots s²
 are negative, and the undamped rotor neither grows nor decays.</p>
+</derivation>
 <p>Undamped, that band runs exactly between the critical speeds of round shafts as stiff as each axis:
 with <m>Δ</m> = 0.15 and undamped supports, 1479 to 1645 rpm. Damping narrows it, and below a threshold
 asymmetry there is none: <m>Δ</m> = 0.123 with the defaults' 100 N·s/m supports, 0.178 with 400 N·s/m. Unlike
@@ -242,19 +244,22 @@ reading is</p>
 find two coefficients, so the single influence coefficient of the Jeffcott page's <a
 href="page:rotor_page#single-plane">Single-plane balancing</a> is wrong. Two trials at right angles,
 <m>W<sub>t</sub></m> and <m>iW<sub>t</sub></m>, reading <m>V<sub>1</sub></m> and <m>V<sub>2</sub></m>, find both:</p>
+<derivation summary="The two coefficients and the correction, worked out">
 <eq>\alpha_+ = \frac{(V_1 - V_0) - \mathrm{i}(V_2 - V_0)}{2W_t},</eq>
 <eq>\alpha_- = \frac{(V_1 - V_0) + \mathrm{i}(V_2 - V_0)}{2\bar{W}_t}</eq>
 <p>The correction then solves <m>α<sub>+</sub>W<sub>c</sub> + α<sub>−</sub>W̄<sub>c</sub></m> = −ΔV, with
 <m>ΔV = V<sub>0</sub> − V<sub>s</sub></m>. With its conjugate that is two equations for <m>W<sub>c</sub></m> and
 <m>W̄<sub>c</sub></m>:</p>
 <eq>W_c = \frac{\alpha_-\overline{\Delta V} - \bar{\alpha}_+ \Delta V}{|\alpha_+|^2 - |\alpha_-|^2}</eq>
+</derivation>
 <p>Take the rotor above (<m>Δ</m> = 0.10) with the heavy spot at 45°, read at the disk and balanced at
 1200 rpm with a 0.5 g trial at 20 mm. One trial, at 0°, gives 1.18 g at 237°. The check run still reads
 9 µm, and through the critical the orbit peaks at 283 µm, worse than the 201 µm before. Two trials, at 0°
 and 90°, give 1.00 g at 225°, exactly opposite the unbalance. The orbit then peaks at 0.7 µm, left by the
 slow roll's own small response at 100 rpm. (One trial does work when it happens to lie in line with the
 heavy spot, at the same angle or opposite: then <m>W<sub>c</sub></m> = −U exactly.)</p>
-<p><b>How it is worked out.</b> In axes turning with the shaft, on isotropic supports, the rotor is
+<derivation summary="How it is worked out: Hill's method, harmonic balance and the split step">
+<p>In axes turning with the shaft, on isotropic supports, the rotor is
 time-invariant, so its modes are exact. Each is seen from the bearings as a forward and a backward
 circle, at s ± <m>iΩ</m>, and is listed at the one with more kinetic energy. On anisotropic supports the modes
 come from Hill's method <cite>hill-1886</cite>: the Floquet exponents <cite>floquet</cite> of the periodic
@@ -273,6 +278,7 @@ about <m>10<sup>−5</sup></m>.</p>
 the <m>n</m> chosen, but its growth rate, Re s, does not. So on the stability map of a shaft whose stiffness
 turns, the onset (<m>ζ</m> = 0) holds whichever harmonic is listed. Read the size of <m>ζ</m> away from zero as a
 growth rate.</p>
+</derivation>
 <p><b>On the page.</b> The <i>Two-pole rotor</i> is laid horizontal. Its band shows on the Stability tab as the forward curve dipping below zero
 and coming back, both ends marked; its 2X on the Waterfall.</p>
 
