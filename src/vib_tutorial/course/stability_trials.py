@@ -14,6 +14,7 @@ from dataclasses import dataclass, replace
 from ..core.practice import Prediction
 from ..core.rotor import RotorSystem, Seal
 from ..core.rotor_presets import RotorPreset, rotor_presets
+from . import stability_figures
 from .links import load_notes
 from .rotor_practice import CLASSIC, RotorSetup
 from .rotor_practice import PROBLEMS as ROTOR_PROBLEMS
@@ -222,6 +223,6 @@ TRIALS = (
 
 PROBLEMS = tuple(p for p in ROTOR_PROBLEMS if p.key in MOVES)
 
-NOTES_HTML = load_notes("stability", problems=PROBLEMS, trials=trials_html(TRIALS))
+NOTES_HTML = load_notes("stability", figures=stability_figures.FIGURES, problems=PROBLEMS, trials=trials_html(TRIALS))
 
 __all__ = ["CLASSIC", "MOVES", "NOTES_HTML", "PRACTICE_SETUP", "PROBLEMS", "TRIALS", "TRIP", "StabilityTrial"]

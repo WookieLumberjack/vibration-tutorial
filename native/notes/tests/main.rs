@@ -266,7 +266,7 @@ fn a_page_has_the_course_beside_it_its_contents_and_the_pages_either_side() {
     assert!(rotor.contains("<h3 id=\"coefficients\">") && rotor.contains("<h2 id=\"further-reading\">"));
     let caption = between(&rotor, "</svg><figcaption>", "</figcaption>");
     assert!(
-        caption.starts_with("A plain journal bearing"),
+        caption.starts_with("The film unwrapped"),
         "the caption row, not italics in a cell"
     );
     let notation = between(&page_, "<h2 id=\"notation\">", "</table>");
