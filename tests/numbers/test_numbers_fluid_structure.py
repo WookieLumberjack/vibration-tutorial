@@ -125,6 +125,14 @@ def test_sloshing_trials():
         (quoted("fluid_structure", "0.171"), quoted("fluid_structure", "4.41")), abs=5e-3
     )
     assert four.tank.depth == quoted("fluid_structure", "0.3")
+    # Den Hartog's damping for so large a μ, and the peak at it (#1073 ACCC-1)
+    mu = mass_ratio(structure, four)
+    best = math.sqrt(3 * mu / (8 * (1 + mu) ** 3))
+    assert 100 * best == pytest.approx(quoted("fluid_structure", "20 %"), abs=0.5)
+    assert 100 * four.zeta == quoted("fluid_structure", "13 %")
+    harder = Damper(Tank(2.0, 0.3, 2.0), 4, 0.20)
+    assert peak(structure, harder) == pytest.approx(quoted("fluid_structure", "3.46"), abs=5e-3)
+    assert math.sqrt(1 + 2 / mu) == pytest.approx(quoted("fluid_structure", "3.56"), abs=5e-3)
     # the page's tank's odd modes: 1149, 73.0 and 16.5 kg
     page = Tank(2.0, 0.4, 2.0)
     assert float(slosh_mass(page, 1)) == pytest.approx(1149, abs=0.5)

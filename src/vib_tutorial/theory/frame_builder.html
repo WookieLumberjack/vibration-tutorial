@@ -156,7 +156,8 @@ highest modes of any mesh are wrong.</p>
 <p>A deep beam also shears, and its sections' turning has inertia (the Continuous systems page's thick
 beams, Timoshenko's theory <cite>timoshenko</cite>). Timoshenko's element keeps the same DOFs, with</p>
 <eq>\chi = \frac{12EI}{\kappa_s G A L^2}</eq>
-<p>the ratio of a cantilever's shear deflection under a tip load to its bending deflection, over an element.
+<p>the ratio of an element's shear deflection to its bending deflection when one end is pushed sideways with
+neither end turning (for a cantilever under a tip load the ratio is a quarter of that).
 Here <m>κ<sub>s</sub></m> is the shear coefficient: 5/6 for a rectangle, and Cowper's formula
 <cite>cowper</cite> for a tube. Its bending stiffness is</p>
 <eq>k'_{\text{bend}} = \frac{EI}{(1 + \chi)L^3}\begin{bmatrix} 12 & 6L & \cdots \\ 6L & (4 + \chi)L^2 & \cdots \\ \vdots & & \ddots \end{bmatrix}</eq>
@@ -272,12 +273,14 @@ the tip instead and the first mode, with nearly all of the energy a tip pull sto
 from above, as Rayleigh–Ritz promises:</p>
 <table border="1" cellspacing="0" cellpadding="4" align="center">
 <tr><th>Elements</th><th>Mode 1, Hz</th><th>Mode 2, Hz</th><th>Mode 3, Hz</th></tr>
-<tr><td align="center">1</td><td align="right">41.97</td><td align="right">413.6</td><td align="right">1426</td></tr>
+<tr><td align="center">1</td><td align="right">41.97</td><td align="right">413.6</td><td align="right">—</td></tr>
 <tr><td align="center">2</td><td align="right">41.80</td><td align="right">264.0</td><td align="right">893.0</td></tr>
 <tr><td align="center">4</td><td align="right">41.78</td><td align="right">262.1</td><td align="right">738.7</td></tr>
 <tr><td align="center">8</td><td align="right">41.78</td><td align="right">261.8</td><td align="right">733.5</td></tr>
 <tr><td align="center">Euler</td><td align="right">41.78</td><td align="right">261.8</td><td align="right">733.1</td></tr>
 </table>
+<p>One element has only two bending modes (its free end's sideways move and turn); its third frequency, 1426 Hz,
+is the beam stretching.</p>
 
 <h3><a name="try-it"></a>Things to try</h3>
 <p>Each of these loads a frame and sets it going (Things to try, top left). Change it from there: it's yours to
