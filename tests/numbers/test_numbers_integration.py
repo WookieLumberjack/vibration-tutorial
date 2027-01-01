@@ -140,3 +140,62 @@ def test_integration_trials():
     assert [errs[s] for s in (Scheme.RK4, Scheme.CENTRAL, Scheme.AVERAGE)] == pytest.approx(
         [0.03, 0.41, 0.61], abs=0.005
     )
+
+
+def test_integration_energy_and_choosing_the_step():
+    """HHT-α's ρ∞ and its damping; the energy each scheme keeps over 10, 100 and 1000 periods of the page's
+    oscillator at ten steps a period (its own steppers); and the steps a period each needs for a 1 % period
+    error, with the explicit schemes' limits."""
+    from scipy.optimize import brentq
+
+    from vib_tutorial.core.integration import Load, Model, Run, Scheme, spectral, stable_limit
+
+    alpha = -quoted("integration", "0.1")  # written −0.1
+    assert (1 + alpha) / (1 - alpha) == pytest.approx(quoted("integration", "0.818"), abs=5e-4)
+    assert (1 - 1 / 3) / (1 + 1 / 3) == pytest.approx(quoted("integration", "0.5"))
+    for a in (alpha, -1 / 3):
+        assert spectral(Scheme.HHT, 1e5, 0.0, a).radius == pytest.approx((1 + a) / (1 - a), abs=1e-3)
+    assert round(100 * spectral(Scheme.HHT, 2 * math.pi / 10).damping, 2) == quoted("integration", "0.21 %")
+    assert round(100 * spectral(Scheme.HHT, 2 * math.pi).damping, 1) == quoted("integration", "6.1 %")
+
+    model, load = Model(), Load()
+    w = math.sqrt(model.stiffness / model.mass)
+    h = 2 * math.pi / w / 10
+    start = 0.5 * model.stiffness * load.x0**2
+
+    def energies(scheme: Scheme, steps: int) -> np.ndarray:
+        run = Run(scheme, model, load.start(model), np.zeros(1), 0.0, load.at(model), -0.1)
+        out = []
+        for _ in range(steps):
+            run.step(h)
+            out.append((0.5 * model.mass * run.v[0] ** 2 + 0.5 * model.stiffness * run.x[0] ** 2) / start)
+        return np.array(out)
+
+    average = energies(Scheme.AVERAGE, 10_000)
+    assert np.abs(average - 1).max() < 1e-9
+    central = energies(Scheme.CENTRAL, 10_000)
+    assert round(central.min(), 3) == quoted("integration", "0.901") == round(1 - (w * h) ** 2 / 4, 3)
+    assert central[-100:].min() == pytest.approx(central[:100].min(), abs=2e-3)  # no drift
+    rk4 = energies(Scheme.RK4, 10_000)
+    assert (round(rk4[99], 3), round(rk4[999], 2), round(rk4[9999], 4)) == (
+        quoted("integration", "0.922"),
+        quoted("integration", "0.44"),
+        quoted("integration", "0.0003"),
+    )
+    hht = energies(Scheme.HHT, 1000)
+    assert (round(hht[99], 3), round(hht[999], 3)) == (quoted("integration", "0.774"), quoted("integration", "0.078"))
+
+    def steps_for_one_percent(scheme: Scheme) -> float:
+        target = quoted("integration", "1 %") / 100
+        o = brentq(lambda o: abs(spectral(scheme, o).period_error) - target, 0.01, 1.5)
+        return 2 * math.pi / o
+
+    assert [round(steps_for_one_percent(s)) for s in (Scheme.CENTRAL, Scheme.AVERAGE, Scheme.HHT, Scheme.RK4)] == [
+        13,
+        18,
+        20,
+        5,
+    ]
+    assert round(stable_limit(Scheme.CENTRAL) / (2 * math.pi), 3) == quoted("integration", "0.318")
+    assert round(stable_limit(Scheme.RK4) / (2 * math.pi), 3) == quoted("integration", "0.450")
+    assert (quoted("integration", "0.8"), quoted("integration", "0.9")) == (0.8, 0.9)

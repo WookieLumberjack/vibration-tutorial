@@ -3400,6 +3400,15 @@ SYMBOLS = (
         "galerkin",
     ),
     Symbol(
+        "rho_inf",
+        "ρ<sub>∞</sub>",
+        "a scheme's spectral radius for a mode far too fast for its step, ωΔt → ∞: how hard it damps what it can't "
+        "resolve",
+        "–",
+        "integration_page",
+        "newmark",
+    ),
+    Symbol(
         "diag_machine",
         "x(t), f, f<sub>r</sub>, z, f<sub>m</sub>, k, Δf",
         "the casing's acceleration; a frequency; the shaft's speed; the pinion's teeth; the mesh frequency, zf<sub>r</sub>; a sideband's number; the spectra's line spacing",
