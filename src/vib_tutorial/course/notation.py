@@ -3373,6 +3373,15 @@ SYMBOLS = (
         "worked-example",
     ),
     Symbol(
+        "perturbation",
+        "ε, τ, ω",
+        "the cubic's share of the spring at the swing, k<sub>3</sub>a²/k, the perturbation's small parameter; the "
+        "time scaled by the swing's frequency, ωt; the free swing's frequency",
+        "–, –, rad/s",
+        "duffing_page",
+        "perturbation",
+    ),
+    Symbol(
         "diag_machine",
         "x(t), f, f<sub>r</sub>, z, f<sub>m</sub>, k, Δf",
         "the casing's acceleration; a frequency; the shaft's speed; the pinion's teeth; the mesh frequency, zf<sub>r</sub>; a sideband's number; the spectra's line spacing",
