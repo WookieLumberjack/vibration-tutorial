@@ -104,13 +104,6 @@ TRIALS = (
         animate=True,
     ),
     SimTrial(
-        "An overdamped pair (c1 = 200)",
-        "A damper so strong that one pair of eigenvalues turns into two real ones, one slow and one very "
-        "fast, listed with their time constants instead of a frequency. There are still <m>2N</m> in all.",
-        damping=((0, 200.0),),
-        state_space=True,
-    ),
-    SimTrial(
         "One damper, from nothing to rigid",
         "The Damping tab, with damper 1 picked: it joins <m>m<sub>1</sub></m> to the wall. Change "
         "<m>c<sub>1</sub></m> in the chain's boxes, 0.5, 2, 5, 15, 50, 200 and 1000 N·s/m, as the chain runs: each "
@@ -120,30 +113,19 @@ TRIALS = (
         damping_tab=True,
         tune=1,
         apply=True,
-    ),
-    SimTrial(
-        "A stiff damper between two masses",
-        "<m>c<sub>3</sub></m> = 1000 N·s/m holds <m>m<sub>2</sub></m> and <m>m<sub>3</sub></m> together: the "
-        "modes are a 3-mass chain's with a 2 kg mass in the middle, 1.21, 3.77 and 4.98 Hz, and the Modal "
-        "analysis tab's <m>f<sub>d</sub></m> are within 0.4 % of them. Each is damped only by the other dampers. "
-        "Bring <m>c<sub>3</sub></m> down to see the damping come back, and peak.",
-        damping=((2, 1000.0),),
-        damping_tab=True,
-        swept=2,
-        curves=True,
         predict=Prediction(
-            "Damper 3 joins m2 and m3. Made very stiff, 1000 N·s/m, what do the chain's modes do?",
+            "Damper 1 joins m1 to the wall. Made very stiff, 1000 N·s/m, what do the chain's modes do?",
             (
                 "They die out at once: the damper takes all the motion",
-                "They become a 3-mass chain's, with m2 and m3 moving as one, lightly damped",
-                "They are the undamped chain's, from 1.105 to 5.982 Hz, heavily damped",
+                "They become a 3-mass chain's, with m1 held to the wall, lightly damped",
+                "They stay the undamped chain's, from 1.105 to 5.982 Hz, heavily damped",
             ),
             1,
             why=(
                 "A damper only takes energy while its ends move apart. Stiff, it lets them barely move apart, so it "
                 "takes almost none.",
                 "",
-                "The stiff damper changes the chain: its two masses move as one, so there are three modes, at new "
+                "The stiff damper changes the chain: it holds m1 still, so there are three modes, at new "
                 "frequencies, and the damper hardly damps them.",
             ),
         ),
@@ -170,16 +152,6 @@ TRIALS = (
         sweep=(2.0, 7.0, 40.0),
         apply=True,
         window=40.0,
-        frf_tab=True,
-    ),
-    SimTrial(
-        "Ground motion: isolation",
-        "The ground moves 5 mm at 1.6 Hz instead of a force pushing <m>m<sub>4</sub></m>. The Frequency response tab shows the "
-        "transmissibility: 1 at low frequency, peaks at the modes, and below 1 well above them. At 1.6 Hz "
-        "<m>m<sub>3</sub></m> already moves less than the ground.",
-        base=(5.0, 1.6),
-        apply=True,
-        window=4.0,
         frf_tab=True,
     ),
     SimTrial(

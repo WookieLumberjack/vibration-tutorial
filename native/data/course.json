@@ -260,7 +260,7 @@
               "text": "see why proportional damping keeps each mode to itself;"
             },
             {
-              "trial": 11,
+              "trial": 9,
               "problem": "absorber-stiffness",
               "text": "tune an absorber to hold a machine still."
             }
