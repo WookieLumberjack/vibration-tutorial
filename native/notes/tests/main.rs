@@ -388,11 +388,11 @@ fn a_symbol_on_its_own_says_what_it_is_and_links_to_the_glossary() {
 }
 
 #[test]
-fn a_derivation_is_folded_under_its_summary() {
+fn a_derivation_folds_under_its_summary_and_opens_shown() {
     let page_ = page("coupling_page.html");
     let folded = between(
         &page_,
-        "<details class=\"derivation\"><summary>Why one entry of φ, squared, is a mass</summary>",
+        "<details class=\"derivation\" open><summary>Why one entry of φ, squared, is a mass</summary>",
         "</details>",
     );
     assert!(folded.trim_start().starts_with("<p>A mode shape") && folded.contains("<span class=\"eq\""));

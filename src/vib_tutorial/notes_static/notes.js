@@ -75,8 +75,8 @@ if (typeof document !== "undefined") (function () {
     theme = theme.toLowerCase();
     document.documentElement.setAttribute("data-theme", theme);
   }
-  // A derivation is folded (#915): opened when a link lands inside it, and while the page prints; so is a
-  // question's answer (N-14), so a printed page says it.
+  // A derivation shows open and can be folded (#915, #950 B8); one folded, and a question's answer (N-14), is
+  // opened when a link lands inside it and while the page prints, so a printed page says it.
   function reveal() {
     var target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1))), opened = false;
     for (var e = target; e; e = e.parentElement) if (e.tagName === "DETAILS" && !e.open) e.open = opened = true;
