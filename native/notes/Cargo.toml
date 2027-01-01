@@ -5,6 +5,8 @@ edition = "2024"
 publish = false
 description = "The notes' exporter: every page's Theory as static HTML, from the theory files and native/data (#950 B2)"
 license = "MIT"
+# one test program, tests/main.rs, its files modules of it (CLAUDE.md)
+autotests = false
 
 [dependencies]
 regex = "1"
@@ -19,3 +21,7 @@ vib-models = { path = "../models" }
 serde_json = "1"
 regex = "1"
 vib-models = { path = "../models" }
+
+[[test]]
+name = "main"
+path = "tests/main.rs"

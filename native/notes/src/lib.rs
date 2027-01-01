@@ -154,6 +154,11 @@ pub fn export(course: &Course, out: &Path, theme: &str, pages: Option<&[&str]>) 
     fs::create_dir_all(out)?;
     copy_tree(&package.join("webfonts"), &out.join("fonts"), &["README.md"])?;
     copy_tree(&package.join("katex"), &out.join("katex"), &[])?;
+    // the live figures (`vib-widgets`, built by scripts/build_widgets.py): a page with none never loads them
+    let widgets = course.sources.data.join("widgets");
+    if widgets.is_dir() {
+        copy_tree(&widgets, &out.join("widgets"), &[])?;
+    }
     fs::write(out.join("notes.css"), style::stylesheet(course, theme))?;
     fs::write(
         out.join("notes.js"),

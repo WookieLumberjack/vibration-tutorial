@@ -70,6 +70,20 @@ jobs:
       - name: notes' tests
         run: cargo test -p vib-notes --locked
 
+      # The notes' widgets (#950 B8): their tests, and native/data/widgets/ as scripts/build_widgets.py writes it,
+      # with the wasm-bindgen CLI at Cargo.lock's version (rust-cache keeps it between runs).
+      - name: widgets' tests, and their build up to date
+        run: |
+          cargo test -p vib-widgets --locked
+          version=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | sed -n 's/^version = "\(.*\)"$/\1/p')
+          cargo install wasm-bindgen-cli --version "$version" --locked
+          python3 ../scripts/build_widgets.py
+          if [ -n "$(git status --porcelain -- data/widgets)" ]; then
+            git status --short -- data/widgets
+            echo "native/data/widgets/ is stale: run scripts/build_widgets.py and commit it"
+            exit 1
+          fi
+
       - name: models for WebAssembly, within its size
         run: |
           cargo build -p vib-models --release --target wasm32-unknown-unknown --example size --locked

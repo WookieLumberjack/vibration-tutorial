@@ -69,6 +69,9 @@ it. A page not yet taken over keeps its Python as the reference.
 - `native/models/` (`vib-models`): the app's models on faer and the kernels, each named after the Python it mirrors
   and checked against `tests/golden/` (`tests/golden.py`): a page's model, its state, trials and problems
   (`<page>_trials.rs`, `<page>_problems.rs`) and what it shows (`<page>_views.rs`).
+- `native/widgets/` (`vib-widgets`): the notes' few live figures, their numbers in Rust (only the drawing in
+  `js/`), built for WebAssembly by `scripts/build_widgets.py` into `native/data/widgets/`: rerun it after changing
+  them (CI checks). A notes figure marked `data-widget="name"` is its static fallback.
 - `native/app/` (`vib-app`): the egui app. `shell.rs` is the window (the course list, the run bar, what spans the
   pages); a page implements `page::Page` (`page_methods!` writes the methods most pages share) and its line in
   `page::PAGES` makes it and asks its problems. It reads the course from `native/data/` (`data.rs`), which
