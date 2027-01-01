@@ -263,3 +263,39 @@ def test_continuum_trials_numbers():
     modes = {(p.m, p.n): p.freq_hz for p in rect_modes(v.medium(plate), 8)}
     assert modes[(2, 2)] == pytest.approx(266.3, abs=0.05) and modes[(3, 2)] == pytest.approx(368.8, abs=0.05)
     note("A plate's nodal lines", "266.3 Hz", "368.8 Hz", "266 Hz")
+
+
+def test_continuum_galerkin():
+    """Galerkin on the page's string: one trial function x(L − x), then x²(L − x)² beside it, the matrices by
+    quadrature (ε's weighted residual, integrated by parts: the stiffness ∫TN′N′, the mass ∫μNN)."""
+    from scipy.integrate import quad
+    from scipy.linalg import eigh
+
+    from vib_tutorial.core.continuum import PRESETS
+
+    c = PRESETS[0].continuum
+    length, tension, mu = c.length, c.tension, c.line_density
+    exact = c.exact_hz(1)[0]
+    trial = [lambda x: x * (length - x), lambda x: (x * (length - x)) ** 2]
+    slope = [lambda x: length - 2 * x, lambda x: 2 * x * (length - x) * (length - 2 * x)]
+
+    def fundamental(n: int) -> float:
+        k = np.array(
+            [
+                [quad(lambda x, i=i, j=j: tension * slope[i](x) * slope[j](x), 0, length)[0] for j in range(n)]
+                for i in range(n)
+            ]
+        )
+        m = np.array(
+            [
+                [quad(lambda x, i=i, j=j: mu * trial[i](x) * trial[j](x), 0, length)[0] for j in range(n)]
+                for i in range(n)
+            ]
+        )
+        return math.sqrt(eigh(k, m, eigvals_only=True)[0]) / (2 * math.pi)
+
+    one = fundamental(1)
+    assert one == pytest.approx(math.sqrt(10) * c.speed / length / (2 * math.pi))  # ω₁ = √10 c/L
+    assert round(one, 2) == quoted("continuum", "82.95")
+    assert round(100 * (one / exact - 1), 2) == quoted("continuum", "0.66 %")
+    assert round(100 * (fundamental(2) / exact - 1), 4) == quoted("continuum", "0.0007 %")

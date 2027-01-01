@@ -38,6 +38,11 @@ polar one, about the spin axis, is twice that. In each plane an element is the F
 (<m>w<sub>1</sub></m>, <m>θ<sub>1</sub></m>, <m>w<sub>2</sub></m>, <m>θ<sub>2</sub></m>). With slopes as the
 turning DOFs in both planes, the x plane's matrices and the y plane's are the same (see
 <a href="page:rotor_page#beam-elements">Beam finite elements</a>, Jeffcott rotor page).</p>
+<table align='center' width='360' cellspacing='0' cellpadding='0'>
+<tr><td align='center'><img src="fig:node-dofs"></td></tr>
+<tr><td><i>A node's four DOFs: its displacements x and y across the shaft, and its slopes θ<sub>x</sub> and θ<sub>y</sub>, the shaft's axis turning toward x and toward y. An element joins two nodes, eight DOFs.</i></td></tr>
+</table>
+
 <p>By default the element is Timoshenko's, which shears and whose sections' turning has inertia (Nelson's
 rotating element <cite>nelson-1980</cite>, with Friedman and Kosmatka's matrices
 <cite>friedman-kosmatka</cite>). The alternative is Euler–Bernoulli's with that inertia kept, a Rayleigh beam <cite>rayleigh-sound</cite>
@@ -91,6 +96,11 @@ between the journal, at its node's <m>[x, y]</m>, and the pedestal: it pushes th
 <p>on <m>[x, y, x<sub>P</sub>, y<sub>P</sub>]</m>. An oil film works the same way, its eccentricity the
 journal's in the pedestal, and so does a magnet: its sensor reads the gap, and its force pushes the pedestal
 back. A pedestal carries its bearing's share of the weight to the ground without changing it.</p>
+<table align='center' width='360' cellspacing='0' cellpadding='0'>
+<tr><td align='center'><img src="fig:pedestal"></td></tr>
+<tr><td><i>One direction of a bearing in its pedestal: the bearing's K<sub>b</sub> and C<sub>b</sub> work across the gap between the journal, y, and the pedestal's mass m<sub>P</sub>, y<sub>P</sub>, which sits on its own support, k<sub>P</sub> and c<sub>P</sub>, to the ground.</i></td></tr>
+</table>
+
 <p>Two limits frame what a pedestal does. Light, its mass hardly matters, and it is a spring in series with the
 bearing, each way its own: the shaft is held by <m>k<sub>b</sub>k<sub>P</sub>/(k<sub>b</sub> + k<sub>P</sub>)</m>,
 softer than either. A support softer sideways than up then splits each pair of modes into a line sideways and a
@@ -247,6 +257,44 @@ elements per section (4 to 24 in all), against Timoshenko's exact 890.3 Hz. The 
 Rayleigh–Ritz model's must (see <a href="page:rotor_page#beam-elements">Beam finite elements</a>). Three
 elements a section, the page's default, leave the third pair 0.12% high.</p>
 
+<h3><a name="transfer"></a>Another way: transfer matrices (Myklestad–Prohl)</h3>
+<p>Before a computer could solve a rotor's eigenproblem, its critical speeds were found station by station,
+as <a href="page:torsional_page#two-discs">Holzer's method</a> walks a torsional train. Myklestad did it for a
+wing's bending <cite>myklestad-1944</cite> and Prohl for a rotor's <cite>prohl-1945</cite>. The shaft's mass is
+lumped at stations, with the disks, and between them the shaft is massless. At each station, in one plane, the
+state is <m>z<sub>i</sub></m> = [<m>w</m>, <m>θ</m>, <m>M<sub>s</sub></m>, <m>V<sub>s</sub></m>]: the deflection,
+the slope, the bending moment <m>M<sub>s</sub> = EI dθ/dz</m> and the shear force
+<m>V<sub>s</sub> = dM<sub>s</sub>/dz</m>.</p>
+<table align='center' width='360' cellspacing='0' cellpadding='0'>
+<tr><td align='center'><img src="fig:transfer"></td></tr>
+<tr><td><i>The transfer-matrix model of a pinned shaft: its mass lumped at three stations on a massless shaft. A field matrix F carries the state along each stretch, a point matrix P across each station, and the product carries z<sub>0</sub> to the far end.</i></td></tr>
+</table>
+<p>A massless stretch of length <m>l</m> carries the state along it by the <b>field matrix</b>, the beam's static
+bending with Timoshenko's shear in its corner:</p>
+<eq>F_i = \begin{bmatrix} 1 & l & \dfrac{l^2}{2EI} & \dfrac{l^3}{6EI} - \dfrac{l}{\kappa_s G_m A_s} \\ 0 & 1 & \dfrac{l}{EI} & \dfrac{l^2}{2EI} \\ 0 & 0 & 1 & l \\ 0 & 0 & 0 & 1 \end{bmatrix}</eq>
+<p>A station, moving at <m>ω</m>, changes only the forces: its mass <m>m</m> and a bearing's <m>k</m> at it
+step the shear by <m>(mω² − k)w</m>, and its inertia to turning steps the moment by
+<m>−(I<sub>d</sub>ω² − I<sub>p</sub>Ωω)θ</m> on a forward circular whirl, the gyroscopic moment as a
+change in inertia. That is the <b>point matrix</b> <m>P<sub>i</sub></m>, the identity but for those two
+entries. The walk is then one product:</p>
+<eq>z_n = F_n P_{n-1} \cdots P_1 F_1\, z_0</eq>
+<p>Guess <m>ω</m>. At a pinned end <m>w</m> = <m>M<sub>s</sub></m> = 0, and the slope and shear are unknown, so
+carry two columns, one for each. At the far end <m>w</m> and <m>M<sub>s</sub></m> must vanish too: a 2 × 2
+system in the two unknowns, which has a solution other than zero only where its determinant
+<m>Δ(ω)</m> is. As with Holzer's leftover torque, the natural frequencies are where <m>Δ(ω)</m> crosses zero, found one
+at a time by stepping <m>ω</m>. Each speed's search gives the Campbell diagram's points at that speed.</p>
+<p>On the uniform shaft of Things to try 1, its 15.41 kg lumped equally at 3 stations (4 stretches) gives
+101.25, 398.4 and 831.1 Hz; at 11 stations, 101.26, 401.5 and 890.1 Hz, against Timoshenko's exact 890.3 Hz for
+the third pair and the page's 891.3 Hz. Lumping puts a stretch's mass at its ends, where the shaft moves less
+than between them, so the third comes up from below. The finite elements' consistent mass comes down from
+above.</p>
+<p>The matrices stay 4 × 4 however many stations there are (8 × 8 with the two planes coupled), which made the
+method practical by hand and kept it in use for decades. But the frequencies are searched one at a time, so two
+close together are easily stepped over; with damping <m>ω</m> is complex, and the search is in the plane; and on
+a long rotor the determinant of a high mode is a small difference of large products, which loses its digits.
+The finite elements solve one eigenproblem for every mode at once, damped, cross-coupled and gyroscopic, which
+is why the page uses them.</p>
+
 <h3><a name="worked-example"></a>Worked example: the opening rotor</h3>
 <p>The page opens on a steel shaft 1 m long and 50 mm across (<m>E</m> = 210 GPa, <m>ν</m> = 0.3,
 <m>ρ</m> = 7850 kg/m³), four sections of three Timoshenko elements, with a steel disk 300 mm across and 40 mm
@@ -337,4 +385,4 @@ most.</li>
 <reading>friswell-rotating genta-rotating childs-1993</reading>
 
 <h3><a name="notation"></a>Notation</h3>
-<notation>builder_section rho rotor_element gamma_shear kappa_s m I_p builder_disc rotor_xy rotor_q builder_bearing builder_pedestal film_coefficients magnet magnet_control rotor_matrices builder_speed rotor_state Omega_spin one_x s_rotor omega_d zeta delta builder_af whirl_shapes unbalance U_unbalance cross_coupling shaft_modes builder_mesh</notation>
+<notation>builder_section rho rotor_element gamma_shear kappa_s m I_p builder_disc rotor_xy rotor_q builder_bearing builder_pedestal film_coefficients magnet magnet_control rotor_matrices builder_speed rotor_state Omega_spin one_x s_rotor omega_d zeta delta builder_af whirl_shapes unbalance U_unbalance cross_coupling shaft_modes builder_mesh transfer_matrix</notation>

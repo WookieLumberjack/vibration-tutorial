@@ -121,6 +121,33 @@ halves the lumped error. With two unknowns a node, the endless mesh has two wave
 wave, and a second branch far above it in which the slopes swing against the deflections, which the continuum
 doesn't have. Lumped, the slopes carry no mass, and are condensed out exactly.</p>
 
+<h3><a name="galerkin"></a>Galerkin: from the equation, not the energy</h3>
+<p>Rayleigh–Ritz builds its matrices from the energies. <b>Galerkin's method</b> <cite>galerkin-1915</cite> starts
+from the equation of motion instead. Put the approximation <m>w ≈ Σ q<sub>j</sub>N<sub>j</sub>(x)</m> into the
+string's equation, and it leaves a <b>residual</b>, <m>ε = μẅ − Tw<sub>xx</sub></m>, which the true motion makes
+zero everywhere. The approximation can't, so ask for less: that the residual be orthogonal to each trial
+function,</p>
+<eq>\int_0^L N_i\,\varepsilon\,dx = 0</eq>
+<p>one equation for each unknown <m>q<sub>i</sub></m>. That is a <b>weighted residual</b>, with the trial functions themselves as the
+weights. Integrate the <m>Tw<sub>xx</sub></m> term by parts once and it becomes
+<m>T∫N<sub>i</sub>′N<sub>j</sub>′dx</m>, the stiffness, plus a term at the ends, <m>[N<sub>i</sub>Tw<sub>x</sub>]</m>,
+which is zero at a fixed end, where <m>N<sub>i</sub></m> is, and at a free end, where the force is. What is left
+is <m>∫μN<sub>i</sub>N<sub>j</sub>dx</m>, the consistent mass, and the same stiffness as Ritz's: for this
+problem the two methods give the same equations.</p>
+<p>On the page's string, one trial function, <m>x(L − x)</m>, gives <m>ω<sub>1</sub> = √10 c/L</m>: 82.95 Hz,
+0.66 % high, against the exact 82.41 Hz. A second, <m>x²(L − x)²</m>, brings it to 0.0007 % high. Smooth
+functions over the whole string converge far faster than straight-line pieces do, while they fit; the finite
+elements' pieces fit any shape and any joint.</p>
+<p>Where they differ. Ritz needs trial functions that meet only the <i>essential</i> conditions, the fixed ends
+(<i>admissible</i> functions, in Meirovitch's terms <cite>meirovitch-1997</cite>); the energy sees to the rest.
+Galerkin, before the integration by parts, needs them to meet every condition, the free ends' too
+(<i>comparison</i> functions). And Galerkin needs no energy at all. A system whose forces come from no
+potential, a column under a follower load that turns with its tip, a pipe carrying flow, a wing in the wind,
+has no Rayleigh quotient, but its equation still has a residual to make orthogonal: Galerkin gives it a
+stiffness matrix that is not symmetric, and the modes that can grow by themselves which the
+<a href="page:self_excited_page#flutter">Self-excited vibration page</a>, later, calls flutter. Weighting the
+residual by other functions than the trial functions (Petrov–Galerkin) is the same idea with a freer hand.</p>
+
 <h3><a name="reflections"></a>Waves and reflections</h3>
 <p>Pluck the string, or tap it, and the continuum and the mesh carry the same start side by side. On a string or
 bar the continuum's pulse keeps its shape, and comes back from a fixed end upside down (the end must stay still,
@@ -295,5 +322,5 @@ and <m>c<sub>s</sub></m> = 2928 m/s.</p>
 <li>A plate's modes have nodal lines in two directions, and come at a constant <m>(S/2)√(ρh/D)</m> per hertz; a beam's thin out as <m>1/√f</m>.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>mk_mesh g h_el section rho mu_line w_u x wavenumber lambda_wave dispersion_w alpha_decay beta_n n_mode shape_fn p_order dalembert Z_imp refl_coef G_nu kappa_s h_thick w_psi omega_mn c_bs D_plate plate_ab mn_modes r_theta bessel lambda_plate N_count</notation>
+<notation>mk_mesh g h_el section rho mu_line w_u x wavenumber lambda_wave dispersion_w alpha_decay beta_n n_mode shape_fn galerkin p_order dalembert Z_imp refl_coef G_nu kappa_s h_thick w_psi omega_mn c_bs D_plate plate_ab mn_modes r_theta bessel lambda_plate N_count</notation>
 <reading>graff rao-continuous inman leissa</reading>
