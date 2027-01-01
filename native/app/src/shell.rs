@@ -672,6 +672,7 @@ impl Shell {
             window: self.place,
             path: self.path.map(|p| self.paths[p].name.clone()),
             paths_done: self.paths_done.clone(),
+            serve_notes: self.settings.saved().serve_notes, // set by hand in the file, kept as it is
         });
     }
 
@@ -1334,8 +1335,16 @@ impl Shell {
             self.size_box(ui, size_w);
             ui.toggle_value(&mut self.show_keys, "Keys");
             let notes = self.notes_url().is_some();
-            let hint = if notes {
-                "The page's notes, in the browser (F1)".to_owned()
+            let hint = if let Some(base) = self.notes_base().filter(|_| notes) {
+                let address = base.split('/').take(3).collect::<Vec<_>>().join("/");
+                format!(
+                    "The page's notes, in the browser (F1). The app serves them from this computer alone, at \
+                     {address}, which nothing else on the network can reach."
+                )
+            } else if notes {
+                "The page's notes, in the browser (F1), opened as files: the notes server is off, so their Try it \
+                 and Practice it links and live figures are too."
+                    .to_owned()
             } else {
                 "The notes aren't beside the app: unpack the whole download, keeping the notes folder next to \
                  the app. (Built from source: cargo run -p vib-notes -- <folder> writes them, and VIB_NOTES names their folder.)"
