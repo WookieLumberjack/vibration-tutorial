@@ -6,6 +6,89 @@ yet released is under *Unreleased*. A pull request that changes what the app doe
 [`changelog.d/`](changelog.d/README.md), which `scripts/changelog.py` folds in here; a release, about monthly or
 when a group of pages is done, folds them and renames *Unreleased* to its version.
 
+## 0.6.0 (2027-01-01)
+
+After 0.5.0 (#950 D1–D4, B8's first content): the notes' headings link by their words and Tab stops once a symbol a section; a Thing to try no longer gives away its result, six pages ask one more prediction, and the course list follows five shorter paths and brings a group's recap back; Simulation's Things to try go from 12 to 9; the layout holds at 1280 px and down to 960 × 600, every control has a visible edge, macOS keeps 60 fps in full screen, a failure leaves a crash report, and Machinery diagnostics works out its Gear & bearing spectra off the frame. Each release lists a SHA256SUMS file to check a download against.
+
+- Simulation & modal analysis: Things to try goes from 12 to 9. Ground motion (Vibration isolation's), the overdamped
+  pair and the stiff damper (both parts of the damper sweep) are cut; the stiff damper's prediction moves onto "One
+  damper, from nothing to rigid" (#950 B8).
+- Machinery diagnostics: a Gear & bearing view made stale by the reader's own change (a trial, a step, the tab, the
+  band) shows on that frame again; only its refresh as the machine runs is worked out off the frame (#950 P3-1).
+- Machinery diagnostics: the Gear & bearing tab works out its spectra on a thread of its own, so they no longer make
+  every 15th frame late (#950 P3-1).
+- The course list's scroll bar sits at the list's right edge, where it stopped at the widest page name shown and could
+  cover one (#950).
+- Machinery diagnostics: the Shaft tab's orbit holds the shaft's last two turns at any speed (it showed a fifth of
+  one at 60 rpm) and redraws every frame, and the run-up's maps redraw up to 10 times a second (#950).
+- With the course list folded away, the run bar shows the page's name in bold, its group in the tooltip, so it
+  stands out from the page's own headings (#950).
+- On macOS the app keeps 60 fps in full screen, where it fell to 30: the display may queue a third frame (#950)
+- A page's plots no longer jump for a frame while its text changes: Pendulums' Energy tab moved its center plots 2 or 3 times a second (#950)
+- Vibro-acoustics' sound field ends inside its plot, its caption in a band above it, clear of the row above (#950)
+- A group's recap can be read again: *Recap* inside a finished group in the course list puts its strip back up, and the notes' Contents fold each group's recap under its pages (#950)
+- *Path*, over the course list, follows one of the five shorter paths: Previous and Next step along its pages, the page's number counts them, the pages off it are muted, a group recaps once its pages on the path are done, and the path's end shows once with a Review of its problems; the path is kept between runs (#950)
+- State-space modes, Substructuring, Numerical integration, Continuous systems, Frame builder and Test planning each ask one more prediction after play, where they asked the course's fewest (#950)
+- A Thing to try without a prediction no longer gives its result as it's picked: the note says what the trial sets up, and what it shows follows once you've watched (paused the run, or let it go 8 s), or at once with *What happens*; the served notes fold it under *What happens* too (#950)
+- At 1280 px the top bar keeps to one row on every page, and Active control's forces diagram, Variability's blades and readout and Test planning's shapes fit the window instead of running past its bottom (#950).
+- Polish on the last pages: Shock's peaks show whole and its stories tick by number; Quarter-car's legend lists the
+  rear wheel only on a half car and its labels stay in the drawing; Fatigue's counted density is a clean staircase;
+  Duffing points where a mass that ran away went; Fluid–structure tints air faintly, not as water; Fluid–structure
+  and Self-excited put their tabs first; Self-excited's boxes keep to four figures; Active control's measured dots
+  are in its legend (#950)
+- Polish on the Testing pages: Virtual modal test's block plot names its units; Rotor measurements' probe names
+  clear the polar angles, its empty strip's prompt sits in the middle and its band reads "Auto" without a unit;
+  Model updating's empty trace reads in mm, as it will running; Test planning's share axis reads as written;
+  Variability's Frequency box follows a sweep, grayed; and a legend draws each series' marker shape (#950)
+- Polish on the Rotating pages: Gyroscope's Path axes are named and its Precession points are in the legend;
+  Torsional's speed plots both read rpm and the dial's speed stays inside the drawing; Jeffcott's bearing labels read
+  over an overhung disk; no axis puts an SI prefix on degrees, percent or dB; Diagnostics' bearing label clears the
+  casing, its run-up amplitudes end without wedges and read in m/s², as its readouts do (#950)
+- Polish on the Building models and Signals pages: Rigid body on mounts' motion scale sits in the drawing's corner,
+  off the floor, and its strips open at ±1 mm; CMS's log axes write every small tick as a×10ⁿ; Integration's error
+  reads in mm and its spectral radius axis takes in every point; Continuous systems names its length grip and draws
+  nothing at a free end; Frame builder's mechanism rows show dashes; Signals' window legend sits above its plot; and
+  a scroll area that holds more now shows its scroll bar faintly (#950)
+- Polish on the first pages: Single oscillator's Loop & loss follows this run's loop; Pendulums' readout writes
+  mgL sin θ as its free-body diagram does; Isolation's ζ label clears the other mount; Forcing's tuning box reads
+  "Harmonic on fₙ"; Bases' mode labels read over the orbit; 3D rigid body's labels step clear of each other; and a
+  small plot's tick numbers thin out instead of running together (#950)
+- Lines that had no name now have one: Isolation's floor trace, Integration's exact motion, Random's Miles line,
+  Shock's mode lines, Variability's tuned and Whitehead lines, Fatigue's ±RMS, Self-excited's theory and markers,
+  Vibro-acoustics' coincidence and drive, the root locus's markers and OMA's accelerometers. Frame builder's
+  shading has a key, and the spectrogram a color scale (#950)
+- Legends show a sample of each series, a stroke as it's drawn (solid, dashed, dotted) or its marker, where every
+  entry was a dot of its color. A plot whose page sets its range makes room for its legend too, and Substructuring's
+  Back expansion puts its keys above its short plots (#950)
+- A right pane's plots grow into the height its tab would leave empty, as the center's do, so a tall window shows bigger plots instead of a blank band (#950).
+- Bearings' free-body diagram calls the journal's own weight "journal weight" instead of "mg", which read like the rotor's (#950).
+- Model updating no longer says what's wrong with the model ("Against the structure: k3 × 1.3") before you update it: the note shows once an update has run (#950).
+- Polish across the app: no space before the full stop in "Builds on …."; Practice scrolls its list to the problem it asks; Continuous systems, Frame builder and Vibro-acoustics write their clock in ms below a second; a tick at a plot's right edge is no longer printed cut off; a free-body diagram's force that's only rounding reads 0 N; a long Thing to try no longer widens its pane (#950).
+- A Try it or Practice it in notes kept from an older version, naming a trial or problem the app no longer has, now says the app didn't know it, instead of "Opened in the app" with nothing opened (#950).
+- A notes heading's link is made of its words (`#how-an-oil-film-holds-a-journal`), not its place (`#section-2`), so a saved link still lands there after the notes change (#950).
+- The notes' search puts a word found whole first, then one starting a longer word ("mode" in "model"), and one inside a word last (#950).
+- In the notes, Tab stops at a symbol's first use in each section rather than at every use (1,411 stops over the notes, down from 3,420); every symbol still shows its popover under the pointer or a tap (#950).
+- In a small window (down to the 960 × 600 minimum) nothing is cut off: the middle pane scrolls, a right pane's wide table or plot scrolls across, and the side panes give the middle at least 320 px where they can (the Frame builder's was 180 px); Vibro-acoustics' σ tip draws "⟨v²⟩" instead of boxes (#950).
+- A group's heading (Oscillator, Drive, Things to try) is bold, so a group reads apart from its boxes; and the plots whose curves a page drew before showing them (the FRF matrix's Selected plot, Substructuring's, Modal coupling's, Simulation's mode shapes) keep them, so their legend moves off the data and their menu copies and holds them (#950).
+- When the app fails it leaves a report, `crash.txt` beside its settings, and on Windows, where there's no console, a dialog says so; a window that can't open says why (#950).
+- Every plot's right-click menu copies and holds all its curves: the 86 series and drawings that bypassed it (Continuous systems' time strip, whose CSV was empty, among them) now go through it, the Rotor measurements polar plots get the menu, and the Projector theme widens the bodies' lines as it does the plots' (#950).
+- Buttons, boxes, check boxes and combo boxes have a visible edge, at 3:1 or more against the panel in every theme,
+  where they barely showed before (#950).
+- The Keys window and the notes list only the app's keys, without "(the egui app)", and now name the builders'
+  Delete and Ctrl+Y (#950).
+- Every whole-number box (masses, blades, averages, a mode, a node) is now drawn and handled as the other number
+  boxes are: a framed field to type in, a drag on its label to step it, and its tooltip (#950).
+- Variability's Forced tab no longer stalls as the coupling changes: its amplification curve is worked out off the
+  frame, and only the last few are kept (#950).
+- The notes' notation tables and the glossary wrap their lists of symbols again, so they fit a narrow window rather
+  than scrolling sideways (#950 N3-1).
+- At a Size other than 100 %, the window opens again at the size it closed at, rather than smaller each run (by a
+  third at 150 %) (#950 U3-1).
+- Ctrl+Shift+Z redoes in the Frame and Rotor builders: it undid again, as Ctrl+Z's shortcut matched it too
+  (#950 U3-2).
+- A goal's *Try it*, in the first-visit strip or the notes, picks its Thing to try as *Things to try* does, so a
+  trial with a prediction asks it first once you've played, rather than giving the answer away (#950 C3-1).
+
 ## 0.5.0 (2026-12-28)
 
 Polish after the port (#950 B1–B7): the notes are exported and served by the app itself, with KaTeX throughout; F6 and F7 bring a pointer and ink for presenting; grips, the window and empty plots read better; a running page draws at most 60 times a second, and a large window's height goes to the plots.

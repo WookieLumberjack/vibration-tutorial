@@ -1,1 +1,0 @@
-- Every plot's right-click menu copies and holds all its curves: the 86 series and drawings that bypassed it (Continuous systems' time strip, whose CSV was empty, among them) now go through it, the Rotor measurements polar plots get the menu, and the Projector theme widens the bodies' lines as it does the plots' (#950).
