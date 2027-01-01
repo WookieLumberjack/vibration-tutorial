@@ -382,6 +382,26 @@ pub const PAGES: &[Built] = &[
     page!("active_control_page", control_page::ControlPage, control_problems),
 ];
 
+/// Page `attr`'s Things to try, by name in their order (its data's `trials`); none for a page not built.
+pub fn trial_names(attr: &str) -> &'static [String] {
+    static NAMES: std::sync::OnceLock<Vec<(&'static str, Vec<String>)>> = std::sync::OnceLock::new();
+    let names = NAMES.get_or_init(|| {
+        PAGES
+            .iter()
+            .map(|built| {
+                let data: serde_json::Value = serde_json::from_str(built.data).expect("a page's data is the export's");
+                let trials = data["trials"].as_array().into_iter().flatten();
+                let names = trials.map(|t| t["name"].as_str().expect("a trial's name").to_string());
+                (built.attr, names.collect())
+            })
+            .collect()
+    });
+    names
+        .iter()
+        .find(|(a, _)| *a == attr)
+        .map_or(&[], |(_, n)| n.as_slice())
+}
+
 /// The page `info` names, or a stand-in for one not built.
 pub fn make(info: &PageInfo) -> Box<dyn Page> {
     match PAGES.iter().find(|p| p.attr == info.attr) {

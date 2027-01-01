@@ -40,9 +40,14 @@ fn done(attrs: &[String], path: Option<&str>) -> Saved {
         .collect();
     Saved {
         seen: pages.iter().map(|p| p.attr.clone()).collect(),
-        tried: pages
+        trials_tried: pages
             .iter()
-            .map(|p| (p.attr.clone(), p.goals.iter().map(|g| g.trial).collect()))
+            .map(|p| {
+                (
+                    p.attr.clone(),
+                    p.goals.iter().map(|g| named(&p.attr, g.trial)).collect(),
+                )
+            })
             .collect(),
         solved: pages
             .iter()
@@ -163,4 +168,9 @@ fn the_path_followed_carries_to_the_next_run() {
     drop(h);
     let h = harness(Settings::at(file));
     assert_eq!(h.state().path(), Some("Testing"));
+}
+
+/// Page `attr`'s trial `n` (from 1, as a goal numbers it) by name, as the settings keep it.
+fn named(attr: &str, n: usize) -> String {
+    vib_app::page::trial_names(attr)[n - 1].clone()
 }

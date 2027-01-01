@@ -9,6 +9,8 @@
 //! - It's written whole, to a temporary file renamed over the old, so a crash mid-write leaves the last one.
 //! - `serve_notes` turns the notes server off by hand (`"serve_notes": false`): no control in the window sets it,
 //!   and the app keeps what the file says.
+//! - The trials tried are kept by name. A file from 0.5.0 or before kept them by number (`tried`): they're read
+//!   through `trial_names_then`, the lists as those versions numbered them, and written back by name.
 //! - `Settings::none()` keeps nothing: the tests' shells and the timing runs use it, so they never touch the
 //!   reader's file.
 //!
@@ -35,8 +37,13 @@ pub struct Saved {
     /// The problems solved: each page's attribute, its problems' keys.
     #[serde(default)]
     pub solved: BTreeMap<String, BTreeSet<String>>,
-    /// The Things to try tried: each page's attribute, its trials' numbers from 1 (as a goal names them).
+    /// The Things to try tried: each page's attribute, its trials' names (#1073 TST1), so a trial cut or moved
+    /// leaves the others' marks where they were.
     #[serde(default)]
+    pub trials_tried: BTreeMap<String, BTreeSet<String>>,
+    /// The Things to try tried as the app up to 0.5.0 kept them, by number from 1: read, never written
+    /// (`trial_name_then` names them).
+    #[serde(default, skip_serializing)]
     pub tried: BTreeMap<String, BTreeSet<usize>>,
     /// The groups whose recap has shown (once each, as the group is done), by name.
     #[serde(default)]
@@ -172,4 +179,30 @@ pub fn default_path() -> Option<PathBuf> {
         env("XDG_CONFIG_HOME").or_else(|| env("HOME").map(|home| home.join(".config")))
     }?;
     Some(base.join("vib-tutorial").join(FILE))
+}
+
+/// Page `attr`'s trial `n` (from 1) as the app up to 0.5.0 numbered it, for a file that kept the trials tried by
+/// number: the Simulation's twelve, before 0.6.0 cut three, and every other page's list as it is now (`now`), which
+/// 0.6.0 left as it was. None for a number past the list.
+pub fn trial_name_then(attr: &str, n: usize, now: &[String]) -> Option<String> {
+    const SIM_0_5: [&str; 12] = [
+        "Resonance building up",
+        "Proportional damping: mode 3 released",
+        "Non-proportional damping: mode 3 released",
+        "A complex mode, released",
+        "An overdamped pair (c1 = 200)",
+        "One damper, from nothing to rigid",
+        "A stiff damper between two masses",
+        "Friction: a straight-line decay",
+        "A chirp through the modes",
+        "Ground motion: isolation",
+        "Vibration absorber (undamped)",
+        "Tuned mass damper (Den Hartog)",
+    ];
+    let i = n.checked_sub(1)?;
+    if attr == "sim_page" {
+        SIM_0_5.get(i).map(|s| (*s).to_string())
+    } else {
+        now.get(i).cloned()
+    }
 }
