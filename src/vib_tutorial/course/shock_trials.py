@@ -74,8 +74,9 @@ TRIALS = (
         "Modes combined",
         "The building is a row of oscillators too: each mode one at its own <m>f</m> and <m>ζ</m>, driven by "
         "<m>Γ</m> times the table. Mode 1 carries 89 % of the mass. From the spectrum the base shear is 197 N by ABS, "
-        "186 by NRL, 154 by SRSS (CQC the same, the modes far apart); the run's is 135 N. Each mode's peak is its "
-        "largest, but they come at different moments, so even the root of the squares is over here.",
+        "186 by NRL, 154 by SRSS (CQC the same, the modes far apart); the run's is 135 N. Base shear is nearly all "
+        "mode 1, and the other modes' smaller peaks come at other moments, so even the root of the squares is over "
+        "here.",
         tab=TAB_BUILDING,
         predict=Prediction(
             "ABS adds every mode's peak base shear from the spectrum. Against the run's own base shear, what does "
@@ -370,13 +371,15 @@ def _srss_short(rng: np.random.Generator) -> Question:
         "The default chain on a base given a 10 g, 100 ms half-sine, its modes' peaks from the SRS combined by SRSS. "
         "Against the exact peak acceleration at the last mass, the SRSS comes out…",
         0,
-        "…short: 6.62 g against 9.14 g exactly, −28 %. A shock sets every mode off at once and they peak nearly "
-        "together, early; the SRSS assumes unrelated times. ABS gives 11.0 g, NRL 9.27 g.",
+        "…short: 6.62 g against 9.14 g exactly, −28 %. At the last mass modes 1 and 2 count about alike, and the "
+        "shock sets them off together, so their peaks add nearly in step; the SRSS assumes unrelated times. (The base "
+        "shear, nearly all mode 1, comes out the other way: which modes rule a response, and whether they peak "
+        "together there, decides.) ABS gives 11.0 g, NRL 9.27 g.",
         choices=("Short", "About right", "Over"),
         why=(
             "",
-            "SRSS assumes the modes peak at unrelated times. A shock sets them all off at once and they peak "
-            "nearly together, early, so it comes out short.",
+            "SRSS assumes the modes peak at unrelated times. At the last mass modes 1 and 2 count about alike, "
+            "and the shock sets them off together, so they peak nearly in step and it comes out short.",
             "That's ABS, which adds the peaks (11.0 g). SRSS, assuming unrelated times, falls short of a shock's "
             "peaks in step.",
         ),

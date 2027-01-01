@@ -120,7 +120,7 @@
       "springs": [],
       "dampers": [],
       "name": "Modes combined",
-      "note": "The building is a row of oscillators too: each mode one at its own <m>f</m> and <m>ζ</m>, driven by <m>Γ</m> times the table. Mode 1 carries 89 % of the mass. From the spectrum the base shear is 197 N by ABS, 186 by NRL, 154 by SRSS (CQC the same, the modes far apart); the run's is 135 N. Each mode's peak is its largest, but they come at different moments, so even the root of the squares is over here.",
+      "note": "The building is a row of oscillators too: each mode one at its own <m>f</m> and <m>ζ</m>, driven by <m>Γ</m> times the table. Mode 1 carries 89 % of the mass. From the spectrum the base shear is 197 N by ABS, 186 by NRL, 154 by SRSS (CQC the same, the modes far apart); the run's is 135 N. Base shear is nearly all mode 1, and the other modes' smaller peaks come at other moments, so even the root of the squares is over here.",
       "shape": "HALF_SINE",
       "quake": false,
       "peak": 10.0,

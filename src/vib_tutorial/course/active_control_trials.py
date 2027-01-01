@@ -48,11 +48,13 @@ TRIALS = (
     _trial(
         "Position instead",
         "The same loop feeding back <m>m<sub>4</sub></m>'s displacement, <m>u</m> = −<m>k<sub>p</sub>x<sub>4</sub></m> with "
-        "<m>k<sub>p</sub></m> = 400 N/m: a spring to the ground, not a damper. The modes move up (mode 1 from 1.105 to 1.968 Hz), "
-        "and their damping hardly changes (mode 1's 1.97 %): the force is in phase with the displacement, so over a "
-        "cycle it does no work. That's why vibration is damped by feeding back velocity.",
+        "<m>k<sub>p</sub></m> = 40 N/m: a spring to the ground, not a damper. The modes move up (mode 1 from 1.105 to 1.280 Hz), "
+        "and mode 1's damping ratio even falls a little (1.74 to 1.52 %), so it rings down about as slowly as before: "
+        "the force is in phase with the displacement, so over a cycle it does no work. That's why vibration is damped "
+        "by feeding back velocity. (Far stiffer, the spring reshapes the modes so the chain's own dampers work harder "
+        "in mode 1: try 400 N/m.)",
         law=POSITION,
-        gain=400.0,
+        gain=40.0,
         predict=Prediction(
             "The actuator at the tip pushes in proportion to the tip's displacement instead of its velocity. Tapped, "
             "how does the chain ring?",

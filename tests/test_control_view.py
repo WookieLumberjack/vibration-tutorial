@@ -159,9 +159,14 @@ def test_the_velocity_trials():
     assert round(open_[0][1], 2) == 1.74 and round(tip[0][1], 1) == 71.9
     says(t, "1.74 %", "71.9 %")
     t = trial("Position instead")
-    pos = zetas(UNIFORM, Controller(3, 3, 400.0, 0.0, v.POSITION))
-    assert round(pos[0][0], 3) == 1.968 and round(pos[0][1], 2) == 1.97
-    says(t, "1.105", "1.968 Hz", "1.97 %")
+    pos = zetas(UNIFORM, Controller(3, 3, 40.0, 0.0, v.POSITION))
+    assert round(pos[0][0], 3) == 1.280 and round(pos[0][1], 2) == 1.52
+    says(t, "1.105", "1.280 Hz", "1.74 to 1.52 %")
+    # about as slowly: mode 1's decay rate ζω hardly moves (at 400 N/m it doubles, as the note says)
+    decay = [z * f for f, z in (open_[0], pos[0])]
+    assert decay[1] == pytest.approx(decay[0], rel=0.02)
+    stiff = zetas(UNIFORM, Controller(3, 3, 400.0, 0.0, v.POSITION))
+    assert stiff[0][1] * stiff[0][0] > 1.9 * decay[0]
     t = trial("A high gain")
     high = zetas(UNIFORM, Controller(3, 3, 200.0))
     assert [round(f, 3) for f, _ in high] == [2.435, 4.499, 5.881]

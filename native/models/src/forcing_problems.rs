@@ -416,6 +416,15 @@ fn whole_periods(rng: &mut dyn Draw) -> Question<ForcingTrial> {
     })
 }
 
+/// The whole numbers of periods up to n, in words, for the ramp-spec solution (its time limit holds two or three).
+const WHOLE: [&str; 5] = [
+    "",
+    "one period",
+    "one or two periods",
+    "one, two or three periods",
+    "one to four periods",
+];
+
 fn ramp_spec(rng: &mut dyn Draw) -> Question<ForcingTrial> {
     let k = pick(rng, &[100.0, 400.0, 1000.0]);
     let tn = TWO_PI / k.sqrt();
@@ -467,11 +476,13 @@ fn ramp_spec(rng: &mut dyn Draw) -> Question<ForcingTrial> {
         ),
         format!(
             "The overshoot is |sin πr|/πr of the static, r the rise time in periods. Its envelope 1/πr would need r ≥ \
-             {}, far too slow; but it vanishes at every whole number of periods. T<sub>n</sub> = 2π/√{} = {} s: ramp \
-             over one, two or three periods ({} s for two), to within about ±{} s of it.",
+             {}, far too slow; but it vanishes at every whole number of periods. T<sub>n</sub> = 2π/√{} = {} s, so within \
+             {} s: ramp over {} ({} s for two), to within about ±{} s of it.",
             n3(100.0 / (most * PI)),
             sig(k),
             n3(tn),
+            number(longest, 2),
+            WHOLE[(longest / tn).floor() as usize],
             n3(design),
             number(2.0 * most / 100.0 * tn, 2)
         ),
@@ -785,13 +796,10 @@ fn speed_spec(rng: &mut dyn Draw) -> Question<ForcingTrial> {
             number(most, 2)
         ),
         format!(
-            "Each odd harmonic jf₀ must keep off f<sub>n</sub>. f₀ = f<sub>n</sub>/3 = {} Hz puts the 3rd on it. \
-             Below that the jumps come slowly and each one rings the mass (the 5th, 7th, … harmonics crowd round \
-             f<sub>n</sub>); above it the 3rd is past f<sub>n</sub>, and only the 1st matters, still below \
-             resonance. So anywhere from about 0.4f<sub>n</sub> up to {} Hz does: f<sub>n</sub>/2 = {} Hz, say, where \
-             a square wave has no harmonic at all.",
+            "Each odd harmonic jf₀ must keep off f<sub>n</sub>: f₀ = f<sub>n</sub>/3 = {} Hz puts the 3rd on it, \
+             f<sub>n</sub>/5 the 5th, and so on, each ringing the mass. f<sub>n</sub>/2 = {} Hz, say, puts none near \
+             it: a square wave has no even harmonics, and its 1st is still below resonance.",
             n3(fn_hz / 3.0),
-            n3(hi),
             n3(fn_hz / 2.0)
         ),
         at(rounded(fn_hz / 3.0, 3)),

@@ -98,10 +98,14 @@ against each other. Well above both, <m>T ≈ (1 + μ)/μr<sup>4</sup></m>: each
 transmissibility falls as <m>1/r⁴</m>, 80 dB a decade. The price is the upper resonance, which the running
 speed must clear as well as the lower, and a second mount's travel.</p>
 <p>On the page's machine, with <m>μ</m> = 0.5 and each stage sagging 5 mm, the resonances are at 5.23 and
-16.45 Hz. At the running speed, 25 Hz, the two stages pass 3.80 % of the force; one stage that sags as far, 10
-mm, passes 4.63 %, and the page's own 5 mm mounts 9.16 %. At 25 Hz the upper resonance is still near, and the
-gain is modest. At 100 Hz (a gear mesh, say) the two stages pass 0.023 % against the 10 mm mount's 0.56 %,
-24 times less: two stages are for the frequencies far above the running speed.</p>
+16.45 Hz. The numbers that follow are the page's, with its dampers (<m>ζ</m> = 0.05 in each stage), which the
+formula above leaves out. At the running speed, 25 Hz, the two stages pass 3.80 % of the force; one stage that
+sags as far, 10 mm, passes 4.63 %, and the page's own 5 mm mounts 9.16 %. At 25 Hz the upper resonance is still
+near, and the gain is modest. At 100 Hz (a gear mesh, say) the two stages pass 0.023 % against the 10 mm mount's
+0.56 %, 24 times less: two stages are for the frequencies far above the running speed. Undamped they would do
+better still: a viscous damper pushes through to the floor harder the faster it's worked, so far above its
+resonance a damped stage falls as <m>2ζ/r</m> rather than <m>1/r²</m>, and two of them as about
+<m>1/r²</m> rather than <m>1/r⁴</m>.</p>
 
 <h3><a name="inertia-block"></a>An inertia block</h3>
 <p>Bolting the machine to a heavy block and stiffening the mounts to keep the same sag leaves
@@ -194,7 +198,7 @@ once the speed's point has landed, and on the Floor force tab after the run up.<
 <li>Transmissibility is the same for force into the floor and motion from it; it falls below 1 only above <m>√2 f<sub>n</sub></m>, whatever the damping.</li>
 <li>A mount's <m>f<sub>n</sub></m> is set by its static deflection alone: <m>15.76/√δ<sub>mm</sub></m> Hz. Isolation needs a soft mount.</li>
 <li>Viscous damping lowers the resonant peak but worsens isolation far above it; a relaxation mount, or a rubber's hysteretic loss, gets the first without most of the second.</li>
-<li>Two stages fall as <m>1/r⁴</m>; an inertia block steadies the machine but doesn't change the transmissibility.</li>
+<li>Two undamped stages fall as <m>1/r⁴</m>, their viscous dampers costing some of that high up; an inertia block steadies the machine but doesn't change the transmissibility.</li>
 <li>Real mounts are stiffer than their sag says, resonate themselves high up, and isolate only from a floor stiffer than they are.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>

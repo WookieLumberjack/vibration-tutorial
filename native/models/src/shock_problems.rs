@@ -439,14 +439,16 @@ fn srss_short(_rng: &mut dyn Draw) -> Question<ShockState> {
          Against the exact peak acceleration at the last mass, the SRSS comes out…"
             .into(),
         0,
-        "…short: 6.62 g against 9.14 g exactly, −28 %. A shock sets every mode off at once and they peak nearly \
-         together, early; the SRSS assumes unrelated times. ABS gives 11.0 g, NRL 9.27 g."
+        "…short: 6.62 g against 9.14 g exactly, −28 %. At the last mass modes 1 and 2 count about alike, and the \
+         shock sets them off together, so their peaks add nearly in step; the SRSS assumes unrelated times. (The base \
+         shear, nearly all mode 1, comes out the other way: which modes rule a response, and whether they peak \
+         together there, decides.) ABS gives 11.0 g, NRL 9.27 g."
             .into(),
         &strings(&["Short", "About right", "Over"]),
         &[
             "",
-            "SRSS assumes the modes peak at unrelated times. A shock sets them all off at once and they peak nearly \
-             together, early, so it comes out short.",
+            "SRSS assumes the modes peak at unrelated times. At the last mass modes 1 and 2 count about alike, and \
+             the shock sets them off together, so they peak nearly in step and it comes out short.",
             "That's ABS, which adds the peaks (11.0 g). SRSS, assuming unrelated times, falls short of a shock's peaks \
              in step.",
         ],

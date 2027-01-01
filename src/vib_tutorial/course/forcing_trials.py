@@ -356,6 +356,10 @@ def _whole_periods(rng: np.random.Generator) -> Question:
     )
 
 
+# The whole numbers of periods up to n, in words, for the ramp-spec solution (its time limit holds two or three).
+_WHOLE = ("", "one period", "one or two periods", "one, two or three periods", "one to four periods")
+
+
 def _ramp_spec(rng: np.random.Generator) -> Question:
     k = pick(rng, (100, 400, 1000))
     tn = TWO_PI / math.sqrt(k)
@@ -387,8 +391,9 @@ def _ramp_spec(rng: np.random.Generator) -> Question:
         0,
         f"The overshoot is |sin πr|/πr of the static, r the rise time in periods. Its envelope 1/πr would need "
         f"r ≥ {number(100 / (most * math.pi))}, far too slow; but it vanishes at every whole number of periods. "
-        f"T<sub>n</sub> = 2π/√{sig(k, 6)} = {number(tn)} s: ramp over one, two or three periods ({number(design)} s for "
-        f"two), to within about ±{number(2 * most / 100 * tn, 2)} s of it.",
+        f"T<sub>n</sub> = 2π/√{sig(k, 6)} = {number(tn)} s, so within {number(longest, 2)} s: ramp over "
+        f"{_WHOLE[math.floor(longest / tn)]} ({number(design)} s for two), to within about "
+        f"±{number(2 * most / 100 * tn, 2)} s of it.",
         setup=dict(
             start=APPLY, kind=PulseKind.RAMP, amplitude=force, duration=rounded(0.5 * tn, 4), stiffness=k, damping=0.0
         ),
@@ -638,11 +643,10 @@ def _speed_spec(rng: np.random.Generator) -> Question:
         f"a 1 kg mass on 400 N/m with c = {number(c)} N·s/m (f<sub>n</sub> = {number(fn)} Hz). Pick a speed where "
         f"the mass's steady swing stays within ±{number(most, 2)} mm.",
         0,
-        f"Each odd harmonic jf₀ must keep off f<sub>n</sub>. f₀ = f<sub>n</sub>/3 = {number(fn / 3)} Hz puts the 3rd "
-        "on it. Below that the jumps come slowly and each one rings the mass (the 5th, 7th, … harmonics crowd "
-        "round f<sub>n</sub>); above it the 3rd is past f<sub>n</sub>, and only the 1st matters, still below "
-        f"resonance. So anywhere from about 0.4f<sub>n</sub> up to {number(hi)} Hz does: f<sub>n</sub>/2 = "
-        f"{number(fn / 2)} Hz, say, where a square wave has no harmonic at all.",
+        f"Each odd harmonic jf₀ must keep off f<sub>n</sub>: f₀ = f<sub>n</sub>/3 = {number(fn / 3)} Hz puts the 3rd "
+        "on it, f<sub>n</sub>/5 the 5th, and so on, each ringing the mass. f<sub>n</sub>/2 = "
+        f"{number(fn / 2)} Hz, say, puts none near it: a square wave has no even harmonics, and its 1st is still "
+        "below resonance.",
         setup=dict(start=WAVE, wave_amplitude=float(F), freq_hz=rounded(fn / 3), damping=c, harmonics=9, tab=TAB_HARM),
         goal=goal,
         design=dict(start=WAVE, wave_amplitude=float(F), freq_hz=design, damping=c, harmonics=9, tab=TAB_HARM),
