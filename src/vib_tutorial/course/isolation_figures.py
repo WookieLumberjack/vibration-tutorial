@@ -111,4 +111,39 @@ def mounts_svg() -> str:
     return fig.svg(360, 200, "".join(parts))
 
 
-FIGURES = {"fig:two-ways": two_ways_svg, "fig:mounts": mounts_svg}
+def surge_svg() -> str:
+    """The machine on a coil spring of mass m_s, and the spring's motion along its height in the mount's own mode
+    (straight, the machine moving most) and in the first surge (half a sine, the machine nearly still)."""
+    import math
+
+    fg, muted, mass = colors.foreground, colors.muted, colors.mass[0]
+    top, floor_y = 52.0, 170.0
+    cx = 70.0
+    parts = [
+        _block(cx, 14, 80, top - 14, "M"),
+        fig.upright(cx, top, floor_y, _spring(fg, coils=9)),
+        fig.math_label(cx + 24, 116, "k, m<sub>s</sub>", fg, "start"),
+        fig.floor(cx - 55, cx + 55, floor_y, muted),
+    ]
+
+    def plot(x0: float, label: str, shape: Callable[[float], float]) -> list[str]:
+        """Height up the spring (floor to machine) against its motion, the rest line dashed."""
+        out = [
+            fig.line(x0, floor_y, x0, top, muted, 1.0, dash="4 3"),
+            fig.line(x0 - 8, floor_y, x0 + 60, floor_y, muted, 1.0),
+        ]
+        pts = [(x0 + 50 * shape(h / 40), floor_y - (floor_y - top) * h / 40) for h in range(41)]
+        out += [fig.curve(pts, mass, 2.0), fig.text(x0 + 22, floor_y + 18, label, muted)]
+        return out
+
+    parts += plot(175, "mount mode", lambda h: h)
+    parts += plot(275, "first surge", lambda h: math.sin(math.pi * h) + 0.06 * h)
+    parts += [
+        fig.text(175 + 28, 34, "machine moves", muted, size=12),
+        fig.text(275 + 28, 34, "machine still", muted, size=12),
+        fig.math_label(345, 116, "u", fg, "start"),
+    ]
+    return fig.svg(360, 200, "".join(parts))
+
+
+FIGURES = {"fig:two-ways": two_ways_svg, "fig:mounts": mounts_svg, "fig:surge": surge_svg}
