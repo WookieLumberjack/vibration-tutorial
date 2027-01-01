@@ -3401,6 +3401,15 @@ SYMBOLS = (
         "galerkin",
     ),
     Symbol(
+        "rho_inf",
+        "ρ<sub>∞</sub>",
+        "a scheme's spectral radius for a mode far too fast for its step, ωΔt → ∞: how hard it damps what it can't "
+        "resolve",
+        "–",
+        "integration_page",
+        "newmark",
+    ),
+    Symbol(
         "two_stage",
         "k<sub>2</sub>, x<sub>1</sub>, x<sub>2</sub>, μ",
         "two stages' lower mounts (the upper are k); the machine's and the intermediate mass's motions; the "

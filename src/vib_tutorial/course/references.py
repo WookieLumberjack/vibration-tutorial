@@ -492,6 +492,19 @@ REFERENCES = (
         "",
     ),
     Reference(
+        "chung-hulbert-1993",
+        "Chung and Hulbert 1993",
+        "J. Chung and G. M. Hulbert, A time integration algorithm for structural dynamics with improved numerical "
+        "dissipation: the generalized-α method, <i>Journal of Applied Mechanics</i> 60(2), 371–375, 1993",
+        "",
+    ),
+    Reference(
+        "hairer",
+        "Hairer, Lubich and Wanner 2006",
+        "E. Hairer, C. Lubich and G. Wanner, <i>Geometric Numerical Integration</i>, 2nd edition, Springer, 2006",
+        "symplectic schemes and why they keep energy over long runs",
+    ),
+    Reference(
         "hht",
         "Hilber, Hughes and Taylor 1977",
         "H. M. Hilber, T. J. R. Hughes and R. L. Taylor, Improved numerical dissipation for time integration "

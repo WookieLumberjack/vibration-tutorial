@@ -88,6 +88,16 @@ and <m>α</m> from −1/3 to 0. It is still second order and unconditionally sta
 <m>ωΔt</m>. It removes the unresolved high modes' noise and barely touches the low ones: the default in many
 finite-element codes.</li>
 </ul>
+<p>How much HHT-α damps is set by one number, its spectral radius for a mode far too fast for the step
+(<m>ωΔt → ∞</m>):</p>
+<eq>\rho_\infty = \frac{1 + \alpha}{1 - \alpha}</eq>
+<p>At the page's <m>α</m> = −0.1, <m>ρ<sub>∞</sub></m> = 0.818: a mode much faster than the step loses nearly a
+fifth of its swing each step, and is gone in a few dozen. At <m>α</m> = −1/3, 0.5. A mode resolved well is
+hardly touched: at ten steps a period, <m>α</m> = −0.1 gives <m>ζ̄</m> = 0.21 %, and a mode stepped once a
+period gets 6.1 %. Codes often ask for <m>ρ<sub>∞</sub></m> and work <m>α</m> out, <m>α = (ρ<sub>∞</sub> −
+1)/(ρ<sub>∞</sub> + 1)</m>. The <b>generalized-α</b> method <cite>chung-hulbert-1993</cite> takes the same idea one
+step on: it shifts the inertia forces as well as the stiffness, with the parameters chosen from
+<m>ρ<sub>∞</sub></m> so that, for a given <m>ρ<sub>∞</sub></m>, the low modes are damped least.</p>
 
 <h3><a name="rk4"></a>Runge–Kutta</h3>
 <p>Classical RK4 (<cite>runge</cite>, <cite>kutta</cite>) on the first-order form <m>ż = Az + Bf</m> is fourth order.
@@ -114,6 +124,45 @@ period and amplitude at any <m>Δt</m>, for any stiffness (<m>ρ = e<sup>−ζω
 Its only error is in the force between samples, which is second order in <m>Δt</m>. It needs the matrix
 exponential, which is cheap for small models: big nonlinear codes, whose matrices change every step, still use
 Newmark or central difference.</p>
+
+<h3><a name="energy"></a>Energy over a long run</h3>
+<p>Over one period these errors are small; over thousands they decide what a run is worth. Let the page's
+oscillator run 1000 periods at ten steps a period and watch its energy, <m>½mẋ<sup>2</sup> + ½kx<sup>2</sup></m>,
+against the start's:</p>
+<ul>
+<li><b>Average acceleration</b> keeps it exactly: <m>ρ = 1</m>, and for a linear model the trapezoidal rule
+conserves the energy step by step. The phase error grows, the amplitude never does.</li>
+<li><b>Central difference</b> swings it between 1 and 0.901 each period, <m>1 − (ωΔt)<sup>2</sup>/4</m>, and it
+never drifts: after 1000 periods the swing is the same. The scheme is <b>symplectic</b> <cite>hairer</cite>: it
+keeps a nearby energy exactly (for a spring,
+<m>½m((x<sub>n+1</sub> − x<sub>n</sub>)/Δt)<sup>2</sup> + ½kx<sub>n</sub>x<sub>n+1</sub></m>), and so the true
+energy can only wobble round it. That holds for a nonlinear spring too, which is why molecular dynamics and
+orbit codes step this way (as the Verlet or leapfrog scheme) for millions of steps.</li>
+<li><b>RK4</b> drains it by <m>ρ<sup>2</sup></m> a step: 0.922 of it is left after 10 periods, 0.44 after 100,
+and 0.0003 after 1000. Accurate in phase, it damps a long free run away.</li>
+<li><b>HHT-α</b>, at <m>α</m> = −0.1, leaves 0.774 after 10 periods and 0.078 after 100: on purpose, as a
+resolved mode should be stepped at 20 or more a period, where it damps far less.</li>
+</ul>
+<p>For a forced, damped structure over a few seconds none of this matters: the damping sets the amplitude. For a
+free run that must keep its energy (a satellite's slosh, a lightly damped rotor coasting down, a planet) it
+matters most, and the choice is a symplectic scheme or an energy-conserving one.</p>
+
+<h3><a name="choosing"></a>Choosing the step</h3>
+<p>Three limits set <m>Δt</m>, and the smallest wins.</p>
+<ul>
+<li><b>Stability</b>, for an explicit scheme: the <i>highest</i> mode in the model must be inside the limit,
+<m>Δt ≤ T<sub>min</sub>/π</m> for central difference (0.318 of its period), <m>0.450T<sub>min</sub></m> for
+RK4; codes take 0.8 to 0.9 of it to allow for a mesh's stiffest element. An implicit scheme has no such limit.</li>
+<li><b>Accuracy</b>, for the modes that matter: the period error grows as <m>(ωΔt)<sup>2</sup></m>. For 1 %,
+central difference needs about 13 steps a period, average acceleration 18, HHT-α at −0.1 20, and RK4 5. Twenty
+steps a period of the highest mode of interest is the usual rule; the modes above it an implicit scheme may step
+badly, and HHT-α damps them.</li>
+<li><b>The load</b>: the step must follow the force. A pulse needs ten or more steps across its rise, and a
+sine ten or more a period, whatever the structure's modes.</li>
+</ul>
+<p>A crash or blast code is explicit and limited by stability: millions of tiny steps, each cheap. A seismic or
+machinery code is implicit and limited by accuracy: far fewer, larger steps, each a linear solve. Halving
+<m>Δt</m> and seeing whether the answer moves is the check either way.</p>
 
 <h3><a name="worked-example"></a>Worked example</h3>
 <p>The page opens on 1 kg on 400 N/m, undamped, let go from 10 mm: <m>ω</m> = 20 rad/s (3.18 Hz),
@@ -153,5 +202,5 @@ under the schemes).</p>
 <li>For a linear model the FOH update is exact at any step, apart from the force between samples.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>m x f matrices identity state omega_T dt_n amp_eig fit_pq num_err newmark foh_B zeta</notation>
+<notation>m x f matrices identity state omega_T dt_n amp_eig fit_pq num_err newmark rho_inf foh_B zeta</notation>
 <reading>hughes geradin-rixen</reading>
