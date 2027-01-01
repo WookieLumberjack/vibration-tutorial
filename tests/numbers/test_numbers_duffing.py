@@ -157,3 +157,53 @@ def test_duffing_live_numbers():
     assert pumped is not None and pumped.grows
     assert pumped.rate == pytest.approx(quoted("duffing", "0.0497"), abs=0.00005)
     assert landed is not None and 1e3 * landed.amplitude == pytest.approx(quoted("duffing", "27.4"), abs=0.05)
+
+
+def test_duffing_perturbation_methods():
+    """Perturbation methods: Lindstedt–Poincaré's backbone to first and second order, harmonic balance's and the
+    exact free swing's (its period by quadrature, its 3X by a Fourier sum over one period), at 20 and 50 mm."""
+    from scipy.integrate import quad, solve_ivp
+
+    from vib_tutorial.core import duffing as d
+
+    osc = d.PRESETS[0].osc
+    m, k, k3 = osc.mass, osc.stiffness, osc.cubic
+    fn = osc.natural_hz
+
+    def exact(a: float) -> tuple[float, float]:
+        """The free swing of largest displacement a: its frequency, Hz, and its 3X, m."""
+
+        def v(x: float) -> float:
+            return 0.5 * k * x * x + 0.25 * k3 * x**4
+
+        period = 4 * quad(lambda u: a * math.cos(u) / math.sqrt(2 / m * (v(a) - v(a * math.sin(u)))), 0, math.pi / 2)[0]
+        swing = solve_ivp(
+            lambda t, y: [y[1], -(k * y[0] + k3 * y[0] ** 3) / m],
+            [0, period],
+            [a, 0],
+            rtol=1e-11,
+            atol=1e-14,
+            dense_output=True,
+        )
+        t = np.linspace(0, period, 4001)[:-1]
+        return 1 / period, float(2 * np.mean(swing.sol(t)[0] * np.cos(6 * np.pi * t / period)))
+
+    assert k3 * 0.02**2 / k == pytest.approx(quoted("duffing", "0.1"))
+    assert k3 * 0.05**2 / k == pytest.approx(quoted("duffing", "0.625"))
+    for a in (0.02, 0.05):
+        e = k3 * a * a / k
+        first, second = fn * (1 + 3 / 8 * e), fn * (1 + 3 / 8 * e - 21 / 256 * e * e)
+        balance = float(osc.backbone_hz(a))
+        f, three = exact(a)
+        if a == 0.02:
+            assert round(f, 2) == round(first, 2) == round(second, 2) == round(balance, 2) == quoted("duffing", "3.30")
+            assert max(abs(x / f - 1) for x in (first, second, balance)) < quoted("duffing", "0.1 %") / 100
+        else:
+            assert (round(first, 2), round(second, 2), round(f, 2)) == (
+                quoted("duffing", "3.93"),
+                quoted("duffing", "3.83"),
+                quoted("duffing", "3.85"),
+            )
+            assert round(balance, 2) == 3.86 and abs(balance - f) < min(abs(first - f), abs(second - f))
+            assert round(1e3 * k3 * a**3 / (32 * k), 2) == quoted("duffing", "0.98")
+            assert round(1e3 * three, 2) == quoted("duffing", "0.67")

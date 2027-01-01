@@ -85,6 +85,38 @@ resonances, where 3<m>Ω</m> (or 2<m>Ω</m>, with a static offset) meets the nat
 near a third of it; <b>subharmonic</b> ones, with <m>Ω</m> near three times it, where the mass swings at
 <m>Ω</m>/3; and <b>chaos</b>.</p>
 
+<h3><a name="perturbation"></a>Perturbation methods: Lindstedt–Poincaré and multiple scales</h3>
+<p>Harmonic balance guesses the answer's form. A <b>perturbation method</b> builds it in powers of a small
+parameter instead, here the cubic's share of the spring at the swing, <m>ε = k<sub>3</sub>a²/k</m>. Each
+power's equation is linear, solved by hand, and the method says which harmonics appear and how large
+<cite>nayfeh-mook</cite>.</p>
+<p><b>Lindstedt–Poincaré</b>, for the free swing. Expanding the motion alone, <m>x = x<sub>0</sub> +
+εx<sub>1</sub> + …</m>, goes wrong: the cubic drives <m>x<sub>1</sub></m> at its own natural frequency, and the
+term grows as <m>t</m> sin <m>ω<sub>n</sub>t</m>, a <i>secular</i> term that no small correction can have. The
+trouble is that the frequency itself depends on <m>ε</m>. So expand the frequency <m>ω</m> too, in powers of
+<m>ε</m>, write the motion in <m>τ = ωt</m>, and choose each power's coefficient to cancel the secular term at
+its order. To first order</p>
+<eq>x \approx a\cos\tau + \frac{k_3a^3}{32k}\,(\cos 3\tau - \cos\tau), \qquad \omega \approx \omega_n\Bigl(1 + \tfrac{3}{8}\varepsilon - \tfrac{21}{256}\varepsilon^2\Bigr)</eq>
+<p>with <m>a</m> the largest swing, the second order's term included. Harmonic balance's backbone,
+<m>ω<sub>n</sub>√(1 + 3ε/4)</m>, is <m>ω<sub>n</sub>(1 + 3ε/8)</m> to first order: the same. The series also gives the swing's 3X,
+<m>k<sub>3</sub>a³/32k</m>, which a single harmonic leaves out.</p>
+<p>How far it goes: on the page's spring, at 20 mm (<m>ε</m> = 0.1) every method gives 3.30 Hz, within 0.1 %
+of the exact period's frequency. At 50 mm <m>ε</m> = 0.625, no longer small: the first order says 3.93 Hz and
+the second 3.83, either side of the exact 3.85, while harmonic balance's 3.86 is closer than both. The 3X it
+predicts is 0.98 mm, against the exact swing's 0.67 mm. A perturbation series is sharpest where the
+nonlinearity is weak, and it tells what the next harmonic is; harmonic balance, with no small parameter, holds up
+further.</p>
+<p><b>Multiple scales</b>, for the driven, damped swing. Let the amplitude and lag drift slowly,
+<m>x = a(t) cos(φ − θ(t))</m>, on a time scale set by the damping and the nonlinearity, slow beside a cycle.
+Averaging each cycle's forces on that slow scale (the first order of the method of multiple scales, which
+averaging also gives) leaves the <b>slow flow</b>:</p>
+<eq>\dot a = -\frac{c}{2m}\,a + \frac{F\sin\theta}{2m\Omega}, \qquad a\dot\theta = \frac{F\cos\theta - \bigl(\kappa(a) - m\Omega^2\bigr)a}{2m\Omega}</eq>
+<p>Its fixed points, <m>ȧ</m> = <m>θ̇</m> = 0, are harmonic balance's two equations, so the steady curve is the
+same. What it adds is the motion between: how a swing settles onto a branch, at the rate <m>c</m>/2<m>m</m> away
+from the folds, and whether a branch is stable at all. On the middle branch the slow flow's fixed point is a
+saddle; at a fold one of its rates passes through zero, which is the critical slowing down of <a
+href="#jump">The jump</a>.</p>
+
 <h3><a name="describing"></a>Other force laws</h3>
 <p>Harmonic balance isn't tied to the cubic. Any spring or damper whose force follows the motion can be replaced
 by its first harmonic over a swing of amplitude <m>a</m>, its <b>describing function</b>
@@ -225,5 +257,5 @@ change, never smoothed over). The chart's multipliers come from a Runge–Kutta 
 <li>A spring pumped near twice its natural frequency is unstable at rest once the pump beats the damping (μ &gt; 4ζ); its swing grows at half the pump's frequency until the nonlinearity detunes it.</li>
 </takeaways>
 <h3><a name="notation"></a>Notation</h3>
-<notation>m x f omega_n zeta Omega k_3 duffing friction gap H_jk mu floquet</notation>
+<notation>m x f omega_n zeta Omega k_3 duffing perturbation friction gap H_jk mu floquet</notation>
 <reading>kovacic-brennan nayfeh-mook worden-tomlinson</reading>

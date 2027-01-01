@@ -338,6 +338,19 @@ REFERENCES = (
         "",
     ),
     Reference(
+        "galerkin-1915",
+        "Galerkin 1915",
+        "B. G. Galerkin, Rods and plates: series in some questions of elastic equilibrium of rods and plates, "
+        "<i>Vestnik Inzhenerov i Tekhnikov</i> 19, 897–908, 1915 (in Russian)",
+        "",
+    ),
+    Reference(
+        "meirovitch-1997",
+        "Meirovitch 1997",
+        "L. Meirovitch, <i>Principles and Techniques of Vibrations</i>, Prentice Hall, 1997",
+        "continuous systems and their approximations, Ritz and Galerkin, state space and modal analysis, rigorously",
+    ),
+    Reference(
         "poincare",
         "Poincaré 1890",
         "H. Poincaré, Sur les équations aux dérivées partielles de la physique mathématique, <i>American Journal "
