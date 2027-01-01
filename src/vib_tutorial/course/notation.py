@@ -3373,6 +3373,15 @@ SYMBOLS = (
         "worked-example",
     ),
     Symbol(
+        "perturbation",
+        "ε, τ, ω",
+        "the cubic's share of the spring at the swing, k<sub>3</sub>a²/k, the perturbation's small parameter; the "
+        "time scaled by the swing's frequency, ωt; the free swing's frequency",
+        "–, –, rad/s",
+        "duffing_page",
+        "perturbation",
+    ),
+    Symbol(
         "transfer_matrix",
         "z<sub>i</sub>, M<sub>s</sub>, V<sub>s</sub>, l, F<sub>i</sub>, P<sub>i</sub>, Δ(ω)",
         "the state at station i, [w, θ, M<sub>s</sub>, V<sub>s</sub>]; the shaft's bending moment and shear force; a "
