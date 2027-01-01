@@ -283,6 +283,7 @@ deflection under a unit force at one boundary DOF, less what the kept modes carr
 stiffness-orthogonal to the kept modes: <m>Φ<sub>k</sub><sup>T</sup>KG<sub>d</sub></m> = 0.</p>
 
 <h4>Making the boundary physical again</h4>
+<derivation summary="From interface forces back to boundary displacements: T and the reduced stiffness">
 <p>Forces are awkward coordinates for joining components. The boundary rows of the equation above
 give <m>x<sub>b</sub> = Φ<sub>bk</sub>q + G<sub>bb</sub>f<sub>b</sub></m>, so <m>f<sub>b</sub> =
 G<sub>bb</sub><sup>−1</sup>(x<sub>b</sub> − Φ<sub>bk</sub>q)</m>. Substituting back:</p>
@@ -294,6 +295,7 @@ assembly works: shared <m>x<sub>b</sub></m>, entries added. (This form is Craig 
 <eq>\hat K = \begin{bmatrix} \Lambda_k + \Phi_{bk}^{\mathsf{T}} G_{bb}^{-1} \Phi_{bk} & -\Phi_{bk}^{\mathsf{T}} G_{bb}^{-1} \\ -G_{bb}^{-1} \Phi_{bk} & G_{bb}^{-1} \end{bmatrix}</eq>
 <p><m>G<sub>bb</sub><sup>−1</sup></m> is the residual stiffness seen from the boundary: a spring
 from each boundary DOF to the modal motion.</p>
+</derivation>
 
 <h4>MacNeal and Rubin</h4>
 <ul>

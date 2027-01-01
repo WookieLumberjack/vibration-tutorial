@@ -272,8 +272,10 @@ Campbell tab's theory, at 6000 rpm, gives the same two.</p>
 
 <h3><a name="lagrange"></a>The same from Lagrange's equations</h3>
 <p>Lagrange's equations <cite>lagrange</cite> (see <a href="page:deriving_page#lagrange">the Deriving the equations page</a>) reach
-the same equations from energies. They also show where the skew symmetry comes from. To second order in
-the tilts, the disk's kinetic energy is</p>
+the same equations from energies. They also show where the skew symmetry comes from: <m>G</m> comes from a
+term in the kinetic energy linear in the velocities, so it is skew and never does work.</p>
+<derivation summary="Lagrange's equations, term by term">
+<p>To second order in the tilts, the disk's kinetic energy is</p>
 <eq>T_k = \tfrac12 m(\dot x^2 + \dot y^2) + \tfrac12 I_d(\dot\theta_x^2 + \dot\theta_y^2)</eq>
 <eq>+\ \tfrac12 I_p\Omega^2 + I_p\Omega\,\dot\theta_x\theta_y</eq>
 <p>The last term is the spin's: with the axis tilted, the disk's rate of turning about its own axis picks up
@@ -292,6 +294,7 @@ matrix, gives <m>D<sub>v</sub>q̇</m> from the first part of Lagrange's equation
 linear in the velocities, and since <m>q̇<sup>T</sup>Gq̇</m> = 0 for any skew <m>G</m>, it never does
 work. Here <m>D<sub>v</sub></m> holds <m>I<sub>p</sub>Ω</m> in the <m>θ<sub>x</sub></m> row and the
 <m>θ<sub>y</sub></m> column, and nothing else.</p>
+</derivation>
 
 <h3><a name="assembly"></a>Building M, C, G, K and H</h3>
 <p>The rotor's equations are</p>
@@ -300,6 +303,7 @@ work. Here <m>D<sub>v</sub></m> holds <m>I<sub>p</sub>Ω</m> in the <m>θ<sub>x<
 <m>x<sub>B</sub></m>, <m>y<sub>A</sub></m>, <m>y<sub>D</sub></m>, <m>θ<sub>y</sub></m>,
 <m>y<sub>B</sub></m>]: the x plane, then the y plane. Each matrix collects what each part of the rotor
 adds to it.</p>
+<derivation summary="What each part of the rotor adds, and the shaft's K on the defaults">
 <ul>
 <li><b><m>M</m></b>: the disk's <m>m</m> on <m>x<sub>D</sub></m> and <m>y<sub>D</sub></m> and its
 <m>I<sub>d</sub></m> on <m>θ<sub>x</sub></m> and <m>θ<sub>y</sub></m>, and each journal's 0.1 kg on its two
@@ -326,6 +330,7 @@ the <a href="page:stability_page#cross-coupling">Rotor stability page</a>, next,
 <p>Its middle entry is part 1's <m>k<sub>s</sub> = 48EI/L³</m>, and its <m>θ<sub>x</sub></m> entry the
 <m>k<sub>θ</sub> = 12EI/L</m> above. It takes no force to move the shaft rigidly: a rigid shift,
 [1, 1, 0, 1], times each row adds up to zero.</p>
+</derivation>
 <p><b>What each does to the energy.</b></p>
 <derivation summary="The energy balance: multiply by q̇ᵀ">
 <p>Split <m>K</m> into its symmetric part <m>K<sub>sym</sub></m> and its
@@ -348,6 +353,7 @@ three things are added for a shaft that spins.</p>
 <tr><td align='center'><img src="fig:shaft-element"></td></tr>
 <tr><td><i>A shaft element of length L<sub>e</sub> in the x–z plane: each node's deflection w and slope θ = dw/dz. In the y–z plane it is the same with y and θ<sub>y</sub>, so the element has eight DOFs.</i></td></tr>
 </table>
+<derivation summary="The rotating beam element: shape, mass, rotary inertia, gyroscopics and shear">
 <p><b>The shape, stiffness and mass.</b> Between its nodes the element bends as a cubic set by its four end
 DOFs, <m>w = N<sub>1</sub>w<sub>1</sub> + N<sub>2</sub>θ<sub>1</sub> + N<sub>3</sub>w<sub>2</sub> +
 N<sub>4</sub>θ<sub>2</sub></m>, with <m>N<sub>1</sub></m> to <m>N<sub>4</sub></m> the Hermite cubics in
@@ -389,6 +395,7 @@ uses Timoshenko's, which matter for short, thick sections like a turbine's.</p>
 neighbors share a node, and each <m>G<sub>e</sub></m> goes into the blocks between the planes. The disk
 and the supports add their own terms at their nodes. A shaft with mass is reduced to the stations and its
 own lowest modes before any of this is solved (see <a href="#computes">How the page computes it</a>).</p>
+</derivation>
 <p><b>On the defaults, with the shaft's mass.</b> Cut into 8 elements, the shaft has elements of
 <m>L<sub>e</sub></m> = 62.5 mm, so <m>12EI/L<sub>e</sub>³</m> = 4.83 MN/m. Its mass per length is
 0.6165 kg/m. For a rigid shift, [1, 0, 1, 0], <m>m<sub>t</sub></m> gives the element's mass, 0.0385 kg,

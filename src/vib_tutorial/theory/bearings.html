@@ -139,6 +139,7 @@ force can reach <m>k<sub>i</sub>i<sub>0</sub> = k<sub>m</sub>h<sub>0</sub></m>, 
 runs out: that is the bearing's load capacity. The page's bearing (<m>h<sub>0</sub></m> = 1 mm,
 <m>i<sub>0</sub></m> = 1 A, <m>A<sub>p</sub></m> = 400 mm², <m>N<sub>c</sub></m> = 200) has
 <m>k<sub>m</sub></m> = 20.1 kN/m, <m>k<sub>i</sub></m> = 20.1 N/A and a capacity of 20.1 N.</p>
+<derivation summary="The controller, and the stiffness and damping it gives">
 <p>A sensor reads <m>x</m>, and a controller sets <m>i<sub>c</sub> = −G<sub>c</sub>(s)x</m> through a power
 amplifier:</p>
 <eq>G_c(s) = \frac{k_p + k_I/s + k_d s/(1 + s/\omega_{lp})}{1 + s/\omega_a}</eq>
@@ -152,7 +153,8 @@ derivative gives <m>k<sub>i</sub>k<sub>d</sub></m> = 101 N·s/m of damping. The 
 infinite at 0 Hz: under a steady load the current keeps growing until the journal is back at the center.
 Holding the journal's 5.9 N takes 0.29 A; without the integral, the proportional gain holds it 117 µm
 low.</p>
-<p>So the bearing's stiffness and damping are not constants but depend on the frequency. At <m>ω</m>,
+</derivation>
+<p>The bearing's stiffness and damping, <m>K<sub>mb</sub></m>, are not constants but depend on the frequency. At <m>ω</m>,
 <m>K<sub>mb</sub>(iω) = k<sub>mb</sub> + iωc<sub>mb</sub></m>: the spring and damper that would push the same.
 At 100 Hz the page's bearing is a spring of 58.8 kN/m and a damper of 85.9 N·s/m. Where the controller leads
 the motion, <m>c<sub>mb</sub></m> &gt; 0. The integral lags it at low frequency, and the derivative's filter and
