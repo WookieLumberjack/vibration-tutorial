@@ -1,1 +1,0 @@
-- When the app fails it leaves a report, `crash.txt` beside its settings, and on Windows, where there's no console, a dialog says so; a window that can't open says why (#950).

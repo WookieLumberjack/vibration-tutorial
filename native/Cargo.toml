@@ -22,7 +22,7 @@ members = ["app", "kernels", "models", "notes"]
 
 # The release's version, pyproject.toml's too (tests/test_docs.py checks they agree; release.yml's tag checks both).
 [workspace.package]
-version = "0.5.0"
+version = "0.6.0"
 
 [profile.release]
 codegen-units = 1

@@ -1,1 +1,0 @@
-- Model updating no longer says what's wrong with the model ("Against the structure: k3 × 1.3") before you update it: the note shows once an update has run (#950).

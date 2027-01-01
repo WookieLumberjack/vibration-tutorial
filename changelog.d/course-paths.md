@@ -1,1 +1,0 @@
-- *Path*, over the course list, follows one of the five shorter paths: Previous and Next step along its pages, the page's number counts them, the pages off it are muted, a group recaps once its pages on the path are done, and the path's end shows once with a Review of its problems; the path is kept between runs (#950)

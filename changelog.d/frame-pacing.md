@@ -1,1 +1,0 @@
-- On macOS the app keeps 60 fps in full screen, where it fell to 30: the display may queue a third frame (#950)
