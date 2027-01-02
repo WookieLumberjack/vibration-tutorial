@@ -190,7 +190,7 @@ TRIALS = (
         tab=TAB_DAMPER,
     ),
     FluidTrial(
-        "Mistuned",
+        "The tank filled to 0.25 m",
         "The tank filled to 0.25 m only: its slosh falls to 0.382 Hz, too far below the structure's, and at "
         "0.5 Hz the structure swings 16.3 times F/<m>k<sub>s</sub></m>. A liquid damper is tuned by its depth.",
         body=TANK_ON,

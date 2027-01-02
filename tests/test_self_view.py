@@ -102,7 +102,7 @@ def test_gallopings_onset():
 
 
 def test_gallopings_hysteresis():
-    t = trial("Galloping's hysteresis")
+    t = trial("Galloping: the wind up to 7.5 m/s and back")
     p = t.params()
     says(t, "6", "0.50", "7.5", "1.64", "1.28", "4.7", "7.0")
     live = started(t)

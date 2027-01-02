@@ -159,7 +159,7 @@
       "predict": null
     },
     {
-      "name": "Opposite signs, two antiresonances anyway (H23)",
+      "name": "Opposite signs: force at m3, response at m2 (H23)",
       "note": "<m>k<sub>1</sub></m> = 200 N/m, force at <m>m<sub>3</sub></m>, response at <m>m<sub>2</sub></m>, on the Antiresonances tab. Modes 2 and 3 (2.86 and 4.67 Hz) have constants of opposite sign, so on their own they add. Yet the sum crosses zero twice between their peaks: at 3.18 Hz, <m>m<sub>4</sub></m> on its spring with <m>m<sub>3</sub></m> held, and at 3.90 Hz, <m>m<sub>1</sub></m> between <m>k<sub>1</sub></m> and <m>k<sub>2</sub></m> with <m>m<sub>2</sub></m> held. Opposite signs give none or two; click <m>H<sub>14</sub></m> for none.",
       "output": 1,
       "inputs": [

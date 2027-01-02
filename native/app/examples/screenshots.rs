@@ -587,7 +587,7 @@ fn self_excited(shell: &mut Shell) {
 
 fn galloping(shell: &mut Shell) {
     on(shell, "self_excited_page", SelfPage::new(), |p| {
-        trial(p, "Galloping's hysteresis");
+        trial(p, "Galloping: the wind up to 7.5 m/s and back");
         p.step(200.0);
         for wind in [5.0, 4.5, 6.0, 7.0, 7.5, 9.0, 7.5, 6.0, 5.0] {
             p.set_field("speed", wind);

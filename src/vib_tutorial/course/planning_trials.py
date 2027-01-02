@@ -44,7 +44,7 @@ TRIALS = (
         hz=0.929,
     ),
     _trial(
-        "Evenly spaced isn't as good",
+        "Three sensors spread evenly",
         "The same chain and targets with three sensors spread evenly, at masses 3, 5 and 8: <then>7.75 % of the Fisher "
         "information, and modes 2 and 3 alike enough at the sensors that their MAC is 0.188. Effective "
         "independence's 2, 5 and 8 differ by one sensor, moved one mass.",

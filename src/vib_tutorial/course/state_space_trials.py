@@ -138,7 +138,7 @@ TRIALS = (
         start=STATE_ONE,
     ),
     StateTrial(
-        "Mode 2 overdamped",
+        "Each damper at 20 N·s/m",
         "Each damper 20 N·s/m: <then>past 18.8 N·s/m mode 2 no longer swings. Its two eigenvalues are real, −15.4 and "
         "−31.4 /s, and its block in <m>T<sup>−1</sup>AT</m> is just those two decay rates: its plane shows its point "
         "sliding into the center without turning. Mode 1 still spirals, at 2.276 Hz.",

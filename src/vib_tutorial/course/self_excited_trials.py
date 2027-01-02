@@ -117,7 +117,7 @@ TRIALS = (
         tab=TAB_ONSET,
     ),
     SelfTrial(
-        "Galloping's hysteresis",
+        "Galloping: the wind up to 7.5 m/s and back",
         "At 6 m/s the swing settles at 0.50 <m>D</m>. Raise the wind to 7.5 m/s and it grows to 1.64 <m>D</m>; "
         "bring it back to 6 m/s and it stays large, 1.28 <m>D</m>. Between 4.7 and 7.0 m/s a square section has "
         "two steady swings that last, with one between that doesn't, and which it takes depends on where it came "

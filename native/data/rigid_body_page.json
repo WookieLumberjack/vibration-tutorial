@@ -40,7 +40,7 @@
         "answer": 1,
         "ordered": false,
         "why": [
-          "Spin about the least or the greatest axis is stable, but this is the middle one: a nudge grows (the tennis-racket effect).",
+          "This is the middle axis: a nudge about it grows, and the box turns over (the tennis-racket effect).",
           ""
         ],
         "order": [

@@ -7904,7 +7904,7 @@ def integration_views() -> dict:
             "trial: RK4's numerical damping",
             [70, ("schemes", "HHT", "AVERAGE"), 50, ("alpha", -0.3), 50],
         ),
-        "Explicit Euler grows, blows up": ("trial: Explicit Euler grows", [200]),
+        "Explicit Euler grows, blows up": ("trial: Explicit Euler, 50 steps a period", [200]),
         "a stiff mode beside the slow one": ("trial: A stiff mode beside the slow one", [40]),
         "HHT-α with a stiff mode, taken away": (
             "trial: HHT-α damps what it can't resolve",

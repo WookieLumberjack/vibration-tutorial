@@ -4,7 +4,7 @@
   {"label": "Fluid–structure: a cylinder ringing in water, its flow drawn", "page": "fluid_page", "trial": "A cylinder in water", "speed": 1.0},
   {"label": "Fluid–structure: a tuned liquid damper driven, 50×", "page": "fluid_page", "trial": "A tuned liquid damper", "speed": 50.0},
   {"label": "Self-excited: a cylinder locked in, its wake drawn", "page": "self_excited_page", "trial": "Lock-in", "speed": 1.0},
-  {"label": "Self-excited: a square galloping, 20×, Amplitude tab", "page": "self_excited_page", "trial": "Galloping's hysteresis", "speed": 20.0},
+  {"label": "Self-excited: a square galloping, 20×, Amplitude tab", "page": "self_excited_page", "trial": "Galloping: the wind up to 7.5 m/s and back", "speed": 20.0},
   {"label": "Active control: sensor and actuator apart, Root locus tab", "page": "active_control_page", "trial": "Sensor and actuator apart", "tab": "Root locus", "seconds": 2.5},
   {"label": "Torsional: the gears' own mode, 1×", "page": "torsional_page", "trial": "The gears' own mode", "seconds": 2.5},
   {"label": "Torsional: the run-up through a critical, Criticals tab", "page": "torsional_page", "trial": "Run up through a critical", "seconds": 2.5},

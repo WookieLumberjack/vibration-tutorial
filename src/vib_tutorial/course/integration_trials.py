@@ -77,7 +77,7 @@ TRIALS = (
         tab=TAB_DAMPING,
     ),
     IntegrationTrial(
-        "Explicit Euler grows",
+        "Explicit Euler, 50 steps a period",
         "Fifty steps a period, which would be plenty for any other scheme. Explicit Euler steps along the tangent, "
         "which always points out of the circle the motion should go round: <then>the amplitude grows by 0.8 % a step, "
         "48 % a period, and in ten periods it's 50 times as big, where the page calls it blown up. Its spectral "

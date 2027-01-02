@@ -111,7 +111,7 @@ fn let_go_at_rest_it_nods_and_its_precession_lands_as_a_point() {
 #[test]
 fn a_push_from_the_end_of_the_axis_and_a_spin_on_the_rim() {
     let mut h = harness();
-    let i = trial(h.state(), "Steady precession");
+    let i = trial(h.state(), "Let go at the slow steady rate");
     h.state_mut().load_trial(i);
     h.state_mut().step(0.5);
     h.state_mut().running = false;

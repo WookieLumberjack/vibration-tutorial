@@ -120,7 +120,7 @@ def test_slosh_trials_land_their_numbers():
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("name, ratio", [("A tuned liquid damper", 4.88), ("Mistuned", 16.3)])
+@pytest.mark.parametrize("name, ratio", [("A tuned liquid damper", 4.88), ("The tank filled to 0.25 m", 16.3)])
 def test_damper_trials_land_their_numbers(name, ratio):
     from vib_tutorial.core.sloshing import damper_response
 
