@@ -98,7 +98,7 @@ def main(argv: list[str] | None = None) -> int:
     if len(args) != 1:
         print(__doc__.splitlines()[2].strip())
         return 2
-    written = stage(Path(args[0]))
+    written = stage(Path(args[0]).resolve())  # cargo runs in native/
     empty = [p for p in written if p.stat().st_size == 0]
     if empty:
         print(f"empty: {empty}")
