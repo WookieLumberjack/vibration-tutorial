@@ -269,18 +269,24 @@ def _draws(rng: np.random.Generator) -> Question:
 
 def _damping_only(rng: np.random.Generator) -> Question:
     return Question(
-        "Only the dampers scatter, by 30 %; the masses and springs are exact. What do the natural frequencies do?",
+        "Only the dampers scatter, by 30 %; the masses and springs are exact. What do the chains' undamped mode "
+        "shapes do?",
         0,
-        "They don't move at all: the undamped frequencies depend only on M and K. The peaks' heights scatter, by "
-        "about the damping's scatter, and the band opens only at the resonances.",
-        choices=("They don't move", "They scatter by about 15 %", "They scatter by about 30 %", "They all drop"),
+        "They don't change: the undamped shapes, like the frequencies, come from M and K alone (Kφ = ω²Mφ), and "
+        "both are exact. The damping's scatter shows only in the peaks' heights, where the band opens.",
+        choices=(
+            "They don't change",
+            "They scatter by about 15 %",
+            "They scatter by about 30 %",
+            "They localize onto one mass",
+        ),
         why=(
             "",
-            "That would be a stiffness scatter of 30 %, the frequency going as √k. The undamped frequencies depend "
-            "only on M and K.",
-            "The undamped frequencies depend only on M and K, which are exact here: they don't move.",
-            "Damping lowers a damped frequency only by √(1 − ζ²), and the scatter goes both ways; the natural "
-            "frequencies, from M and K, stay.",
+            "Half the scatter is how a frequency follows a spring's (f ∝ √k), but no spring or mass scatters here, "
+            "and the shapes come from M and K alone.",
+            "The dampers don't enter Kφ = ω²Mφ, which sets the undamped shapes: with M and K exact, they stay.",
+            "Localization needs the masses or springs to differ against a weak coupling; dampers don't enter the "
+            "undamped modes at all.",
         ),
         setup=dict(**_uniform(4), stiffness=0.0, damping=30.0),
         predict=True,
@@ -289,39 +295,39 @@ def _damping_only(rng: np.random.Generator) -> Question:
 
 def _weak_coupling(rng: np.random.Generator) -> Question:
     return Question(
-        "Twelve blades with 1 % mistuning, joined by springs of only 0.5 % of their own. How many blades does the "
+        "Sixteen blades with 2 % mistuning, joined by springs of only 1 % of their own. How many blades does the "
         "lowest mode move?",
         0,
-        "About one (1.3): the mistuning is twice the coupling, the waves can't get past the blades that differ, and "
-        "the mode collapses onto one blade. Tuned, it moves all twelve.",
-        choices=("About one", "About half of them", "All twelve"),
+        "About one (1.2): the mistuning is twice the coupling, the waves can't get past the blades that differ, and "
+        "the mode collapses onto one blade. Tuned, it moves all sixteen.",
+        choices=("About one", "About half of them", "All sixteen"),
         why=(
             "",
             "The mistuning is twice the coupling: waves can't get past the blades that differ, and the mode "
             "collapses onto about one.",
             "That's the tuned assembly. With the mistuning twice the coupling the mode localizes onto about one blade.",
         ),
-        setup=dict(coupling=0.5, mistuning=1.0, tab=TAB_MODES),
+        setup=dict(blades=16, coupling=1.0, mistuning=2.0, tab=TAB_MODES),
         predict=True,
     )
 
 
 def _strong_coupling(rng: np.random.Generator) -> Question:
     return Question(
-        "The same 1 % mistuning on twelve blades, but the coupling raised to 20 %. How many blades does the lowest "
+        "The same 2 % mistuning on sixteen blades, but the coupling raised to 20 %. How many blades does the lowest "
         "mode move?",
         0,
-        "Nearly all twelve (12.0), as tuned: what localizes a mode is the mistuning over the coupling (here 0.05), "
+        "Nearly all sixteen (15.4), as tuned: what localizes a mode is the mistuning over the coupling (here 0.1), "
         "not the mistuning alone.",
-        choices=("Nearly all twelve", "About half of them", "About one"),
+        choices=("Nearly all sixteen", "About half of them", "About one"),
         why=(
             "",
-            "What localizes a mode is the mistuning over the coupling, here 0.05: far too little, so it stays spread "
-            "over all twelve.",
-            "That's weak coupling's case, the mistuning twice the coupling; at 20 % the ratio is 0.05 and the mode "
-            "spreads over all twelve.",
+            "What localizes a mode is the mistuning over the coupling, here 0.1: far too little, so it stays spread "
+            "over all sixteen.",
+            "That's weak coupling's case, the mistuning twice the coupling; at 20 % the ratio is 0.1 and the mode "
+            "spreads over all sixteen.",
         ),
-        setup=dict(coupling=20.0, mistuning=1.0, tab=TAB_MODES),
+        setup=dict(blades=16, coupling=20.0, mistuning=2.0, tab=TAB_MODES),
         predict=True,
     )
 

@@ -173,3 +173,21 @@ fn a_tuned_rings_pairs_are_cosine_and_sine_waves() {
     let top = (0..12).fold(0.0f64, |a, j| a.max(phi.at(j, 1).abs()));
     assert!((phi.at(0, 1) - top).abs() < 1e-12 && phi.at(0, 2).abs() < 1e-12);
 }
+
+/// The localization problems' numbers are the ring's (#1073 PRB-3): sixteen blades at 2 % mistuning, the lowest
+/// mode on 1.2 blades coupled at 1 %, on 15.4 of them at 20 %.
+#[test]
+fn the_localization_problems_quote_the_rings_participation() {
+    let lowest = |coupling: f64| {
+        let ring = Ring {
+            blades: 16,
+            coupling: coupling / 100.0,
+            mistuning: 0.02,
+            ..Ring::default()
+        };
+        let (_, phi) = ring_modes(&ring, &ring.deltas()).unwrap();
+        participation(&phi)[0]
+    };
+    assert_eq!(format!("{:.1}", lowest(1.0)), "1.2");
+    assert_eq!(format!("{:.1}", lowest(20.0)), "15.4");
+}

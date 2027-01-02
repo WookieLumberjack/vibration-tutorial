@@ -216,23 +216,25 @@ fn tip_mass(rng: &mut dyn Draw) -> Question<FrameState> {
 
 fn square_problem(_rng: &mut dyn Draw) -> Question<FrameState> {
     Question::choice(
-        "Four bars make a square, its bottom two corners pinned. How many of its modes are at 0 Hz?".into(),
-        0,
-        "One: with the bottom bar between two pins doing nothing, three bars can't hold the top two joints' four \
-         DOFs, and the square folds into a parallelogram with no bar stretched. Maxwell's 2j = b + r holds (8 = 4 \
-         + 4), but it's needed, not enough."
+        "Four bars make a square, its bottom two corners pinned, and a fifth runs across it from one pinned corner to \
+         the opposite top one. How many of its modes are at 0 Hz?"
             .into(),
-        &strings(&["One", "None", "Two", "Four"]),
+        0,
+        "None: the fold into a parallelogram would stretch the diagonal, so four working bars (the two sides, the top \
+         and the diagonal) hold the top joints' four DOFs; its first mode is at 277 Hz. Maxwell's count has one to \
+         spare (8 against 5 + 4): the bottom bar between two pins still does nothing."
+            .into(),
+        &strings(&["None", "One", "Two", "Four"]),
         &[
             "",
-            "Maxwell's count (8 = 4 + 4) is needed but not enough: the bottom bar between two pins does nothing, and \
-             the square folds into a parallelogram.",
-            "The three bars that work leave one of the top joints' four DOFs free: a single fold into a parallelogram.",
-            "The three bars that work hold three of the top joints' four DOFs; only one, the fold into a \
-             parallelogram, is free.",
+            "That's the square without its diagonal, folding into a parallelogram; with it, the fold would stretch the \
+             diagonal, so it's held.",
+            "Four working bars, the two sides, the top and the diagonal, hold the top joints' four DOFs: none is left \
+             free.",
+            "Four is the top joints with no bars at all; each working bar holds one of their DOFs, and there are four.",
         ],
     )
-    .predict(of(square()))
+    .predict(of(square().with_element(Element::new(Kind::Bar, 0, Some(2)))))
 }
 
 fn lumped(_rng: &mut dyn Draw) -> Question<FrameState> {

@@ -329,20 +329,21 @@ def _combine(rng: np.random.Generator) -> Question:
 
 def _more_q(rng: np.random.Generator) -> Question:
     return Question(
-        "A half-sine's spectrum at Q = 10 peaks at 1.65 × the pulse's peak. What does it peak at with Q = 50?",
+        "A half-sine's spectrum at Q = 10 peaks at 1.65 × the pulse's peak. What does it peak at with twice the "
+        "damping, Q = 5?",
         0,
-        "Hardly more, 1.74 ×: the shock is over before the damping has acted on the primary peak. A steady sine's "
-        "resonance would be five times higher.",
-        choices=("Hardly more", "About five times as much", "About √5 times as much", "Less"),
+        "A little less, 1.56 ×: the shock is over before the damping has acted much on the primary peak, either "
+        "way. A steady sine's resonance would halve.",
+        choices=("A little less", "About half as much", "About 1/√2 as much", "More"),
         why=(
             "",
-            "That's a steady sine's resonance, which builds over many cycles. A shock is over before the damping "
-            "has acted on the first peak.",
-            "Damping hardly touches the first swing a shock sets off, whatever the Q: the peak barely moves, 1.65 "
-            "to 1.74.",
-            "Less damping can't lower the peak; it barely raises it, as the shock is over before damping acts.",
+            "That's a steady sine's resonance, Q itself, which builds over many cycles. A shock is over before the "
+            "damping has acted much on the first peak.",
+            "Damping hardly touches the first swing a shock sets off, whatever the Q: the peak moves only 1.65 to "
+            "1.56.",
+            "More damping can't raise the peak; it lowers it a little, as the shock is over before damping acts.",
         ),
-        setup=dict(q=50.0),
+        setup=dict(q=5.0),
         predict=True,
     )
 
@@ -592,21 +593,21 @@ def _rho(rng: np.random.Generator) -> Question:
 
 def _soft_soil(rng: np.random.Generator) -> Question:
     return Question(
-        "The five-story building (T₁ = 0.99 s) is moved from ground type C to D, the same a<sub>g</sub>. What does "
-        "its base shear do?",
+        "A five-story building four times as stiff as the trial's (T₁ = 0.49 s) is moved from ground type C to D, "
+        "the same a<sub>g</sub>. What does its base shear do?",
         0,
-        "It rises by more than half, 229 to 357 kN: S goes from 1.15 to 1.35, and the plateau now runs to "
-        "T<sub>C</sub> = 0.8 s, nearer mode 1, whose S<sub>a</sub> rises from 0.52 to 0.82 g.",
-        choices=("It rises by more than half", "It rises a little (S: 1.15 to 1.35)", "It stays the same", "It falls"),
+        "It rises a little, 374 to 439 kN, as S does (1.15 to 1.35): T₁ = 0.49 s is on the plateau on both grounds "
+        "(it ends at T<sub>C</sub> = 0.6 s on C, 0.8 s on D), so only the soil factor changes. It's a building past "
+        "T<sub>C</sub> that the plateau's longer reach catches.",
+        choices=("It rises a little, as S does", "It rises by more than half", "It stays the same", "It falls"),
         why=(
             "",
-            "The soil factor is only part of it: the plateau now runs to T<sub>C</sub> = 0.8 s, nearer mode 1's "
-            "0.99 s, and S<sub>a</sub> rises from 0.52 to 0.82 g.",
-            "Softer ground raises both the soil factor and the plateau's end, T<sub>C</sub>, toward mode 1.",
-            "Softer ground amplifies the shaking (S from 1.15 to 1.35) and stretches the plateau toward mode 1: "
-            "the shear rises.",
+            "That needs mode 1 past the plateau, where D's longer one reaches it. At 0.49 s this one is on the "
+            "plateau on both grounds, so only S changes.",
+            "Softer ground amplifies the shaking: S rises from 1.15 to 1.35, and the whole spectrum with it.",
+            "Softer ground amplifies the shaking (S from 1.15 to 1.35): the shear rises.",
         ),
-        setup=_quake(ground=3),
+        setup=_quake(k=2e7, ground=3),
         predict=True,
     )
 

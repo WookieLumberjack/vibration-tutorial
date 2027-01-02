@@ -360,11 +360,11 @@ fn pairing(rng: &mut dyn Draw) -> Question<UpdatingState> {
 
 fn uniform_shapes(_rng: &mut dyn Draw) -> Question<UpdatingState> {
     Question::choice(
-        "Every spring of the model is 10 % too soft. What do the MACs between the test's shapes and the model's say?"
+        "Every mass of the model is 10 % too heavy. What do the MACs between the test's shapes and the model's say?"
             .into(),
         0,
-        "Nothing: they stay at 1 (the test's noise aside), since scaling every spring scales every frequency by √0.9 \
-         and leaves every shape exactly as it was. Only the frequencies, all 5.1 % low (the test's noise aside), show \
+        "Nothing: they stay at 1 (the test's noise aside), since scaling every mass scales every frequency by 1/√1.1 \
+         and leaves every shape exactly as it was. Only the frequencies, all 4.7 % low (the test's noise aside), show \
          the error."
             .into(),
         &strings(&[
@@ -374,29 +374,29 @@ fn uniform_shapes(_rng: &mut dyn Draw) -> Question<UpdatingState> {
         ]),
         &[
             "",
-            "Scaling every spring scales every frequency by √0.9 and leaves every shape exactly as it was: the MACs \
+            "Scaling every mass scales every frequency by 1/√1.1 and leaves every shape exactly as it was: the MACs \
              stay at 1.",
-            "The MAC compares shapes, not sizes: a uniform scale of the springs leaves the shapes alone, and the MACs \
+            "The MAC compares shapes, not sizes: a uniform scale of the masses leaves the shapes alone, and the MACs \
              at 1.",
         ],
     )
-    .predict(on(4, |s| s.spring_factors = vec![0.9; 4]))
+    .predict(on(4, |s| s.mass_factors = vec![1.1; 4]))
 }
 
 fn dampers(_rng: &mut dyn Draw) -> Question<UpdatingState> {
     let same = "The undamped frequencies depend only on M and K, and light damping hardly moves the damped ones: only \
                 the damping ratios show it.";
     Question::choice(
-        "The model's dampers are twice the structure's. What happens to its frequencies against the test's?".into(),
+        "The model's dampers are half the structure's. What happens to its frequencies against the test's?".into(),
         0,
         "They don't move (the paired frequencies agree to the test's noise): the undamped frequencies don't depend on \
-         the dampers, and light damping hardly moves the damped ones. Only the damping ratios, doubled, show it."
+         the dampers, and light damping hardly moves the damped ones. Only the damping ratios, halved, show it."
             .into(),
         &strings(&[
             "They don't move",
-            "They all fall",
             "They all rise",
-            "The higher modes' fall most",
+            "They all fall",
+            "The higher modes' rise most",
         ]),
         &[
             "",
@@ -405,31 +405,33 @@ fn dampers(_rng: &mut dyn Draw) -> Question<UpdatingState> {
             "Damping lowers a damped frequency only by √(1 − ζ²), a tiny amount when it's light: the frequencies stay.",
         ],
     )
-    .predict(on(4, |s| s.damper_factors = vec![2.0; 4]))
+    .predict(on(4, |s| s.damper_factors = vec![0.5; 4]))
 }
 
 fn two_sensors(_rng: &mut dyn Draw) -> Question<UpdatingState> {
     Question::choice(
-        "Four modes measured with sensors on m1 and m4 only. What does the test's auto-MAC show?".into(),
+        "Four modes measured with sensors on m1, m2 and m4, one more than the trial's two. What does the test's \
+         auto-MAC show?"
+            .into(),
         0,
-        "Some modes look alike: two numbers per shape can't keep four shapes apart, and modes 2 and 4 have an \
-         auto-MAC of 0.91 (spatial aliasing). Only their frequencies tell them apart."
+        "Every mode still looks distinct: the largest off-diagonal term is 0.28, modes 1 and 4. Three numbers a shape \
+         can't keep four shapes orthogonal, but they keep these apart; two sensors left some looking alike."
             .into(),
         &strings(&[
-            "Some modes look alike: high off-diagonal terms",
             "Every mode still looks distinct",
+            "Some modes look alike: high off-diagonal terms",
             "Every off-diagonal term is exactly 0",
         ]),
         &[
             "",
-            "Two numbers per shape can't keep four shapes apart: modes 2 and 4 have an auto-MAC of 0.91 (spatial \
-             aliasing).",
-            "The shapes are orthogonal over every mass; seen at two points only, four of them can't stay apart, and \
-             some MACs come out near 1.",
+            "Three sensors are enough here: the largest off-diagonal term is only 0.28 (modes 1 and 4). It was two \
+             that left modes looking alike.",
+            "Four shapes seen at three points can't all be orthogonal there: the terms are small, up to 0.28, but not \
+             0.",
         ],
     )
     .predict(on(4, |s| {
-        s.sensors = vec![0, 3];
+        s.sensors = vec![0, 1, 3];
         s.tab = TAB_SENSORS;
     }))
 }

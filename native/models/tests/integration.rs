@@ -276,3 +276,22 @@ fn the_live_runs_match_the_python() {
     }
     assert_eq!(seen, 6);
 }
+
+/// The stiff-explicit problem's numbers (#1073 PRB-3): the stiff mode at 500 steps per slow period has ωΔt = 4.3,
+/// still past central difference's 2; staying stable needs π f_fast / f_slow, over 1000 steps a period.
+#[test]
+fn the_stiff_mode_at_500_steps_a_period_is_still_past_central_differences_limit() {
+    let f = Model {
+        stiff_hz: 1000.0,
+        ..Model::default()
+    }
+    .frequencies_hz();
+    let (slow, fast) = (f[0], f[f.len() - 1]);
+    let w_dt = std::f64::consts::TAU * fast / (slow * 500.0);
+    assert_eq!(format!("{w_dt:.1}"), "4.3");
+    assert!(std::f64::consts::PI * fast / slow > 1000.0);
+    assert_eq!(
+        (format!("{slow:.2}"), format!("{fast:.0}")),
+        ("3.03".into(), "1049".into())
+    );
+}

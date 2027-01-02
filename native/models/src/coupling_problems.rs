@@ -232,13 +232,13 @@ fn light() -> CouplingTrial {
 
 fn wrong_mass(_rng: &mut dyn Draw) -> Question<CouplingTrial> {
     Question::choice(
-        "A's oscillator is given its effective mass Γ² instead of its modal mass at the interface. What happens to \
-         the 2-DOF model's frequencies against the chain's?"
+        "On the uniform four-mass chain split in half, A's oscillator is given its effective mass Γ² instead of its \
+         modal mass at the interface. What happens to the 2-DOF model's frequencies against the chain's?"
             .into(),
         0,
-        "They're no longer an upper bound: here mode 1 comes out 2.9 % high and mode 2 2.2 % low, against 0.2 % and \
-         0.3 % high with the modal mass at the interface. Only that mass (with the residual mass) makes the model \
-         Rayleigh–Ritz."
+        "They're no longer an upper bound: mode 1 comes out 9.1 % high and mode 2 1.9 % low, against 1.1 % and 4.9 % \
+         high with the modal mass at the interface. Only that mass (with the residual mass) makes the model \
+         Rayleigh–Ritz, on any chain."
             .into(),
         &strings(&[
             "Their errors grow, and can now have either sign",
@@ -248,14 +248,14 @@ fn wrong_mass(_rng: &mut dyn Draw) -> Question<CouplingTrial> {
         &[
             "",
             "Only the modal mass at the interface (with the residual mass) makes the model Rayleigh–Ritz, whose \
-             frequencies are bounds; with the effective mass mode 2 comes out low.",
+             frequencies are bounds; with the effective mass mode 2 comes out 1.9 % low.",
             "The two masses differ, and only the modal mass at the interface keeps the model a Rayleigh–Ritz one: \
-             the effective mass moves both frequencies.",
+             the effective mass moves both frequencies, mode 1's from 1.1 % to 9.1 % high.",
         ],
     )
     .predict(CouplingTrial {
         a_mass: "effective".into(),
-        ..light()
+        ..on(&[1.0; 4], &[400.0; 4], &[2.0; 4])
     })
 }
 
