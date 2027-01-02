@@ -170,6 +170,8 @@ pub struct TrialBox {
     held: String,       // the picked trial's result, until the reader has watched (`watch`)
     since: Option<f64>, // when its watching started (the run going, or the pick on a page with no run)
     was_running: bool,  // whether the page ran last frame
+    // what was last brought into view (the trial picked, asked, answered): a change scrolls the pane to it once
+    in_view: (Option<usize>, Option<usize>, bool),
 }
 
 impl TrialBox {
@@ -190,6 +192,7 @@ impl TrialBox {
             held: String::new(),
             since: None,
             was_running: false,
+            in_view: (None, None, false),
         }
     }
 
@@ -486,6 +489,7 @@ impl TrialBox {
                 true,
             );
         }
+        let top = ui.cursor().top();
         if let Some(i) = self.asking {
             let ask = self.asks[i].clone().expect("asked");
             rich::label(ui, ask.prompt(), false);
@@ -524,6 +528,22 @@ impl TrialBox {
             );
             if r.clicked() {
                 self.reveal();
+            }
+        }
+        // a question asked, or a note shown, below the pane's fold is scrolled into view, once (#1073 WLK-11: on
+        // Signals a prediction's choices sat off-screen with nothing to say so); as little as brings it in, its top
+        // first where it's taller than the pane
+        let now = (self.picked, self.asking, !self.verdict.is_empty());
+        if now != self.in_view {
+            self.in_view = now;
+            if now.0.is_some() || now.1.is_some() {
+                let shown = egui::Rect::from_min_max(
+                    egui::pos2(ui.min_rect().left(), top),
+                    egui::pos2(ui.min_rect().right(), ui.cursor().top()),
+                );
+                let pane = ui.clip_rect().height();
+                let align = (shown.height() > pane).then_some(egui::Align::TOP);
+                ui.scroll_to_rect(shown, align);
             }
         }
         out

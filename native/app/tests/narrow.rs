@@ -260,3 +260,34 @@ fn the_top_bar_keeps_to_one_line_on_every_page_at_1280_px() {
     }
     assert!(wrapped.is_empty(), "the top bar wraps on {wrapped:?}");
 }
+
+/// A prediction asked below the left pane's fold is scrolled into view (#1073 WLK-11): on Signals, with a trial
+/// note showing, the question's choices and *Just run it* sat under the window's bottom at 1280 × 800.
+#[test]
+fn a_prediction_asked_under_the_fold_is_scrolled_into_view() {
+    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_eframe(|cc| {
+        look::install_fonts(&cc.egui_ctx);
+        Shell::new(None, Box::new(|_| {}))
+    });
+    h.run_steps(3);
+    h.state_mut().hide_first_visits();
+    h.state_mut().show("signals_page");
+    h.run_steps(3);
+    let page = h.state_mut().page_mut();
+    let trials = page.trial_box().expect("a trial box");
+    trials.played = true;
+    let asked = (0..trials.names.len())
+        .rev()
+        .find(|&i| trials.predicts(i))
+        .expect("a prediction");
+    // a long note shown first, as the reader who has read the trials has one
+    trials.show_note(0);
+    assert!(trials.pick(asked).is_none(), "asked first");
+    h.run_steps(6);
+    let just = h.get_by_label("Just run it");
+    let r = just.rect();
+    assert!(
+        r.max.y <= 800.0 && r.min.y >= 0.0,
+        "Just run it at {r:?}, the window 800 px tall"
+    );
+}
