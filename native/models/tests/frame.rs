@@ -278,3 +278,16 @@ fn the_presets_are_the_pythons() {
         &frame(&cases["storeys"]["frame"]),
     );
 }
+
+/// The square problem's case (#1073 PRB-3): the Things to try's square of bars braced by a diagonal from a pinned
+/// corner has no mechanism left, its first mode at 277 Hz; unbraced it folds (one at 0 Hz).
+#[test]
+fn the_braced_square_has_no_mechanism_and_its_first_mode_at_277_hz() {
+    use vib_models::frame::{Element, Kind};
+    let square = vib_models::frame_problems::square();
+    assert_eq!(modes(&square, None).unwrap().mechanisms, 1);
+    let braced = square.with_element(Element::new(Kind::Bar, 0, Some(2)));
+    let m = modes(&braced, None).unwrap();
+    assert_eq!(m.mechanisms, 0);
+    assert_eq!(format!("{:.0}", m.hz[0]), "277");
+}

@@ -296,10 +296,10 @@ def _one_step(rng: np.random.Generator) -> Question:
 def _stiff_explicit(rng: np.random.Generator) -> Question:
     return Question(
         "A light mass on a stiff spring adds a 1049 Hz mode beside the 3.03 Hz one. Stepped by central difference "
-        "with 50 steps per period of the slow mode, what happens?",
+        "with 500 steps per period of the slow mode, ten times as fine as the trial's, what happens?",
         0,
-        "It blows up within a few steps: the stiff mode has ωΔt = 43, far past central difference's 2. What "
-        "limits an explicit step is the fastest mode in the model.",
+        "It still blows up: the stiff mode's ωΔt = 4.3 is past central difference's 2. An explicit step is limited by "
+        "the fastest mode in the model; this one needs over 1000 steps a slow period to stay stable.",
         choices=(
             "It blows up",
             "It runs, the slow mode accurate",
@@ -308,12 +308,12 @@ def _stiff_explicit(rng: np.random.Generator) -> Question:
         ),
         why=(
             "",
-            "An explicit step has to resolve every mode in the model. The stiff one's ωΔt = 43 is far past "
-            "central difference's limit of 2, so it blows up whatever the slow mode does.",
+            "The slow mode is well resolved, but an explicit step has to keep every mode stable. The stiff one's "
+            "ωΔt = 4.3 is still past central difference's limit of 2.",
             "Central difference adds no damping: past its limit of ωΔt = 2 a mode grows every step; it isn't damped.",
-            "Below ωΔt = 2 it would be; at 43 the stiff mode is unstable and grows every step.",
+            "Below ωΔt = 2 it would be; at 4.3 the stiff mode is still unstable and grows every step.",
         ),
-        setup=dict(per_period=50.0, stiff_hz=1000.0, scheme_a=Scheme.CENTRAL, tab=TAB_RADIUS),
+        setup=dict(per_period=500.0, stiff_hz=1000.0, scheme_a=Scheme.CENTRAL, tab=TAB_RADIUS),
         predict=True,
     )
 

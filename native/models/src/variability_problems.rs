@@ -279,24 +279,26 @@ fn draws(rng: &mut dyn Draw) -> Question<VariabilityState> {
 
 fn damping_only(_rng: &mut dyn Draw) -> Question<VariabilityState> {
     Question::choice(
-        "Only the dampers scatter, by 30 %; the masses and springs are exact. What do the natural frequencies do?".into(),
+        "Only the dampers scatter, by 30 %; the masses and springs are exact. What do the chains' undamped mode \
+         shapes do?"
+            .into(),
         0,
-        "They don't move at all: the undamped frequencies depend only on M and K. The peaks' heights scatter, by about \
-         the damping's scatter, and the band opens only at the resonances."
+        "They don't change: the undamped shapes, like the frequencies, come from M and K alone (Kφ = ω²Mφ), and both \
+         are exact. The damping's scatter shows only in the peaks' heights, where the band opens."
             .into(),
         &strings(&[
-            "They don't move",
+            "They don't change",
             "They scatter by about 15 %",
             "They scatter by about 30 %",
-            "They all drop",
+            "They localize onto one mass",
         ]),
         &[
             "",
-            "That would be a stiffness scatter of 30 %, the frequency going as √k. The undamped frequencies depend only \
-             on M and K.",
-            "The undamped frequencies depend only on M and K, which are exact here: they don't move.",
-            "Damping lowers a damped frequency only by √(1 − ζ²), and the scatter goes both ways; the natural \
-             frequencies, from M and K, stay.",
+            "Half the scatter is how a frequency follows a spring's (f ∝ √k), but no spring or mass scatters here, and \
+             the shapes come from M and K alone.",
+            "The dampers don't enter Kφ = ω²Mφ, which sets the undamped shapes: with M and K exact, they stay.",
+            "Localization needs the masses or springs to differ against a weak coupling; dampers don't enter the \
+             undamped modes at all.",
         ],
     )
     .predict(on_uniform(4, |s| {
@@ -307,14 +309,14 @@ fn damping_only(_rng: &mut dyn Draw) -> Question<VariabilityState> {
 
 fn weak_coupling(_rng: &mut dyn Draw) -> Question<VariabilityState> {
     Question::choice(
-        "Twelve blades with 1 % mistuning, joined by springs of only 0.5 % of their own. How many blades does the \
+        "Sixteen blades with 2 % mistuning, joined by springs of only 1 % of their own. How many blades does the \
          lowest mode move?"
             .into(),
         0,
-        "About one (1.3): the mistuning is twice the coupling, the waves can't get past the blades that differ, and the \
-         mode collapses onto one blade. Tuned, it moves all twelve."
+        "About one (1.2): the mistuning is twice the coupling, the waves can't get past the blades that differ, and the \
+         mode collapses onto one blade. Tuned, it moves all sixteen."
             .into(),
-        &strings(&["About one", "About half of them", "All twelve"]),
+        &strings(&["About one", "About half of them", "All sixteen"]),
         &[
             "",
             "The mistuning is twice the coupling: waves can't get past the blades that differ, and the mode collapses \
@@ -323,33 +325,35 @@ fn weak_coupling(_rng: &mut dyn Draw) -> Question<VariabilityState> {
         ],
     )
     .predict(state(|s| {
-        s.coupling = 0.5;
-        s.mistuning = 1.0;
+        s.blades = 16;
+        s.coupling = 1.0;
+        s.mistuning = 2.0;
         s.tab = TAB_MODES;
     }))
 }
 
 fn strong_coupling(_rng: &mut dyn Draw) -> Question<VariabilityState> {
     Question::choice(
-        "The same 1 % mistuning on twelve blades, but the coupling raised to 20 %. How many blades does the lowest mode \
-         move?"
+        "The same 2 % mistuning on sixteen blades, but the coupling raised to 20 %. How many blades does the lowest \
+         mode move?"
             .into(),
         0,
-        "Nearly all twelve (12.0), as tuned: what localizes a mode is the mistuning over the coupling (here 0.05), not \
+        "Nearly all sixteen (15.4), as tuned: what localizes a mode is the mistuning over the coupling (here 0.1), not \
          the mistuning alone."
             .into(),
-        &strings(&["Nearly all twelve", "About half of them", "About one"]),
+        &strings(&["Nearly all sixteen", "About half of them", "About one"]),
         &[
             "",
-            "What localizes a mode is the mistuning over the coupling, here 0.05: far too little, so it stays spread \
-             over all twelve.",
-            "That's weak coupling's case, the mistuning twice the coupling; at 20 % the ratio is 0.05 and the mode \
-             spreads over all twelve.",
+            "What localizes a mode is the mistuning over the coupling, here 0.1: far too little, so it stays spread \
+             over all sixteen.",
+            "That's weak coupling's case, the mistuning twice the coupling; at 20 % the ratio is 0.1 and the mode \
+             spreads over all sixteen.",
         ],
     )
     .predict(state(|s| {
+        s.blades = 16;
         s.coupling = 20.0;
-        s.mistuning = 1.0;
+        s.mistuning = 2.0;
         s.tab = TAB_MODES;
     }))
 }

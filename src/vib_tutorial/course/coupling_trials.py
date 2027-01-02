@@ -321,12 +321,12 @@ LIGHT = dict(masses=(1.0, 1.0, 0.1, 0.1), springs=(400.0, 400.0, 40.0, 40.0), da
 
 def _wrong_mass(rng: np.random.Generator) -> Question:
     return Question(
-        "A's oscillator is given its effective mass Γ² instead of its modal mass at the interface. What happens to the "
-        "2-DOF model's frequencies against the chain's?",
+        "On the uniform four-mass chain split in half, A's oscillator is given its effective mass Γ² instead of its "
+        "modal mass at the interface. What happens to the 2-DOF model's frequencies against the chain's?",
         0,
-        "They're no longer an upper bound: here mode 1 comes out 2.9 % high and mode 2 2.2 % low, against 0.2 % and "
-        "0.3 % high with the modal mass at the interface. Only that mass (with the residual mass) makes the model "
-        "Rayleigh–Ritz.",
+        "They're no longer an upper bound: mode 1 comes out 9.1 % high and mode 2 1.9 % low, against 1.1 % and "
+        "4.9 % high with the modal mass at the interface. Only that mass (with the residual mass) makes the model "
+        "Rayleigh–Ritz, on any chain.",
         choices=(
             "Their errors grow, and can now have either sign",
             "They stay upper bounds, just less close",
@@ -335,11 +335,11 @@ def _wrong_mass(rng: np.random.Generator) -> Question:
         why=(
             "",
             "Only the modal mass at the interface (with the residual mass) makes the model Rayleigh–Ritz, whose "
-            "frequencies are bounds; with the effective mass mode 2 comes out low.",
+            "frequencies are bounds; with the effective mass mode 2 comes out 1.9 % low.",
             "The two masses differ, and only the modal mass at the interface keeps the model a Rayleigh–Ritz one: "
-            "the effective mass moves both frequencies.",
+            "the effective mass moves both frequencies, mode 1's from 1.1 % to 9.1 % high.",
         ),
-        setup=dict(**LIGHT, a_mass="effective"),
+        setup=dict(masses=(1.0,) * 4, springs=(400.0,) * 4, dampers=(2.0,) * 4, a_mass="effective"),
         predict=True,
     )
 
