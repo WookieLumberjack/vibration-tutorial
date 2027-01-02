@@ -59,7 +59,8 @@ TRIALS = (
             ),
             3,
             why=(
-                "That's a harder damper. Softening it takes the harshness out but lets the wheel hop, worsening grip.",
+                "The other way round: softening takes the harshness out, so comfort improves, but it lets the wheel "
+                "hop, worsening grip.",
                 "A softer damper passes less of the road's harshness to the body: comfort improves; it's grip that "
                 "suffers.",
                 "The damper is the conflict: softer lets the body ride more gently, but it also lets the wheel hop "

@@ -71,7 +71,7 @@ TRIALS = (
         ),
     ),
     AcousticsState(
-        "Sound is a small leak",
+        "The radiated share, band by band",
         "The SEA tab, the shaker stepped through the bands. What the panel radiates takes a share of its energy "
         "each cycle, the radiation's own loss factor <m>η<sub>rad</sub> = W/ωE</m>: at 1 kHz Maidanik's average "
         "gives <m>ρcσ/ωm″</m> = 0.000152, a 66th of the steel's <m>η</m> = 0.01. So of the power the shaker puts "

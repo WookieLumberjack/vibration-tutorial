@@ -69,7 +69,7 @@
       }
     },
     {
-      "name": "Sound is a small leak",
+      "name": "The radiated share, band by band",
       "note": "The SEA tab, the shaker stepped through the bands. What the panel radiates takes a share of its energy each cycle, the radiation's own loss factor <m>η<sub>rad</sub> = W/ωE</m>: at 1 kHz Maidanik's average gives <m>ρcσ/ωm″</m> = 0.000152, a 66th of the steel's <m>η</m> = 0.01. So of the power the shaker puts in only <m>η<sub>rad</sub>/(η + η<sub>rad</sub>)</m> comes out as sound (2.1 % at 1 kHz). A single frequency's input scatters about the infinite plate's <m>F<sup>2</sup>/16√(Dρh)</m> = 565 µW, high at a resonance and low between: SEA's band averages.",
       "kind": "SHAKER",
       "freq": 500.0,

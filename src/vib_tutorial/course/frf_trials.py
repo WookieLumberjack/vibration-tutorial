@@ -132,7 +132,7 @@ TRIALS = (
         inputs=(2, 3),
     ),
     FrfTrial(
-        "Opposite signs, two antiresonances anyway (H23)",
+        "Opposite signs: force at m3, response at m2 (H23)",
         "<m>k<sub>1</sub></m> = 200 N/m, force at <m>m<sub>3</sub></m>, response at <m>m<sub>2</sub></m>, on the "
         "Antiresonances tab. Modes 2 and 3 (2.86 and 4.67 Hz) have constants of opposite sign, so on their own they "
         "add. Yet the sum crosses zero twice between their peaks: at 3.18 Hz, <m>m<sub>4</sub></m> on its spring "

@@ -170,7 +170,7 @@ def test_trials():
     )
     assert math.degrees(m.turning()[1]) == pytest.approx(31.5, abs=0.05)
     assert m.nutation_hz() == pytest.approx(14.7, abs=0.05) and m.mean_precession() == pytest.approx(2.39, abs=0.005)
-    m = by["Steady precession"].motion
+    m = by["Let go at the slow steady rate"].motion
     assert m.precession == pytest.approx(2.39, abs=0.005) and m.steady
     assert TOP.weight_moment / (TOP.polar * 1500 * RPM) == pytest.approx(2.34, abs=0.005)
     m = by["Spun slowly"].motion

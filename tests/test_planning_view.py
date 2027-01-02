@@ -121,7 +121,7 @@ def test_the_trials_notes():
     assert 100 * q.information == pytest.approx(10.5, abs=0.05)
     assert q.noise == pytest.approx([1.61, 1.55, 1.29], abs=0.005) and q.worst == pytest.approx(0.041, abs=5e-4)
 
-    p, q = placed(by["Evenly spaced isn't as good"])
+    p, q = placed(by["Three sensors spread evenly"])
     assert list(p.sensors + 1) == [3, 5, 8]
     assert 100 * q.information == pytest.approx(7.75, abs=0.005)
     assert q.auto_mac[1, 2] == pytest.approx(0.188, abs=5e-4) and q.worst == q.auto_mac[1, 2]

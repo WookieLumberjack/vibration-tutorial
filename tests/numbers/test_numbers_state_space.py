@@ -98,6 +98,6 @@ def test_state_space_trials():
     # its prediction: in mode 1, m₂ a little behind m₁ (a lag well short of opposed)
     heavier = trial("Heavier dampers")
     assert 0 < -one.phase < 90 and heavier.predict.answer == 1
-    one, two = state_modes(*v.system(trial("Mode 2 overdamped")).matrices())
+    one, two = state_modes(*v.system(trial("Each damper at 20 N·s/m")).matrices())
     a, b = (e.real for e in two.eigenvalues)
-    says("Mode 2 overdamped", f"−{-a:.1f}", f"−{-b:.1f} /s", f"{one.omega / TWO_PI:.3f} Hz", "18.8 N·s/m")
+    says("Each damper at 20 N·s/m", f"−{-a:.1f}", f"−{-b:.1f} /s", f"{one.omega / TWO_PI:.3f} Hz", "18.8 N·s/m")

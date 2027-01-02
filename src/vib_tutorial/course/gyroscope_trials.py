@@ -166,7 +166,7 @@ TRIALS = (
             ("A circle", "Cusps: it stops, dips and goes on", "Loops", "Smooth waves"),
             1,
             why=(
-                'A circle is steady precession, which needs the right push round. Let go at rest, it nods, stopping at the top of each nod.',
+                'Let go at rest, its axis starts with no sideways motion: it dips first, and each nod starts from a standstill, a cusp at its top.',
                 '',
                 'Loops need the precession to turn backward at the top of each nod: let go pushed back. Let go at rest, it just stops there.',
                 'Waves need it never to stop precessing: let go pushed forward. At rest, each nod starts from a standstill, a cusp.',
@@ -174,7 +174,7 @@ TRIALS = (
         ),
     ),
     GyroTrial(
-        "Steady precession",
+        "Let go at the slow steady rate",
         "The same top let go already precessing at the slow steady rate, 2.39 rad/s: the root of "
         "<m>I₁</m> cos <m>θ φ̇</m>² − <m>I₃ω₃φ̇</m> + <m>mgl</m> = 0. It doesn't nod at all, and its axis traces a circle; "
         "after a few seconds its rate lands on the Precession tab. <m>mgl</m>/<m>I₃ω₃</m> = 2.34 rad/s is the fast "

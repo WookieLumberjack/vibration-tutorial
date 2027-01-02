@@ -96,7 +96,7 @@
       "predict": null
     },
     {
-      "name": "Explicit Euler grows",
+      "name": "Explicit Euler, 50 steps a period",
       "note": "Fifty steps a period, which would be plenty for any other scheme. Explicit Euler steps along the tangent, which always points out of the circle the motion should go round: <then>the amplitude grows by 0.8 % a step, 48 % a period, and in ten periods it's 50 times as big, where the page calls it blown up. Its spectral radius is above 1 at every <m>Δt</m> for an undamped oscillator.",
       "per_period": 50.0,
       "mass": 1.0,

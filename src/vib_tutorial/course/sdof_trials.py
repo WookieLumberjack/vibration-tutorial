@@ -127,7 +127,7 @@ OSCILLATOR_TRIALS = (
             ("Grows for ever", "Settles to a steady swing", "Swells and fades, over and over"),
             2,
             why=(
-                "Only exactly at f<sub>n</sub>. 0.18 Hz off, the forced swing drifts out of step with the free one, and they cancel every 5.5 s.",
+                "0.18 Hz off, the forced swing drifts out of step with the free one the start set off, and they cancel every 5.5 s: the swing can't keep growing.",
                 "Settling needs damping to kill the free vibration the start sets off. With none it rings on, beating against the forced swing.",
                 "",
             ),
