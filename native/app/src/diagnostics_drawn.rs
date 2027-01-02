@@ -43,7 +43,7 @@ const DISK_W: f64 = 0.18;
 const SWING: f64 = 0.4;
 const RING_GAP: f64 = 0.12;
 /// The view: x from, x to, y from, y to.
-const VIEW: (f64, f64, f64, f64) = (CASING.0 - 0.1, SHAFT_B + 0.8, CASING.1 - 0.2, SENSOR.1 + SENSOR.3 + 0.2);
+const VIEW: (f64, f64, f64, f64) = (CASING.0 - 0.1, SHAFT_B + 1.1, CASING.1 - 0.2, SENSOR.1 + SENSOR.3 + 0.2);
 
 fn circle(r: f64, x: f64, y: f64, n: usize) -> Vec<(f64, f64)> {
     (0..n)

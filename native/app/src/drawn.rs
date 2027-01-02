@@ -478,7 +478,7 @@ impl BodyView {
 /// A line of the free-body diagrams' text, in text heights.
 const LINE: f32 = 1.3;
 /// The least the free-body diagrams' text shrinks to, to fit a narrow pane.
-const MIN_SHRINK: f32 = 0.7;
+const MIN_SHRINK: f32 = 0.9;
 
 /// The free-body diagram, laid out as the Python's `free_body_view` (in its units, the pane's width
 /// `COLUMN + 2 · RIGHT`): a row a force, its symbol and size in a column on the left that never moves; the body held

@@ -2051,6 +2051,7 @@ impl FramePage {
         let av = self.assembly_view();
         rich::label(ui, &av.note, true);
         let tip = self.tip("assembly");
+        let seen = ui.available_width(); // the sentences wrap to what shows; only the matrices scroll sideways
         egui::ScrollArea::both()
             .id_salt("assembly")
             .auto_shrink(false)
@@ -2058,7 +2059,10 @@ impl FramePage {
                 for b in &av.blocks {
                     match &b.matrix {
                         None => {
-                            rich::label(ui, &b.text, false);
+                            ui.scope(|ui| {
+                                ui.set_max_width(seen);
+                                rich::label(ui, &b.text, false);
+                            });
                         }
                         Some(_) => {
                             let r = matrix_table(ui, b, paint);
@@ -2137,6 +2141,9 @@ impl FramePage {
             )
         });
         let (pointer, started, dragged, stopped, near, top) = response.inner;
+        // the grip held inside the plot: at the axis's end it painted over the axis's numbers (#1073 UX-1)
+        let frame = response.response.rect.shrink(9.0);
+        let top = pos2(top.x.clamp(frame.left(), frame.right().max(frame.left())), top.y);
         ui.painter()
             .text(top, Align2::CENTER_CENTER, "◀▶", FontId::proportional(10.0), force);
         rich::tip(response.response.clone(), "<p>The shaker's frequency: drag it.</p>");

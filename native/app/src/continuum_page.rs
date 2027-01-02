@@ -1368,13 +1368,9 @@ impl ContinuumPage {
             });
         let (pointer, started, dragged, stopped, near, end) = response.inner;
         if (y_range.0..=y_range.1).contains(&freq) {
-            ui.painter().text(
-                end,
-                Align2::CENTER_CENTER,
-                "▲▼",
-                egui::FontId::proportional(10.0),
-                force,
-            );
+            // the grip's mark inside the plot's right edge, not half past it
+            ui.painter()
+                .text(end, Align2::RIGHT_CENTER, "▲▼", egui::FontId::proportional(10.0), force);
         }
         let tip = if near || self.dragging_freq {
             self.tip("freq_line")

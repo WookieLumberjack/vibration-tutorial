@@ -15,7 +15,7 @@ const ROW_PX: f32 = 21.0;
 /// The most of the pane's width the words' column takes before its text shrinks.
 const WORDS_SHARE: f32 = 0.6;
 /// The least the text shrinks to.
-const MIN_SHRINK: f32 = 0.7;
+const MIN_SHRINK: f32 = 0.9;
 const WORDS_GAP_PX: f32 = 14.0;
 const ROUNDING: f64 = 1e-9;
 const ARC_POINTS: usize = 40;

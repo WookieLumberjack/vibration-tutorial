@@ -16,8 +16,8 @@ not need it. New pages and features are written in the egui app.
 problems, its notes (`theory/`) and figures. When a page's model changes on purpose (B8), Rust takes that page over
 in the same PR: its model, readouts and problems become the Rust's, its tests and its notes' `quoted()` ties move to
 Rust, and the Python copy is deleted. Python then keeps only what the export ships: the trials' text, the tips, and
-the problems' keys, titles and hints. The Simulation rebuild is the pilot and sets the recipe for the pages after
-it. A page not yet taken over keeps its Python as the reference.
+the problems' keys, titles and hints. The Simulation page's takeover is the pilot (its content little changed) and sets the recipe for the
+pages after it. A page not yet taken over keeps its Python as the reference.
 
 ## Running, testing, style
 
