@@ -3,7 +3,7 @@
 //! from made-up points and turns; and live runs as the page makes them, the dwells landed on the Transmissibility
 //! tab and the turns built on the Floor force tab.
 
-use crate::helpers::{fixture, flat_nan, near, near_nan, number};
+use crate::helpers::{fixture, flat_nan, near, near_nan, number, quoted};
 use faer::c64;
 use serde_json::Value;
 use vib_models::isolation::{Isolator, Mount};
@@ -266,4 +266,16 @@ fn the_live_views_are_the_pythons() {
         assert!(checkpoints.next().is_none(), "{name}: checkpoints left");
     }
     assert_eq!(seen, 2);
+}
+
+#[test]
+fn the_worked_example_is_the_defaults() {
+    // the notes' worked example, on the page's defaults (tied in Rust, #1073 RST-2)
+    let iso = Isolator::default();
+    assert_eq!(
+        (iso.deflection, iso.zeta),
+        (quoted("isolation", "0.005"), quoted("isolation", "0.05"))
+    );
+    assert!((iso.natural_hz() - quoted("isolation", "7.048")).abs() < 5e-4);
+    assert!((iso.damping() - quoted("isolation", "442.9")).abs() < 0.05);
 }
