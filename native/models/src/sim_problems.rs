@@ -334,7 +334,7 @@ fn modal_release(r: usize) -> SimTrial {
 }
 
 fn proportional_release(rng: &mut dyn Draw) -> Question<SimTrial> {
-    let r = pick(rng, &[2.0, 3.0]) as usize;
+    let r = pick(rng, &[2.0, 4.0]) as usize; // the trial lets go mode 3
     Question::choice(
         format!(
             "The default chain, its dampers proportional to its springs (C = βK), is released in mode {r}'s shape. \
@@ -362,28 +362,28 @@ fn proportional_release(rng: &mut dyn Draw) -> Question<SimTrial> {
 
 fn one_strong_damper(_rng: &mut dyn Draw) -> Question<SimTrial> {
     Question::choice(
-        "The default chain with only its first damper made strong (c<sub>1</sub> = 15 N·s/m, the others 2) is \
-         released in mode 3's shape. What do modes 1 and 2 do?"
+        "The default chain with only its last damper made strong (c<sub>4</sub> = 15 N·s/m, the others 2) is released \
+         in mode 2's shape. What do the other modes do?"
             .into(),
         0,
         "They pick up energy: the damping is no longer proportional, φᵀCφ has terms off the diagonal, and they couple \
-         the modes. Mode 1, the least damped, ends up with most of what is left."
+         the modes, whichever damper is the odd one out."
             .into(),
         &strings(&[
-            "They pick up energy from mode 3",
+            "They pick up energy from mode 2",
             "They stay still",
-            "They lose energy to mode 3",
+            "They lose energy to mode 2",
         ]),
         &[
             "",
-            "That holds for proportional damping. One strong damper makes φᵀCφ non-diagonal, and its terms off the \
-             diagonal pass energy between the modes.",
-            "They start with none to lose: only mode 3 was released.",
+            "That holds for proportional damping. One strong damper, first or last, makes φᵀCφ non-diagonal, and its \
+             terms off the diagonal pass energy between the modes.",
+            "They start with none to lose: only mode 2 was released.",
         ],
     )
     .predict(SimTrial {
-        damping: vec![(0, 15.0)],
-        ..modal_release(2)
+        damping: vec![(3, 15.0)],
+        ..modal_release(1)
     })
 }
 

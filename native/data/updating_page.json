@@ -368,13 +368,13 @@
     },
     {
       "key": "dampers",
-      "title": "Predict: dampers too strong",
+      "title": "Predict: dampers too weak",
       "hint": "See <a href=\"page:updating_page#shapes-blind\">What the shapes don't see</a>.",
       "figure": ""
     },
     {
       "key": "two-sensors",
-      "title": "Predict: two sensors",
+      "title": "Predict: three sensors",
       "hint": "See <a href=\"page:updating_page#sensors\">Sensors</a>.",
       "figure": ""
     },

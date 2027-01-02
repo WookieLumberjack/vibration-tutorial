@@ -454,7 +454,7 @@ SHOCK_PROBLEMS = tuple(
         ("hardest-hit", "Which component it hits hardest", "regions", "Three regions", _hardest_hit),
         ("component-force", "A component's mount force", "srs", "The shock response spectrum", _component_force),
         ("combine", "Modes' peaks combined", "chain", "The chain's peak from the spectrum", _combine),
-        ("more-q", "Predict: lighter damping", "damping", "Damping", _more_q),
+        ("more-q", "Predict: heavier damping", "damping", "Damping", _more_q),
         ("square-top", "Predict: a square pulse's top", "regions", "Three regions", _square_top),
         ("srss-short", "Predict: SRSS on a shock", "chain", "The chain's peak from the spectrum", _srss_short),
         ("zero-shift", "A zero shift", "measured", "Measured shocks", _zero_shift),

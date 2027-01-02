@@ -322,7 +322,7 @@ def _absorber_stiffness(rng: np.random.Generator) -> Question:
 
 
 def _proportional_release(rng: np.random.Generator) -> Question:
-    r = int(pick(rng, (2, 3)))
+    r = int(pick(rng, (2, 4)))  # the trial lets go mode 3
     return Question(
         f"The default chain, its dampers proportional to its springs (C = βK), is released in mode {r}'s shape. "
         f"What do the other modes do as it decays?",
@@ -343,19 +343,19 @@ def _proportional_release(rng: np.random.Generator) -> Question:
 
 def _one_strong_damper(rng: np.random.Generator) -> Question:
     return Question(
-        "The default chain with only its first damper made strong (c<sub>1</sub> = 15 N·s/m, the others 2) is "
-        "released in mode 3's shape. What do modes 1 and 2 do?",
+        "The default chain with only its last damper made strong (c<sub>4</sub> = 15 N·s/m, the others 2) is "
+        "released in mode 2's shape. What do the other modes do?",
         0,
         "They pick up energy: the damping is no longer proportional, φᵀCφ has terms off the diagonal, and they "
-        "couple the modes. Mode 1, the least damped, ends up with most of what is left.",
-        choices=("They pick up energy from mode 3", "They stay still", "They lose energy to mode 3"),
+        "couple the modes, whichever damper is the odd one out.",
+        choices=("They pick up energy from mode 2", "They stay still", "They lose energy to mode 2"),
         why=(
             "",
-            "That holds for proportional damping. One strong damper makes φᵀCφ non-diagonal, and its terms off the "
-            "diagonal pass energy between the modes.",
-            "They start with none to lose: only mode 3 was released.",
+            "That holds for proportional damping. One strong damper, first or last, makes φᵀCφ non-diagonal, and its "
+            "terms off the diagonal pass energy between the modes.",
+            "They start with none to lose: only mode 2 was released.",
         ),
-        setup=dict(damping=((0, 15.0),), coords="Modal", by_mode=True, speed=0.25, window=2.05, release=2),
+        setup=dict(damping=((3, 15.0),), coords="Modal", by_mode=True, speed=0.25, window=2.05, release=1),
         predict=True,
     )
 

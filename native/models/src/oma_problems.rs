@@ -305,7 +305,9 @@ fn short_blocks(_rng: &mut dyn Draw) -> Question<OmaState> {
 
 fn machine(_rng: &mut dyn Draw) -> Question<OmaState> {
     Question::choice(
-        "A machine runs on m1, a sine between the uniform chain's first two modes. What does FDD make of it?".into(),
+        "A machine runs on m1, a sine between the uniform chain's second and third modes (at 4 Hz). What does FDD \
+         make of it?"
+            .into(),
         0,
         "A sharp peak with almost no damping, just like a very lightly damped mode. Its filtered response's \
          kurtosis, about 1.5 (a sine's; a mode's is 3), gives it away, and the page crosses it out."
@@ -325,7 +327,7 @@ fn machine(_rng: &mut dyn Draw) -> Question<OmaState> {
         ],
     )
     .predict(default(|s| {
-        s.machine_hz = 2.144;
+        s.machine_hz = 4.0;
         s.machine_force = 1.0;
     }))
 }

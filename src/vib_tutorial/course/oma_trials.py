@@ -362,7 +362,8 @@ def _short_blocks(rng: np.random.Generator) -> Question:
 
 def _machine(rng: np.random.Generator) -> Question:
     return Question(
-        "A machine runs on m1, a sine between the uniform chain's first two modes. What does FDD make of it?",
+        "A machine runs on m1, a sine between the uniform chain's second and third modes (at 4 Hz). What does FDD "
+        "make of it?",
         0,
         "A sharp peak with almost no damping, just like a very lightly damped mode. Its filtered response's "
         "kurtosis, about 1.5 (a sine's; a mode's is 3), gives it away, and the page crosses it out.",
@@ -379,7 +380,7 @@ def _machine(rng: np.random.Generator) -> Question:
             "A sine is a single frequency: in s₁ it's a sharp peak, narrower than any mode's.",
             "A sine is a force, not part of the structure: it adds its own peak and leaves the modes where they were.",
         ),
-        setup=dict(**DEFAULT, machine_hz=2.144, machine_force=1.0),
+        setup=dict(**DEFAULT, machine_hz=4.0, machine_force=1.0),
         predict=True,
     )
 

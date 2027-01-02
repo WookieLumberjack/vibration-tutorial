@@ -539,8 +539,8 @@ PROBLEMS = tuple(
             "What the shapes don't see",
             _uniform_shapes,
         ),
-        ("dampers", "Predict: dampers too strong", "shapes-blind", "What the shapes don't see", _dampers),
-        ("two-sensors", "Predict: two sensors", "sensors", "Sensors", _two_sensors),
+        ("dampers", "Predict: dampers too weak", "shapes-blind", "What the shapes don't see", _dampers),
+        ("two-sensors", "Predict: three sensors", "sensors", "Sensors", _two_sensors),
         ("least-moved", "Predict: the mode least moved", "sensitivities", "Updating by sensitivities", _least_moved),
         ("sensor-spec", "Spec: placing sensors", "sensors", "Sensors", _sensor_spec),
     )
