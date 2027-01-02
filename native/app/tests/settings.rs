@@ -3,7 +3,6 @@
 
 use std::path::PathBuf;
 
-use eframe::egui;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use vib_app::look;
@@ -491,61 +490,30 @@ fn every_page_done_shows_the_courses_end_once() {
 }
 
 #[test]
-fn the_windows_place_is_kept_as_it_closes() {
-    // #950 B7 (U-5): the window's size (and where the platform says, its corner) written as the app closes, for
-    // main.rs to open it there next time
+fn the_window_place_a_file_kept_is_read_and_written_no_more() {
+    // #1073 DST-2: eframe keeps the window's place now (`window.ron`, main.rs), where it can move it back onto a
+    // monitor; a file from before keeps its size for one run, and the settings stop writing it
     use eframe::App;
     let path = folder("place").join(FILE);
+    std::fs::write(
+        &path,
+        r#"{"window": {"x": 5000.0, "y": 3000.0, "width": 1600.0, "height": 1000.0}}"#,
+    )
+    .unwrap();
+    let before = Settings::at(path.clone())
+        .saved()
+        .window
+        .expect("read, for main.rs's first run");
+    assert_eq!((before.width, before.height), (1600.0, 1000.0));
     let mut h = harness(Settings::at(path.clone()));
-    // where the platform says the window is (kittest says nothing of it)
-    let info = h.input_mut().viewports.entry(egui::ViewportId::ROOT).or_default();
-    info.inner_rect = Some(egui::Rect::from_min_size(
-        egui::pos2(108.0, 90.0),
-        egui::vec2(1280.0, 800.0),
-    ));
-    info.outer_rect = Some(egui::Rect::from_min_size(
-        egui::pos2(100.0, 60.0),
-        egui::vec2(1296.0, 838.0),
-    ));
-    h.run_steps(2);
-    let place = h.state().place().expect("the window's place noted");
-    assert_eq!(
-        (place.x, place.y, place.width, place.height),
-        (Some(100.0), Some(60.0), 1280.0, 800.0)
-    );
-    h.state_mut().on_exit();
-    assert_eq!(read(&path).window, Some(place));
-    assert_eq!(
-        Settings::at(path).saved().window,
-        Some(place),
-        "read back by the next run"
-    );
-}
-
-#[test]
-fn the_windows_place_is_kept_at_100_percent_whatever_the_size() {
-    // #950 U3-1: the platform's rectangles are in points, which Size scales, and main.rs opens the window at 100 %
-    // before Size is applied: kept in points, a 1500 px window at 150 % came back 1000 px, then 667 px.
-    let path = folder("place-zoom").join(FILE);
-    let mut h = harness(Settings::at(path.clone()));
-    h.ctx.set_zoom_factor(1.5);
     h.run();
-    let info = h.input_mut().viewports.entry(egui::ViewportId::ROOT).or_default();
-    info.inner_rect = Some(egui::Rect::from_min_size(
-        egui::pos2(72.0, 60.0),
-        egui::vec2(1000.0, 600.0),
-    ));
-    info.outer_rect = Some(egui::Rect::from_min_size(
-        egui::pos2(66.0, 40.0),
-        egui::vec2(1012.0, 626.0),
-    ));
-    h.run_steps(2);
-    let place = h.state().place().expect("the window's place noted");
-    assert_eq!(
-        (place.x, place.y, place.width, place.height),
-        (Some(99.0), Some(60.0), 1500.0, 900.0),
-        "1000 × 600 points at 150 % is a 1500 × 900 window"
+    h.state_mut().on_exit();
+    assert!(
+        !h.state().persist_egui_memory(),
+        "eframe keeps the window's place alone"
     );
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(!text.contains("\"window\""), "written no more: {text}");
 }
 
 #[test]

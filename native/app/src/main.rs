@@ -88,6 +88,8 @@ fn notes_folder() -> Option<PathBuf> {
 
 /// The smallest the window goes (#950 B7, U-5): the course list, a page's side pane and room for its plots.
 const MIN_SIZE: [f32; 2] = [960.0, 600.0];
+/// eframe's file beside the settings, holding only the window's place (`persist_window`).
+const WINDOW_FILE: &str = "window.ron";
 
 fn main() -> eframe::Result {
     let began = Instant::now();
@@ -124,38 +126,59 @@ fn main() -> eframe::Result {
     // the notes served on the loopback address unless the settings or the command line turn it off
     let serve =
         settings.as_ref().is_some_and(|s| s.saved().serve_notes.0) && !std::env::args().any(|a| a == NO_NOTES_SERVER);
-    let place = settings
+    // The window's place is eframe's to keep (`window.ron` beside the settings, #1073 DST-2): it stores the
+    // corner in the platform's pixels with the scale it was saved at, and on the next run moves the window back
+    // onto a monitor if the one it was on has gone (a window kept where no monitor is stays invisible on Windows).
+    // It restores the size in points at the zoom the window opens at, so the window opens at the kept Size, or a
+    // 1500 px window at 150 % would come back 1000 px (#950 U3-1). A file from before keeps its size (at 100 %),
+    // not its corner.
+    let place_file = settings
         .as_ref()
+        .and_then(|s| s.path())
+        .map(|p| p.with_file_name(WINDOW_FILE));
+    let zoom = settings
+        .as_ref()
+        .and_then(|s| s.saved().size)
+        .filter(|p| (vib_app::shell::MIN_PERCENT..=vib_app::shell::MAX_PERCENT).contains(p))
+        .map_or(1.0, |p| p as f32 / 100.0);
+    let before = settings
+        .as_ref()
+        .filter(|_| place_file.as_ref().is_some_and(|f| !f.exists()))
         .and_then(|s| s.saved().window)
         .filter(|p| p.width >= MIN_SIZE[0] && p.height >= MIN_SIZE[1] && p.width <= 16_384.0 && p.height <= 16_384.0);
     let size = timing
         .as_ref()
         .map(|t| t.size)
-        .or(place.map(|p| [p.width, p.height]))
+        .or(before.map(|p| [p.width, p.height]))
         .unwrap_or([1280.0, 800.0]);
-    let mut viewport = eframe::egui::ViewportBuilder::default()
+    let viewport = eframe::egui::ViewportBuilder::default()
         .with_title(format!("Vibration tutorial {}", env!("CARGO_PKG_VERSION")))
-        .with_inner_size(size)
-        .with_min_inner_size(MIN_SIZE)
+        .with_inner_size([size[0] / zoom, size[1] / zoom])
+        .with_min_inner_size([MIN_SIZE[0] / zoom, MIN_SIZE[1] / zoom])
         .with_icon(std::sync::Arc::new(vib_app::icon::icon()));
-    if let Some(p) = place.filter(|_| timing.is_none())
-        && let (Some(x), Some(y)) = (p.x, p.y)
-    {
-        viewport = viewport.with_position([x, y]);
-    }
     let mut options = eframe::NativeOptions {
         viewport,
+        persist_window: place_file.is_some(),
+        // the timing runs keep nothing: a file never written (nothing is set in it, so eframe never saves it)
+        persistence_path: Some(
+            place_file
+                .clone()
+                .unwrap_or_else(|| std::env::temp_dir().join(WINDOW_FILE)),
+        ),
         ..Default::default()
     };
+    let egui_ctx = eframe::egui::Context::default();
+    egui_ctx.options_mut(|o| o.zoom_factor = zoom);
     // macOS full screen (its own Space) kept every other refresh at wgpu's 2 frames queued: 30 fps on a 60 Hz display
     // with 2 ms of work a frame (a Mac run, #950 P3-1); at 3 it holds 60, windowed or full, and keeps vsync
     if cfg!(target_os = "macos") {
         options.wgpu_options.surface.desired_maximum_frame_latency = Some(3);
     }
     surface_from_env(&mut options.wgpu_options.surface);
-    let result = eframe::run_native(
+    let result = eframe::run_native_ext(
         "Vibration tutorial",
         options,
+        Some(egui_ctx),
         Box::new(move |cc| {
             look::install_fonts(&cc.egui_ctx);
             let open: vib_app::shell::Opener = Box::new(vib_app::notes_link::open);
