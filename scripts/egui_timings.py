@@ -62,15 +62,34 @@ def build() -> Path:
     return BINARY
 
 
+def _runs_its_own(proc: subprocess.Popen) -> bool:
+    """Whether `proc` has exec'd its program (Linux): its command line is the one it was started with (a string
+    command, run by a shell, counts from the start)."""
+    if not isinstance(proc.args, (list, tuple)):
+        return True
+    try:
+        argv = Path(f"/proc/{proc.pid}/cmdline").read_bytes().split(b"\0")[:-1]
+    except OSError:
+        return False
+    return argv == [os.fsencode(a) for a in proc.args]
+
+
 def peak_mb(proc: subprocess.Popen) -> float | None:
     """The finished process's peak resident memory (MB), waiting for it (#950 B6): its own, not its children's or
     this script's. On Linux, its VmHWM read as it runs (Linux carries the parent's high-water mark through fork and
     exec into `ru_maxrss`; VmHWM is the new program's own, and only rises); on macOS, `os.wait4` on its pid; on
-    Windows, its handle's peak working set. None where none works."""
+    Windows, its handle's peak working set. None where none works.
+
+    On Linux a reading counts only once the child runs its own program (`/proc/<pid>/cmdline` is its argv): just
+    after the fork, before the exec, its status is its parent's memory, the pytest worker's high-water mark, and
+    the max kept it (#1073 TST2: the once-in-25-nights misread, both readings the worker's to the byte)."""
     status = Path(f"/proc/{proc.pid}/status")
     if sys.platform.startswith("linux") and status.exists():
         peak = 0.0
         while proc.poll() is None:
+            if not _runs_its_own(proc):
+                time.sleep(0.01)
+                continue
             try:
                 for line in status.read_text().splitlines():
                     if line.startswith("VmHWM:"):

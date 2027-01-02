@@ -8,8 +8,10 @@ from __future__ import annotations
 import importlib
 import subprocess
 import sys
-import warnings
+import time
 from pathlib import Path
+
+import pytest
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 sys.path.insert(0, str(SCRIPTS))
@@ -68,15 +70,11 @@ def test_a_run_that_ends_in_the_window_is_timed_until_its_clock_stops():
 
 def test_peak_memory_is_the_apps_own():
     # a child that holds 60 MB reads at least that, and this process's own (larger, with pytest) isn't it. Once in
-    # about 25 nightlies Linux read about the pytest worker's size instead (T3-1, cause not found, not reproduced in
-    # 150 tries): a reading out of range is measured again, and warned of with what /proc showed, so a real fault
-    # (both readings wrong) still fails and a stray one leaves its evidence without failing the night
-    first = _child_peak()
-    if first[0] is not None and 60 <= first[0] < 400:
-        return
-    warnings.warn(f"peak memory misread once (T3-1): {first}, this process {_memory('self')}", stacklevel=1)
-    second = _child_peak()
-    assert second[0] is not None and 60 <= second[0] < 400, (first, second, _memory("self"))
+    # about 25 nightlies Linux read the pytest worker's size instead (T3-1): the child's /proc status read before
+    # its exec, still its parent's memory (the misread's VmHWM and VmRSS were this process's to the byte, #1073
+    # TST2); peak_mb now counts a reading only once the child runs its own program
+    peak, seen = _child_peak()
+    assert peak is not None and 60 <= peak < 400, (peak, seen, _memory("self"))
 
 
 def _child_peak() -> tuple[float | None, str]:
@@ -102,3 +100,22 @@ def _memory(pid: int | str) -> str:
     except OSError:
         return ""
     return " ".join(line.split(":")[0] + "=" + line.split()[1] for line in lines if line.startswith(("VmHWM", "VmRSS")))
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="/proc is Linux's")
+def test_a_reading_waits_for_the_childs_own_program():
+    """#1073 TST2: before its exec a child's /proc is its parent's; `_runs_its_own` tells them apart by argv."""
+    proc = subprocess.Popen([getattr(sys, "_base_executable", sys.executable), "-c", "import time; time.sleep(0.5)"])
+    try:
+        for _ in range(200):
+            if egui_timings._runs_its_own(proc):
+                break
+            time.sleep(0.01)
+        assert egui_timings._runs_its_own(proc), "its own argv once it runs"
+
+        class Other:
+            pid, args = proc.pid, ["not", "its", "argv"]
+
+        assert not egui_timings._runs_its_own(Other())  # type: ignore[arg-type]
+    finally:
+        proc.wait()
