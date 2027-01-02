@@ -2102,6 +2102,7 @@ impl BuilderPage {
         let av = vb::assembly_view(&self.state, self.rpm_now());
         rich::label(ui, &av.note, true);
         let tip = self.tip("assembly");
+        let seen = ui.available_width(); // the sentences wrap to what shows; only the matrices scroll sideways
         egui::ScrollArea::both()
             .id_salt("assembly")
             .auto_shrink(false)
@@ -2109,7 +2110,10 @@ impl BuilderPage {
                 for b in &av.blocks {
                     match &b.matrix {
                         None => {
-                            rich::label(ui, &b.text, false);
+                            ui.scope(|ui| {
+                                ui.set_max_width(seen);
+                                rich::label(ui, &b.text, false);
+                            });
                         }
                         Some(_) => {
                             let r = crate::frame_page::matrix_table(ui, b, paint);

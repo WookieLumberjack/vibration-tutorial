@@ -998,7 +998,19 @@ impl MeasurementsPage {
         );
         let title_h = galley.size().y + 4.0;
         let area = egui::Rect::from_min_max(rect.min + vec2(0.0, title_h), rect.max);
-        let per = (area.width().min(area.height()) as f64) / (4.2 * r_);
+        // the probes' names read outward from 1.68 r at the sides: the width leaves them room (#1073 UX-1)
+        let named = e
+            .labels
+            .iter()
+            .map(|l| {
+                ui.painter()
+                    .layout_no_wrap(l.clone(), egui::FontId::proportional(12.0), Color32::WHITE)
+                    .size()
+                    .x
+            })
+            .fold(0.0f32, f32::max);
+        let across = ((area.width() - 2.0 * (named + 6.0)).max(1.0) as f64) / (3.36 * r_);
+        let per = ((area.width().min(area.height()) as f64) / (4.2 * r_)).min(across);
         let mid = area.center();
         let at = |x: f64, y: f64| Pos2::new(mid.x + (x * per) as f32, mid.y - (y * per) as f32);
         let (structure, strong, muted, force, m0) = (
@@ -1033,9 +1045,21 @@ impl MeasurementsPage {
                 [at(1.25 * r_ * n.0, 1.25 * r_ * n.1), at(1.6 * r_ * n.0, 1.6 * r_ * n.1)],
                 crate::look::stroke(4.0, strong),
             );
+            // reading outward from just past the probe, so one at the side keeps inside the view ("90°R" ran past
+            // its edge centered at 1.85 r, #1073 UX-1)
+            let align = match n.0 {
+                x if x > 0.35 => egui::Align2::LEFT_CENTER,
+                x if x < -0.35 => egui::Align2::RIGHT_CENTER,
+                _ => egui::Align2::CENTER_CENTER,
+            };
+            let out = if align == egui::Align2::CENTER_CENTER {
+                1.85
+            } else {
+                1.68
+            };
             painter.text(
-                at(1.85 * r_ * n.0, 1.85 * r_ * n.1),
-                egui::Align2::CENTER_CENTER,
+                at(out * r_ * n.0, out * r_ * n.1),
+                align,
                 label,
                 egui::FontId::proportional(12.0),
                 strong,

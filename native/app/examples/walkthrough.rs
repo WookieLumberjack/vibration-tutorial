@@ -8,7 +8,7 @@
 //! For each page (or those named), a fresh shell in a headless harness, drawn through wgpu:
 //!
 //! - `NN_<attr>_open.png`: its first show, the course list and the first-visit strip as a new reader sees them, at
-//!   1440 × 900, and `NN_<attr>_open1280.png` at 1280 × 800;
+//!   1440 × 900 (1280 × 800 when built with `WALK_1280` set), and `NN_<attr>_open1280.png` at 1280 × 800;
 //! - `NN_<attr>_tK.png`: each Thing to try picked, run on `RUN_S` of simulated time, paused;
 //! - `NN_<attr>_tab<name>.png`: each tab, after the last trial;
 //! - `NN_<attr>_practice.png`: its first practice problem asked;
@@ -26,7 +26,10 @@ use egui_kittest::kittest::NodeT;
 use vib_app::look;
 use vib_app::shell::Shell;
 
-const BIG: [f32; 2] = [1440.0, 900.0];
+const BIG: [f32; 2] = match option_env!("WALK_1280") {
+    Some(_) => [1280.0, 800.0],
+    None => [1440.0, 900.0],
+};
 const SMALL: [f32; 2] = [1280.0, 800.0];
 const RUN_S: f64 = 4.0;
 const SETTLE: usize = 6;

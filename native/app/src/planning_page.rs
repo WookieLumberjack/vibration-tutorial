@@ -873,6 +873,7 @@ impl PlanningPage {
             });
         named(&response.response, "Mode (largest 1) against Mass");
         rich::tip(response.response, &self.tip("shapes_plot"));
+        let seen = ui.available_width(); // the sentences wrap to this, not to a wider table above them
         rich::label(ui, &pv.summary, false);
         rich::label(ui, &pv.steps_note, true);
         if !pv.steps.rows.is_empty() {
@@ -885,7 +886,10 @@ impl PlanningPage {
                 paint,
             );
         }
-        rich::label(ui, &pv.compare_note, true);
+        ui.scope(|ui| {
+            ui.set_max_width(seen);
+            rich::label(ui, &pv.compare_note, true);
+        });
         table(
             ui,
             "planning compare",
@@ -1008,7 +1012,7 @@ fn table(ui: &mut egui::Ui, id: &str, t: &Table, name: &'static str, tip: &str, 
         .show(ui, |ui| {
             egui::Grid::new(id)
                 .num_columns(t.head.len())
-                .spacing([8.0, 3.0])
+                .spacing([6.0, 3.0]) // 8 masses' steps, ten columns, fit the pane at 1280 px (#1073 UX-1)
                 .striped(true)
                 .show(ui, |ui| {
                     for h in &t.head {

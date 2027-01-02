@@ -623,7 +623,12 @@ impl ChainView {
             ));
             let text = format!("F = {} N", number_with(f, 3, false, true));
             crate::shown::record("label", &text);
-            painter.text(to((xc, y + 0.14)), Align2::CENTER_BOTTOM, text, font, paint.force);
+            // over its mass, but held inside the drawing: on the last mass it ran past the right edge (#1073 UX-1)
+            let galley = painter.layout_no_wrap(text, font, paint.force);
+            let w = galley.size().x;
+            let at = to((xc, y + 0.14));
+            let left = (at.x - w / 2.0).clamp(rect.left() + 2.0, (rect.right() - 2.0 - w).max(rect.left() + 2.0));
+            painter.galley(pos2(left, at.y - galley.size().y), galley, paint.force);
         }
         if let Some(spots) = &self.sensor_spots {
             for i in 0..self.centers.len() {
