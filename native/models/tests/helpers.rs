@@ -13,6 +13,30 @@ pub fn golden(name: &str) -> Value {
     serde_json::from_str(&text).unwrap()
 }
 
+/// `number`, as `theory/<notes>.html` shows it ("1.7 %" gives 1.7): fails if the notes don't (#1073 RST-2). The
+/// Rust's `quoted`, as `tests/notes_quoting.py`'s: which numbers a notes file shows is the Python's to read (one
+/// reading of the HTML), written for these tests to `notes_numbers.json` beside them for every notes file a Rust
+/// test quotes; `tests/test_tutorial_numbers.py` checks it's current and counts these calls as ties (two string
+/// literals, as the Python's).
+pub fn quoted(notes: &str, number: &str) -> f64 {
+    static NUMBERS: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    let numbers = NUMBERS.get_or_init(|| {
+        let path: PathBuf = [env!("CARGO_MANIFEST_DIR"), "tests", "notes_numbers.json"]
+            .iter()
+            .collect();
+        let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        serde_json::from_str(&text).unwrap()
+    });
+    let shown = numbers[notes].as_array().unwrap_or_else(|| {
+        panic!("{notes}: not in notes_numbers.json; write it with VIB_WRITE_GOLDEN=1 uv run pytest tests/test_tutorial_numbers.py")
+    });
+    assert!(
+        shown.iter().any(|n| n.as_str() == Some(number)),
+        "{notes}.html doesn't quote {number}"
+    );
+    number.trim_end_matches(" %").parse().unwrap()
+}
+
 /// A fixture's number: a JSON number, or the Python's text for one ("inf", "nan", "1e-3"); null is NaN, a bool
 /// 0 or 1.
 pub fn number(v: &Value) -> f64 {

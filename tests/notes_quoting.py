@@ -4,6 +4,11 @@
 and gives its value (1.7). Any test module may use it (`from notes_quoting import quoted`, with two string
 literals); `test_tutorial_numbers.py`'s `test_every_quoted_number_is_checked` reads every module's calls, and fails on
 a decimal or percentage in the notes that none ties.
+
+A Rust test ties one the same way (#1073 RST-2): `vib-models`' `helpers::quoted("<notes file>", "1.7 %")`, so a
+page whose model Rust takes over moves its ties with it. The numbers a notes file shows are read here alone:
+`rust_numbers()` is what `native/models/tests/notes_numbers.json` holds, for every notes file a Rust test quotes,
+and `rust_ties()` reads the Rust's calls for the guard.
 """
 
 import functools
@@ -26,6 +31,27 @@ def notes_numbers(notes: str) -> frozenset[str]:
     text = re.sub(r"</?(?:td|th|tr|li|p|br|div|table|h\d|sup|sub)\b[^>]*>", " ", text)
     text = html.unescape(re.sub(r"<[^>]+>", "", text))
     return frozenset(re.sub(r"\s*%", " %", n) for n in NUMBER.findall(text))
+
+
+ROOT = Path(__file__).resolve().parent.parent
+RUST_NUMBERS = ROOT / "native" / "models" / "tests" / "notes_numbers.json"
+RUST_QUOTED = re.compile(r'\bquoted\(\s*"([^"]*)"\s*,\s*"([^"]*)"\s*\)')
+
+
+def rust_ties() -> list[tuple[str, str, str]]:
+    """Each `quoted("<notes>", "<number>")` in a Rust crate's tests, as (notes, number, where)."""
+    out = []
+    for path in sorted((ROOT / "native").glob("*/tests/**/*.rs")):
+        text = path.read_text(encoding="utf-8")
+        for m in RUST_QUOTED.finditer(text):
+            where = f"{path.relative_to(ROOT)}, line {text.count(chr(10), 0, m.start()) + 1}"
+            out.append((m.group(1), m.group(2), where))
+    return out
+
+
+def rust_numbers() -> dict[str, list[str]]:
+    """What `notes_numbers.json` holds: the numbers each notes file a Rust test quotes shows, sorted."""
+    return {notes: sorted(notes_numbers(notes)) for notes in sorted({n for n, _, _ in rust_ties()})}
 
 
 def quoted(notes: str, number: str) -> float:

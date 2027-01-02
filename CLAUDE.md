@@ -48,11 +48,11 @@ it. A page not yet taken over keeps its Python as the reference.
 - New code gets Rust unit tests.
 - When a model changes on purpose, that page's Python unit tests move to Rust in the same PR, and its fixture is
   rewritten from Rust and the diff reviewed: `VIB_BLESS=1 cargo test -p vib-models <page>` writes the Rust's values
-  where they moved (where its tests compare through `helpers::fixture` and `near`: so far 13 of the 100 test files,
-  `sim_views.rs` among them, the rest comparing by `close`, which fail under it; convert a page's tests in or just
-  before the PR that first changes its model, #950 decision 11), marks the fixture the Rust's (which
-  `test_golden.py` then skips), and `scripts/golden_diff.py` lists what changed. A fixture records the machine that
-  wrote it (`"written"`). Moving the rest in batches is an option for later.
+  where they moved (where its tests compare through `helpers::fixture` and `near`: so far 2 test files,
+  `isolation_views.rs` and `sim_views.rs`; the rest, comparing by `close` or a `near` of their own, fail under it;
+  convert a page's tests in or just before the PR that first changes its model, #950 decision 11), marks the
+  fixture the Rust's (which `test_golden.py` then skips), and `scripts/golden_diff.py` lists what changed. A fixture
+  records the machine that wrote it (`"written"`). Moving the rest in batches is an option for later.
 - A fixture the Python still owns is rewritten from the Python with `VIB_WRITE_GOLDEN=1 uv run pytest
   tests/test_golden.py` (`-k <name>` for one), after a change that moves its numbers on purpose: review it with
   `scripts/golden_diff.py` and say why in the commit. The fixtures leave the trials' notes out and key a trial by its
@@ -123,7 +123,8 @@ holds it in full, with the reasons (its file names are the Python app's; the rul
   gaps filled; a worked example on the page's defaults matching its readouts; Further reading with editions checked
   and a verified citation for each result named after someone.
 - Every decimal and percentage the notes quote is tied to a test by `quoted("<notes>", "<number>")`
-  (`tests/notes_quoting.py`). `test_every_quoted_number_is_checked` fails on one no call ties; a number nothing can
+  (`tests/notes_quoting.py`), in Rust by `vib-models`' `helpers::quoted` (the numbers from `notes_numbers.json`,
+  which `VIB_WRITE_GOLDEN=1 uv run pytest tests/test_tutorial_numbers.py` rewrites). `test_every_quoted_number_is_checked` fails on one no call ties; a number nothing can
   work out (a typical range, a rule of thumb) is tied in `tests/numbers/test_numbers_given.py`.
 - The notes' text lives in `theory/<module>.html`, read by `links.load_notes(name, **parts)`: rich text plus
   `<before>`, `<takeaways>`, `<goals>`, `<derivation summary="…">`, `<eq>` (raw LaTeX), `<m>`, `<notation>`,
