@@ -612,17 +612,18 @@ impl ModalTestPage {
                 what = what.or(Some(Changed::Run));
             }
             let hammer = s.exciter == Exciter::Hammer;
-            ui.add_enabled_ui(hammer, |ui| {
-                if controls::Number::new("Blow lasts:", &mut s.tip, (1.0, 500.0))
-                    .name("Blow lasts")
-                    .digits(0)
-                    .suffix(" ms")
-                    .tip(&tips["tip"])
-                    .show(ui)
-                {
-                    what = what.or(Some(Changed::Run));
-                }
-            });
+            // enabled by the Number itself: a nested ui made one grid cell of its label and box, and pushed Force
+            // onto its row, past the pane's edge (#1073 WLK-5)
+            if controls::Number::new("Blow lasts:", &mut s.tip, (1.0, 500.0))
+                .name("Blow lasts")
+                .digits(0)
+                .suffix(" ms")
+                .tip(&tips["tip"])
+                .enabled(hammer)
+                .show(ui)
+            {
+                what = what.or(Some(Changed::Run));
+            }
             if controls::Number::new("Force:", &mut s.blow, (0.1, 1e5))
                 .name("Force")
                 .digits(1)
@@ -750,24 +751,15 @@ impl ModalTestPage {
             self.labels = crate::plane_body::sizes(&fb);
             self.labels_at = t;
         }
-        let width = ui.available_width();
-        let did = ui
-            .horizontal(|ui| {
-                // the chain wider than its free body, as on Signals & spectra
-                let did = ui
-                    .allocate_ui(egui::vec2(0.6 * width, height), |ui| {
-                        self.chain_view.ui(ui, height, &state, &chain_paint, &tip)
-                    })
-                    .inner;
-                let r = ui
-                    .allocate_ui(egui::vec2(ui.available_width(), height), |ui| {
-                        free_body_named(ui, height, &fb, &self.labels, FORCES_NAME, paint)
-                    })
-                    .response;
-                rich::tip(r, FORCES_TIP);
-                did
-            })
-            .inner;
+        // the chain wider than its free body, as on Signals & spectra; in a narrow center, the free body under it
+        let labels = &self.labels;
+        let (did, r) = crate::drawn::chain_and_forces(
+            ui,
+            height,
+            |ui, h| self.chain_view.ui(ui, h, &state, &chain_paint, &tip),
+            |ui, h| free_body_named(ui, h, &fb, labels, FORCES_NAME, paint),
+        );
+        rich::tip(r, FORCES_TIP);
         self.hand(did);
 
         let mut hit = false;

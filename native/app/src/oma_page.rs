@@ -839,24 +839,15 @@ impl OmaPage {
             self.labels_at = t;
         }
         let forces_tip = self.tip("forces_plot");
-        let width = ui.available_width();
-        let did = ui
-            .horizontal(|ui| {
-                // the chain 3 parts to its free body's 2, as the Python's
-                let did = ui
-                    .allocate_ui(egui::vec2(0.6 * width, height), |ui| {
-                        self.chain_view.ui(ui, height, &state, &chain_paint, &tip)
-                    })
-                    .inner;
-                let r = ui
-                    .allocate_ui(egui::vec2(ui.available_width(), height), |ui| {
-                        free_body_named(ui, height, &fb, &self.labels, FORCES_NAME, paint)
-                    })
-                    .response;
-                rich::tip(r, &forces_tip);
-                did
-            })
-            .inner;
+        // the chain 3 parts to its free body's 2, as the Python's; in a narrow center, the free body under it
+        let labels = &self.labels;
+        let (did, r) = crate::drawn::chain_and_forces(
+            ui,
+            height,
+            |ui, h| self.chain_view.ui(ui, h, &state, &chain_paint, &tip),
+            |ui, h| free_body_named(ui, h, &fb, labels, FORCES_NAME, paint),
+        );
+        rich::tip(r, &forces_tip);
         self.hand(did);
 
         let mut again = false;
