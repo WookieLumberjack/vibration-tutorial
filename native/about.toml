@@ -1,0 +1,27 @@
+# cargo-about's notices of the crates the app and the notes' widgets are built from (#1073 LIC-1): the release
+# job writes them into every bundle's licenses/ (scripts/stage_licenses.py). The licenses accepted are deny.toml's.
+accepted = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "Unlicense",
+    "0BSD",
+    "CC0-1.0",
+    "OFL-1.1",
+    "Ubuntu-font-1.0",
+]
+# every platform a bundle is built for, and the widgets' WebAssembly, in one list
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "x86_64-pc-windows-msvc",
+    "aarch64-apple-darwin",
+    "wasm32-unknown-unknown",
+]
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
