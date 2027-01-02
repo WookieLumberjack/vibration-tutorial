@@ -195,9 +195,10 @@ def test_the_legs_reading_is_the_column_stable_in_damping_on_most_seeds():
     (thread counts, CPU paths), the reading found the critical 46 times in 48, the other two the steady column at
     3230 rpm, ζ 1.6 %, that the fixed-pole fit makes of the run, or a stray at 3289 rpm (no rule tried did better:
     the longest column 39, columns by both counts 45 and 46). So the critical's column is listed on every seed,
-    the reading it on all but one at most, and it holds its damping on at least one pole: what holds on any
+    the reading it on all but two at most, and it holds its damping on at least one pole: what holds on any
     machine, where "every seed" and "two poles" held on one (CI's Linux and Windows read the critical, its column
-    one pole stable in damping, on a seed each)."""
+    one pole stable in damping, on a seed each). At 2 in 48 a seed, two misses in six come about once in 40 runs,
+    as macOS's did (12-30, 01-02); three, once in 760 (#1073 TST2)."""
     import dataclasses
 
     from vib_tutorial.core import identification as ident
@@ -220,7 +221,7 @@ def test_the_legs_reading_is_the_column_stable_in_damping_on_most_seeds():
         assert all(x.orders >= ident.AUTO_RUN for x in mine), seed  # each a column of AUTO_RUN orders at least
         if not critical(first):
             missed.append((seed, first))
-    assert len(missed) <= 1, missed
+    assert len(missed) <= 2, missed
 
 
 def test_each_single_sensor_method_says_what_it_read(prepared):
