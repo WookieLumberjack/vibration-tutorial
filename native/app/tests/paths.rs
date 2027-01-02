@@ -23,6 +23,7 @@ fn harness(settings: Settings) -> Harness<'static, Shell> {
         look::install_fonts(&cc.egui_ctx);
         Shell::new(None, Box::new(|_| {})).with_settings(settings.take().expect("built once"))
     });
+    h.state_mut().set_list(true); // the list shown, as a reader who opened it (a 1280 px window starts it folded)
     h.run();
     h
 }
