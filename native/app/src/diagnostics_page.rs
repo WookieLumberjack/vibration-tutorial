@@ -802,7 +802,7 @@ impl DiagnosticsPage {
             self.gear_view.stale = true;
             self.gear_jobs.cancel();
         }
-        self.gear_tab_view(ui.ctx());
+        self.gear_tab_view();
         let gv = self.gear_view.view.clone().expect("the gear's view");
         let h = ((ui.available_height() - 80.0) / 2.0).clamp(140.0, 300.0);
         let lin = (false, false);
@@ -890,7 +890,7 @@ impl DiagnosticsPage {
     /// carries its 8 ms; a view the reader's own change made stale (a trial, a step, the tab, the band), or the first,
     /// is waited for, so what they did shows on the frame they did it (and a headless run settles the same on any
     /// machine: a view landing frames later moved the layout past `Harness::run`'s steps on a slow runner).
-    fn gear_tab_view(&mut self, ctx: &egui::Context) {
+    fn gear_tab_view(&mut self) {
         if let Some(v) = self.gear_jobs.heard().pop() {
             self.gear_view.view = Some(v);
         }
@@ -912,9 +912,14 @@ impl DiagnosticsPage {
                 self.gear_view.view = Some(v);
             }
         }
-        if self.gear_jobs.busy() {
-            // to show it when it comes, running or not: a frame on, not at once (a headless run settles meanwhile)
-            ctx.request_repaint_after(std::time::Duration::from_millis(16));
+        // Running, the refresh shows on a later frame, which the shell asks for at 60 a second anyway; paused (the
+        // reader stopped it while one was out), it's waited for, once. The page asks for no frame of its own: a
+        // repaint while its thread worked made a headless run's steps hang on the thread's timing (#1073 TST2).
+        if self.gear_jobs.busy()
+            && !self.running
+            && let Some(v) = self.gear_jobs.wait().pop()
+        {
+            self.gear_view.view = Some(v);
         }
     }
 

@@ -105,6 +105,27 @@ fn the_gear_tab_is_worked_out_off_the_frame_and_lands() {
 }
 
 #[test]
+fn a_refresh_out_asks_for_no_frame_and_paused_is_waited_for() {
+    // #1073 TST2: the page asked for a frame 16 ms on while its thread worked, so how many steps a headless run
+    // took hung on the thread's timing (the nightly's cepstrum and 60 fps failures); running, the shell's own
+    // frames show it, and paused it's waited for
+    let mut h = harness();
+    let i = trial(h.state(), "Outer race defect");
+    h.state_mut().load_trial(i);
+    h.state_mut().step(3.0);
+    h.step();
+    std::thread::sleep(std::time::Duration::from_millis(300)); // past the tab's refresh
+    h.step();
+    assert!(h.state().gear_working(), "a refresh out");
+    let causes: Vec<String> = h.ctx.repaint_causes().iter().map(|c| c.to_string()).collect();
+    assert!(!causes.iter().any(|c| c.contains("diagnostics_page.rs")), "{causes:?}");
+    h.state_mut().set_running(false);
+    h.step();
+    assert!(!h.state().gear_working(), "paused, it's waited for");
+    h.get_by_label_contains("BPFO = 107.4 Hz");
+}
+
+#[test]
 fn a_fault_changed_as_it_runs_carries_on_and_is_marked() {
     let mut h = harness();
     h.state_mut().load_trial(0);
