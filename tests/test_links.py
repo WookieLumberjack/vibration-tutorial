@@ -352,9 +352,24 @@ def test_each_page_opens_on_what_it_builds_on():
     added the eight that didn't."""
     from vib_tutorial.course import links
 
-    missing = [page for page in links.order()[1:] if not links.builds_on(page)]
+    missing = [page for page in links.order()[1:] if not links.opening_names(page)]
     assert not missing, f"open on the earlier page each builds on: {missing}"
     assert links.builds_on(links.order()[0]) == ()
+
+
+def test_a_pages_before_links_are_the_one_list_of_what_it_needs():
+    """#1073 CRS1-4: the strip's builds-on (`links.builds_on`) is the Before links' pages, and the opening
+    paragraph names only pages among them; every Before link has its anchor (one without was dropped unseen)."""
+    from vib_tutorial.course import links
+
+    for page in links.order():
+        opening, needs = set(links.opening_names(page)), set(links.builds_on(page))
+        assert opening <= needs, f"{page}: its opening names {sorted(opening - needs)}, not in its Before"
+        found = links.BEFORE.search(links.notes_source(page))
+        raw = re.findall(r"page:\w+", found.group(1)) if found else []
+        assert len(raw) == len(links.LINK.findall(found.group(1))) if found else True, (
+            f"{page}: a Before link with no #"
+        )
 
 
 def test_every_page_closes_with_a_link_to_the_next():

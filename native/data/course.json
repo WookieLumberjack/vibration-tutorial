@@ -215,6 +215,8 @@
           "title": "3D rigid body",
           "about": "a body tumbling in space: its inertia tensor, principal axes, Euler's equations and the intermediate-axis flip",
           "builds_on": [
+            "pendulum_page",
+            "deriving_page",
             "bases_page"
           ],
           "goals": [
@@ -246,7 +248,8 @@
           "title": "Simulation && modal analysis",
           "about": "one mass, then a chain of them: modes, damping, energy, forcing, absorbers, friction",
           "builds_on": [
-            "sdof_page"
+            "sdof_page",
+            "deriving_page"
           ],
           "goals": [
             {
@@ -307,6 +310,7 @@
           "about": "a machine on four mounts in 3D: six coupled modes, the elastic center, and decoupling by tilting them",
           "builds_on": [
             "isolation_page",
+            "deriving_page",
             "rigid_body_page"
           ],
           "goals": [
@@ -338,6 +342,7 @@
           "title": "Modal coupling",
           "about": "two parts joined, one mode each: when their modes split",
           "builds_on": [
+            "bases_page",
             "sim_page"
           ],
           "goals": [
@@ -364,6 +369,7 @@
           "about": "a chain reduced to a few modes per part, and back",
           "builds_on": [
             "bases_page",
+            "sim_page",
             "coupling_page"
           ],
           "goals": [
@@ -389,7 +395,8 @@
           "title": "Numerical integration",
           "about": "central difference, Newmark, HHT-α and Runge–Kutta against the exact update: stability, period error, numerical damping",
           "builds_on": [
-            "sdof_page"
+            "sdof_page",
+            "sim_page"
           ],
           "goals": [
             {
@@ -455,6 +462,8 @@
           "title": "Frame builder",
           "about": "build a frame or truss from beams, bars and springs: assembly, supports, modes",
           "builds_on": [
+            "bases_page",
+            "state_page",
             "sim_page",
             "continuum_page"
           ],
@@ -487,7 +496,8 @@
           "title": "Signals && spectra",
           "about": "sampling, aliasing, leakage, windows and averaging, and the transducers that make the signals",
           "builds_on": [
-            "sdof_page"
+            "sdof_page",
+            "forcing_page"
           ],
           "goals": [
             {
@@ -513,6 +523,7 @@
           "about": "a random force or base: the response's spectrum, RMS and peaks",
           "builds_on": [
             "sim_page",
+            "frf_page",
             "signals_page"
           ],
           "goals": [
@@ -544,6 +555,7 @@
           "title": "Gyroscope",
           "about": "a spinning top, pushed and spun as it runs: steady precession, nutation and the sleeping top",
           "builds_on": [
+            "pendulum_page",
             "rigid_body_page"
           ],
           "goals": [
@@ -569,7 +581,8 @@
           "title": "Torsional vibration",
           "about": "a drive train run up and twisted: its criticals, built by hand",
           "builds_on": [
-            "sim_page"
+            "sim_page",
+            "frf_page"
           ],
           "goals": [
             {
@@ -595,6 +608,7 @@
           "about": "a disk on a spinning shaft: its critical speeds, run up through and balanced",
           "builds_on": [
             "sdof_page",
+            "state_page",
             "gyroscope_page"
           ],
           "goals": [
@@ -671,7 +685,9 @@
           "title": "Rotor builder",
           "about": "build a rotor from shafts, disks, bearings and seals and run it up live: its whirl modes, criticals and stability",
           "builds_on": [
+            "continuum_page",
             "frame_page",
+            "gyroscope_page",
             "rotor_page",
             "stability_page",
             "bearings_page"
@@ -699,8 +715,11 @@
           "title": "Machinery diagnostics",
           "about": "one machine run live, its faults read from its signals: a run-up's orders, gear-mesh sidebands, bearing defects by the envelope, and a cracked, rubbing or hot shaft",
           "builds_on": [
+            "signals_page",
             "torsional_page",
-            "rotor_page"
+            "rotor_page",
+            "stability_page",
+            "bearings_page"
           ],
           "goals": [
             {
@@ -731,6 +750,9 @@
           "title": "Virtual modal test",
           "about": "measuring the FRF from force and response signals, and fitting modes",
           "builds_on": [
+            "sim_page",
+            "frf_page",
+            "signals_page",
             "random_page"
           ],
           "goals": [
@@ -761,6 +783,7 @@
           "title": "Operational modal analysis",
           "about": "the modes from the responses alone, the forces unknown",
           "builds_on": [
+            "random_page",
             "test_page"
           ],
           "goals": [
@@ -786,6 +809,7 @@
           "title": "Rotor measurements",
           "about": "a rotor run up and coasted down, measured by probes at its bearings: its criticals and damping fitted",
           "builds_on": [
+            "rotor_page",
             "rotor_builder_page",
             "test_page",
             "oma_page"
@@ -814,6 +838,7 @@
           "about": "comparing a model with a test, and correcting it",
           "builds_on": [
             "sim_page",
+            "frf_page",
             "test_page"
           ],
           "goals": [
@@ -839,6 +864,8 @@
           "title": "Test planning",
           "about": "where to put the sensors, and what the structure does as it runs",
           "builds_on": [
+            "frf_page",
+            "oma_page",
             "updating_page"
           ],
           "goals": [
@@ -864,7 +891,9 @@
           "title": "Variability && localization",
           "about": "scatter in the chain's properties by Monte Carlo, and modes localized in a mistuned ring of blades",
           "builds_on": [
-            "sim_page"
+            "sim_page",
+            "test_page",
+            "updating_page"
           ],
           "goals": [
             {
@@ -931,6 +960,8 @@
           "title": "Quarter-car",
           "about": "a car driven live over an ISO 8608 road: comfort, grip and travel, the PSDs built by driving, and half a car",
           "builds_on": [
+            "isolation_page",
+            "deriving_page",
             "random_page"
           ],
           "goals": [
@@ -991,7 +1022,8 @@
           "title": "Vibro-acoustics && SEA",
           "about": "a panel's sound, built live by dwelling: radiation efficiency, coincidence, the mass law and SEA's loss factors",
           "builds_on": [
-            "continuum_page"
+            "continuum_page",
+            "random_page"
           ],
           "goals": [
             {
@@ -1058,6 +1090,8 @@
           "title": "Fluid–structure",
           "about": "a cylinder ringing in water, open or in a pipe, and a tank's sloshing, held or damping a structure, live",
           "builds_on": [
+            "sdof_page",
+            "sim_page",
             "duffing_page"
           ],
           "goals": [
@@ -1093,6 +1127,8 @@
           "title": "Self-excited vibration",
           "about": "negative damping and limit cycles, live: stick-slip on a belt, galloping, vortex-induced vibration and flutter",
           "builds_on": [
+            "sdof_page",
+            "duffing_page",
             "fluid_page"
           ],
           "goals": [
@@ -1134,6 +1170,9 @@
           "title": "Active control",
           "about": "the chain live with a feedback loop on it: velocity or position, collocation, spillover, lag and the actuator's limit, against a tuned mass damper and a skyhook",
           "builds_on": [
+            "sdof_page",
+            "isolation_page",
+            "state_page",
             "sim_page",
             "self_excited_page"
           ],
@@ -1217,7 +1256,6 @@
         "rigid_body_page",
         "sim_page",
         "frf_page",
-        "integration_page",
         "continuum_page",
         "frame_page",
         "signals_page",
@@ -1243,6 +1281,7 @@
         "isolation_page",
         "forcing_page",
         "deriving_page",
+        "bases_page",
         "rigid_body_page",
         "sim_page",
         "frf_page",
@@ -1258,7 +1297,7 @@
     },
     {
       "name": "Structural models",
-      "about": "a machine on its mounts, substructures coupled and reduced, continuous bodies and frames",
+      "about": "a machine on its mounts, substructures coupled and reduced, a model stepped in time, continuous bodies and frames",
       "pages": [
         "sdof_page",
         "pendulum_page",
@@ -1271,6 +1310,7 @@
         "mounts_page",
         "coupling_page",
         "cms_page",
+        "integration_page",
         "continuum_page",
         "frame_page"
       ]
@@ -1282,21 +1322,10 @@
         "sdof_page",
         "pendulum_page",
         "isolation_page",
-        "forcing_page",
         "deriving_page",
         "bases_page",
         "state_page",
-        "rigid_body_page",
         "sim_page",
-        "frf_page",
-        "integration_page",
-        "continuum_page",
-        "signals_page",
-        "random_page",
-        "gyroscope_page",
-        "rotor_page",
-        "stability_page",
-        "acoustics_page",
         "duffing_page",
         "fluid_page",
         "self_excited_page",
