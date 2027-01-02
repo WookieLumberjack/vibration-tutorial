@@ -1,8 +1,8 @@
 //! What the pages paint fits where it's painted (#1073 UX-1): at the 1280 × 800 the app opens at, every page's
 //! every tab, no painted text runs past the left or right of the rectangle it's clipped to, where its end (a unit,
-//! a label's last letters) is cut off. The AccessKit checks (`narrow.rs`, `fill.rs`) see the controls only; the
-//! drawings' labels, the free-body diagrams' sizes and the plots' axes are painted, and only their shapes tell.
-//! Cut at the top or bottom isn't counted: the scrolling panes clip there on purpose.
+//! a label's last letters) is cut off, or lies wholly past it. The AccessKit checks (`narrow.rs`, `fill.rs`) see
+//! the controls only; the drawings' labels, the free-body diagrams' sizes and the plots' axes are painted, and only
+//! their shapes tell. Cut at the top or bottom isn't counted: the scrolling panes clip there on purpose.
 
 use eframe::egui;
 use egui::epaint::Shape;
@@ -26,7 +26,9 @@ fn cut(shapes: &[egui::epaint::ClippedShape]) -> Vec<(String, String)> {
             Shape::Text(t) => {
                 let r = t.visual_bounding_rect();
                 let text = t.galley.text().trim();
-                if text.is_empty() || !r.intersects(clip) || r.max.y <= clip.min.y || r.min.y >= clip.max.y {
+                // level with the clip (what's above or below it scrolls there on purpose); wholly past its left or
+                // right counts too, as lost (Random vibration's masses were drawn far off the chain's drawing)
+                if text.is_empty() || r.max.y <= clip.min.y || r.min.y >= clip.max.y {
                     return;
                 }
                 let over = (clip.min.x - r.min.x).max(r.max.x - clip.max.x);
@@ -91,7 +93,9 @@ fn every_pages_painted_text_fits_at_1280_by_800() {
     let mut found = Vec::new();
     for info in h.state().order().to_vec() {
         h.state_mut().show(&info.attr);
-        h.run_steps(4);
+        // a few seconds' frames, as a reader sees it opened: a drawing's auto-scale settles over them (Random
+        // vibration's grew for rest while its masses moved, and drew them far off)
+        h.run_steps(40);
         let sideways = SIDEWAYS.contains(&info.attr.as_str());
         let check = |h: &mut Harness<'_, Shell>, when: &str, found: &mut Vec<String>| {
             for o in overprinted(&h.output().shapes) {
@@ -103,6 +107,7 @@ fn every_pages_painted_text_fits_at_1280_by_800() {
                 }
             }
         };
+        check(&mut h, "opened", &mut found);
         // and again with its first trial run a few seconds, where the sizes are what they are running (Isolation's
         // free-body sizes, at rest blank, overprinted once they were written, WLK-12)
         if !h.state_mut().page_mut().trial_names().is_empty() {
@@ -136,4 +141,21 @@ fn every_pages_painted_text_fits_at_1280_by_800() {
         found.len(),
         found.join("\n")
     );
+}
+
+/// Random vibration opened first, on its own chain: it opens settled, its masses already moving while its trace (the
+/// drawing's peak) is empty, and the drawing's gain, grown for rest, drew them far past the drawing's edge (#1073).
+/// Walked after other pages, it follows their chain at rest, so the walk above can't see it.
+#[test]
+fn random_vibration_opened_draws_its_masses_on_the_drawing() {
+    let mut h = Harness::builder().with_size([1280.0, 800.0]).build_eframe(|cc| {
+        look::install_fonts(&cc.egui_ctx);
+        Shell::new(None, Box::new(|_| {}))
+    });
+    h.run_steps(3);
+    h.state_mut().hide_first_visits();
+    h.state_mut().show("random_page");
+    h.run_steps(40);
+    let lost: Vec<_> = cut(&h.output().shapes).into_iter().map(|(_, c)| c).collect();
+    assert!(lost.is_empty(), "cut or off the drawing: {lost:?}");
 }

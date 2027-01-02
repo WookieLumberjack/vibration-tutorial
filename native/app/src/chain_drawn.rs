@@ -396,6 +396,20 @@ impl ChainView {
         let name = self.name;
         response.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Image, true, name));
         let n = self.n();
+        // the state drawn never swings past MAX_SWING, whatever the page's peak said: Random vibration opens settled,
+        // its masses already moving but its trace (the peak's source) empty, and a gain grown for rest drew them
+        // far off the drawing (#1073)
+        if self.auto_scale && self.held.is_none() {
+            let now = state
+                .x
+                .iter()
+                .take(n)
+                .chain([&state.ground])
+                .fold(0.0f64, |a, v| a.max(v.abs()));
+            if self.gain * now > MAX_SWING {
+                self.gain = MAX_SWING / now;
+            }
+        }
         self.centers = (0..n)
             .map(|i| (i + 1) as f64 * SPACING + self.gain * state.x.get(i).copied().unwrap_or(0.0))
             .collect();
