@@ -64,7 +64,7 @@ pub const CENTER_MIN: f32 = 320.0;
 const RIGHT_LEAST: f32 = 320.0;
 /// The window width the pages are laid out for (`tests/narrow.rs` checks every page at it): from it up the panes
 /// keep the widths the pages give them.
-const LAID_OUT_FOR: f32 = 1280.0;
+pub const LAID_OUT_FOR: f32 = 1280.0;
 
 /// A page's side pane: egui's `Panel`, folded away at the levels that fold its side.
 pub struct Pane {

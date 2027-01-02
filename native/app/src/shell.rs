@@ -5,8 +5,9 @@
 //! - Practice (Ctrl+F2) opens the Practice window (`practice`) over the page: each page's problems, new numbers
 //!   each time; it shows a page set up as a question says, and checks a spec on it.
 //! - Defaults (Ctrl+R) puts the page showing back as it opened (`Page::defaults`), as the Python app's does.
-//! - Pages folds the course list away, giving the page its width (230 px, much of a 1280 px screen); folded, the
-//!   run bar names the group and the page showing.
+//! - Pages folds the course list away, giving the page its width (230 px, much of a 1280 px screen); a window too
+//!   narrow for both the list and the 1280 px the pages are laid out for starts with it folded, until the reader
+//!   shows it (`list_fits`, #1073 UX-1); folded, the run bar names the group and the page showing.
 //! - Once every page of a group is done, a strip puts up the group's recap (`group_recap`, once a group, kept in
 //!   the settings) with Review: a round of the group's problems mixed together in Practice (`practice`); a done
 //!   group's *Recap* in the course list puts it up again, and the notes' contents fold each group's. Once every
@@ -96,6 +97,16 @@ type Kept = (
     usize,
 );
 
+/// The course list's width.
+const LIST_W: f32 = 230.0;
+
+/// Whether a window `width` points wide has room for the course list beside the width the pages are laid out for
+/// (`present::LAID_OUT_FOR`): below it the list starts folded, so a page isn't squeezed into 1050 px at the 1280 px
+/// the app opens at, its drawings clipped (#1073 UX-1). The reader's own Pages wins.
+pub fn list_fits(width: f32) -> bool {
+    width >= present::LAID_OUT_FOR + LIST_W
+}
+
 /// The Size box's sizes, the Python's (`display_size.SIZES`).
 const SIZES: [f32; 4] = [1.0, 1.25, 1.5, 2.0];
 /// A kept Size outside these is ignored (egui's own zoom keys stop at 0.2 and 5).
@@ -137,8 +148,11 @@ pub struct Shell {
     applied: Option<usize>,
     keys: Vec<KeyInfo>,
     show_keys: bool,
-    /// Whether the course list shows down the left (folded while presenting, whatever this says).
+    /// Whether the course list shows down the left (folded while presenting, whatever this says): until the reader
+    /// shows or folds it (`list_by_hand`), only in a window wide enough for it and the room the pages are laid out
+    /// for (`list_fits`, #1073 UX-1).
     show_list: bool,
+    list_by_hand: bool,
     /// The Size: egui's zoom factor, kept between runs (Ctrl+= / − / 0 change it too).
     size: f32,
     /// Whether `size` has been set on egui's context (the first frame does it).
@@ -234,6 +248,7 @@ impl Shell {
             keys: data::keys(cfg!(target_os = "macos")),
             show_keys: false,
             show_list: true,
+            list_by_hand: false,
             size: 1.0,
             size_applied: false,
             practice,
@@ -984,9 +999,10 @@ impl Shell {
             });
     }
 
-    /// Show or fold the course list.
+    /// Show or fold the course list, as the reader's Pages does: it stays so, whatever the window's width.
     pub fn set_list(&mut self, shown: bool) {
         self.show_list = shown;
+        self.list_by_hand = true;
     }
 
     /// The Practice window.
@@ -1299,7 +1315,9 @@ impl Shell {
             } else {
                 "Show the course list"
             };
-            ui.toggle_value(&mut self.show_list, "Pages").on_hover_text(hint);
+            if ui.toggle_value(&mut self.show_list, "Pages").on_hover_text(hint).changed() {
+                self.list_by_hand = true;
+            }
             let level = present::level(ui.ctx());
             if level != 0
                 && ui
@@ -1692,10 +1710,13 @@ impl eframe::App for Shell {
         if self.ending {
             egui::Panel::top("course end").show(ui, |ui| self.course_end(ui));
         }
+        if !self.list_by_hand {
+            self.show_list = list_fits(ctx.content_rect().width());
+        }
         if self.list_showing(&ctx) {
             egui::Panel::left("course")
                 .resizable(false)
-                .exact_size(230.0)
+                .exact_size(LIST_W)
                 .show(ui, |ui| self.course_list(ui));
         }
         let theme = self.themes[self.theme].clone();

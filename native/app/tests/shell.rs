@@ -18,6 +18,7 @@ fn harness(notes: Option<std::path::PathBuf>, opener: Opener) -> Harness<'static
         look::install_fonts(&cc.egui_ctx);
         Shell::new(notes, opener)
     });
+    h.state_mut().set_list(true); // the list shown, as a reader who opened it (a 1280 px window starts it folded)
     h.run();
     h
 }
@@ -277,6 +278,26 @@ impl Page for Moving {
 
     fn ui(&mut self, ui: &mut egui::Ui, _theme: &ThemeData) {
         ui.label(format!("t = {:.3} s", self.0.borrow().t));
+    }
+}
+
+#[test]
+fn a_window_too_narrow_for_the_list_and_the_page_starts_it_folded() {
+    // #1073 UX-1: at the 1280 px the app opens at, the list left the page 1050 px, and a dozen pages clipped their
+    // drawings; it shows from 1280 + its 230 px up, and the reader's own Pages wins over the width after
+    for (width, shown) in [(1280.0, false), (1509.0, false), (1510.0, true), (1920.0, true)] {
+        let mut h = Harness::builder().with_size([width, 800.0]).build_eframe(|cc| {
+            look::install_fonts(&cc.egui_ctx);
+            Shell::new(None, Box::new(|_| {}))
+        });
+        h.run();
+        assert_eq!(h.state().list_shown(), shown, "{width} px");
+        assert_eq!(vib_app::shell::list_fits(width), shown);
+        if !shown {
+            h.get_by_label("Pages").click();
+            h.run_steps(3);
+            assert!(h.state().list_shown(), "{width} px: shown by hand, it stays");
+        }
     }
 }
 

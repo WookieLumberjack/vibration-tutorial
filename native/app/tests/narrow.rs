@@ -80,14 +80,19 @@ fn the_run_bars_note_keeps_to_one_line_at_1280_px() {
 
 #[test]
 fn every_page_and_tab_fits_1280_by_800_with_the_course_list_open() {
-    // #950 B7 (U-3): the window as it opens (the course list shown), every page and tab: no named control reaches
-    // past the window's right edge, where it can't be seen or reached
+    // #950 B7 (U-3): the window as it opens, with the course list opened, every page and tab: no named control
+    // reaches past the window's right edge, where it can't be seen or reached
     let mut h = Harness::builder().with_size([1280.0, 800.0]).build_eframe(|cc| {
         look::install_fonts(&cc.egui_ctx);
         Shell::new(None, Box::new(|_| {}))
     });
     h.run_steps(3);
-    assert!(h.state().list_shown(), "the course list is open as the window opens");
+    assert!(
+        !h.state().list_shown(),
+        "a 1280 px window opens with the list folded (#1073 UX-1)"
+    );
+    h.state_mut().set_list(true); // and the reader can open it: every control still within reach
+    h.run_steps(3);
     let mut over = Vec::new();
     let mut seen = 0;
     let mut unnamed = Vec::new();
