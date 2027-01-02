@@ -494,20 +494,20 @@ impl VariabilityPage {
         let swept = self.live.drive.freq;
         egui::Grid::new("variability drive").num_columns(2).show(ui, |ui| {
             let mut hz = if sweeping { swept } else { s.hz.unwrap_or(0.0) };
-            ui.add_enabled_ui(!sweeping, |ui| {
-                if controls::Number::new("Frequency:", &mut hz, (0.1, 100.0))
-                    .name("Frequency")
-                    .digits(3)
-                    .suffix(" Hz")
-                    .tip(&t_hz)
-                    .floor(0.1)
-                    .show(ui)
-                    && !sweeping
-                {
-                    s.hz = Some(hz);
-                    changed = Some("hz");
-                }
-            });
+            // enabled by the Number itself: a nested ui makes one grid cell of its label and box (#1073 WLK-5)
+            if controls::Number::new("Frequency:", &mut hz, (0.1, 100.0))
+                .name("Frequency")
+                .digits(3)
+                .suffix(" Hz")
+                .tip(&t_hz)
+                .floor(0.1)
+                .enabled(!sweeping)
+                .show(ui)
+                && !sweeping
+            {
+                s.hz = Some(hz);
+                changed = Some("hz");
+            }
         });
         let r = ui.checkbox(&mut s.sweep, "Sweep through the band");
         if r.changed() {

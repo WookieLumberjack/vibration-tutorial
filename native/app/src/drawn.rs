@@ -703,6 +703,46 @@ pub fn free_body_columns(
     }
 }
 
+/// The narrowest a chain is drawn beside its free-body diagram (`chain_and_forces`): 3 parts of it leave the chain
+/// about 370 px, a 4-mass chain's boxes about 30 px.
+const CHAIN_BESIDE: f32 = 620.0;
+
+/// Whether `chain_and_forces` stacks the chain and its diagram in a pane `width` px wide.
+pub fn chain_stacks(width: f32) -> bool {
+    width < CHAIN_BESIDE
+}
+
+/// A chain and its free-body diagram in `height`: side by side, the chain 3 parts to the diagram's 2, where the
+/// pane is wide enough; else the diagram under the chain, which then takes the whole width (a chain is drawn to
+/// its width: beside, at 1280 px a 4-mass chain came out about 250 × 60 px, its boxes and labels too small to read,
+/// #1073 UX-4, WLK-5). `chain` and `forces` are given their heights; what `chain` returns, and `forces`' response.
+pub fn chain_and_forces<R>(
+    ui: &mut egui::Ui,
+    height: f32,
+    chain: impl FnOnce(&mut egui::Ui, f32) -> R,
+    forces: impl FnOnce(&mut egui::Ui, f32),
+) -> (R, egui::Response) {
+    let width = ui.available_width();
+    if !chain_stacks(width) {
+        ui.horizontal(|ui| {
+            let did = ui.allocate_ui(vec2(0.6 * width, height), |ui| chain(ui, height)).inner;
+            let r = ui
+                .allocate_ui(vec2(ui.available_width(), height), |ui| forces(ui, height))
+                .response;
+            (did, r)
+        })
+        .inner
+    } else {
+        let forces_h = (0.42 * height).max(105.0);
+        let chain_h = (height - forces_h).max(90.0);
+        let did = ui.allocate_ui(vec2(width, chain_h), |ui| chain(ui, chain_h)).inner;
+        let r = ui
+            .allocate_ui(vec2(width, forces_h), |ui| forces(ui, forces_h))
+            .response;
+        (did, r)
+    }
+}
+
 /// The narrowest a time plot beside a free-body diagram is drawn (`beside`); a narrower pane stacks them.
 const BESIDE_PLOT: f32 = 300.0;
 /// The free-body diagram's width beside a plot (`beside`).
