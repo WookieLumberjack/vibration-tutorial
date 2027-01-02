@@ -560,7 +560,6 @@ PATHS = (
             "rigid_body_page",
             "sim_page",
             "frf_page",
-            "integration_page",
             "continuum_page",
             "frame_page",
             "signals_page",
@@ -586,6 +585,7 @@ PATHS = (
             "isolation_page",
             "forcing_page",
             "deriving_page",
+            "bases_page",
             "rigid_body_page",
             "sim_page",
             "frf_page",
@@ -601,7 +601,8 @@ PATHS = (
     ),
     (
         "Structural models",
-        "a machine on its mounts, substructures coupled and reduced, continuous bodies and frames",
+        "a machine on its mounts, substructures coupled and reduced, a model stepped in time, continuous bodies "
+        "and frames",
         (
             "sdof_page",
             "pendulum_page",
@@ -614,6 +615,7 @@ PATHS = (
             "mounts_page",
             "coupling_page",
             "cms_page",
+            "integration_page",
             "continuum_page",
             "frame_page",
         ),
@@ -625,21 +627,10 @@ PATHS = (
             "sdof_page",
             "pendulum_page",
             "isolation_page",
-            "forcing_page",
             "deriving_page",
             "bases_page",
             "state_page",
-            "rigid_body_page",
             "sim_page",
-            "frf_page",
-            "integration_page",
-            "continuum_page",
-            "signals_page",
-            "random_page",
-            "gyroscope_page",
-            "rotor_page",
-            "stability_page",
-            "acoustics_page",
             "duffing_page",
             "fluid_page",
             "self_excited_page",
@@ -770,8 +761,18 @@ def goals_of(attr: str) -> tuple[tuple[int, str, str], ...]:
 
 
 def builds_on(attr: str) -> tuple[str, ...]:
-    """The earlier pages page `attr` says it builds on (the page standard's item 5): those its notes' opening
-    paragraph, after its Before links and goals, links or names, in the course's order."""
+    """The earlier pages page `attr` builds on, in the course's order: those its notes' "Before this page" links
+    go to, the one list of what a page needs (#1073 CRS1-4). The egui app's first-visit strip shows them, and the
+    paths hold them (`tests/test_links.py`); the opening paragraph names only pages among them (`opening_names`)."""
+    found = BEFORE.search(notes_source(attr))
+    linked = {page for page, _, _ in LINK.findall(found.group(1))} if found else set()
+    pages = order()
+    return tuple(page for page in pages[: pages.index(attr)] if page in linked)
+
+
+def opening_names(attr: str) -> tuple[str, ...]:
+    """The earlier pages page `attr`'s notes' opening paragraph, after its Before links and goals, links or names,
+    in the course's order: the page standard's item 5, the one line saying what it builds on."""
     import html as entities
 
     pages = order()
