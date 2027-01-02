@@ -63,7 +63,7 @@ use crate::page::{self, Page};
 use crate::plots;
 use crate::practice::{Action, PracticeWindow};
 use crate::present;
-use crate::settings::{Place, Saved, Settings};
+use crate::settings::{Saved, Settings};
 use crate::timing::{self, Ask, Scenario, Scenarios};
 
 /// Defaults' tooltip, the Python app's (`main_window.DEFAULTS_TIP`).
@@ -99,8 +99,8 @@ type Kept = (
 /// The Size box's sizes, the Python's (`display_size.SIZES`).
 const SIZES: [f32; 4] = [1.0, 1.25, 1.5, 2.0];
 /// A kept Size outside these is ignored (egui's own zoom keys stop at 0.2 and 5).
-const MIN_PERCENT: u32 = 50;
-const MAX_PERCENT: u32 = 300;
+pub const MIN_PERCENT: u32 = 50;
+pub const MAX_PERCENT: u32 = 300;
 
 const SIZE_TIP: &str = "Everything larger, for a projector or a screen across the room: text, lines, plots and \
                         figures alike (Ctrl+= and Ctrl+- step it, Ctrl+0 puts it back). Presenting (F5) folds the \
@@ -160,7 +160,6 @@ pub struct Shell {
     startup: Option<timing::Startup>,
     /// What's kept between runs (`settings`): none until `with_settings`.
     settings: Settings,
-    place: Option<Place>, // the window's, as the platform last told it: kept as it closes
     /// The pages shown, in this run or an earlier one.
     seen: BTreeSet<String>,
     /// Each page's Things to try tried (by number from 0), in this run or an earlier one, by its place in `order`.
@@ -247,7 +246,6 @@ impl Shell {
             stats: timing::overlay_asked(std::env::var("VIB_FRAME_STATS").ok()).then(timing::Overlay::new),
             startup: None,
             settings: Settings::none(),
-            place: None,
             seen: BTreeSet::new(),
             tried: vec![BTreeSet::new(); n_pages],
             restored: vec![false; n_pages],
@@ -508,7 +506,6 @@ impl Shell {
             .as_ref()
             .and_then(|name| self.paths.iter().position(|p| &p.name == name));
         self.paths_done.extend(saved.paths_done.iter().cloned());
-        self.place = saved.window;
         if let Some(percent) = saved.size.filter(|p| (MIN_PERCENT..=MAX_PERCENT).contains(p)) {
             self.size = percent as f32 / 100.0;
         }
@@ -669,7 +666,7 @@ impl Shell {
         self.save_settings();
     }
 
-    /// Everything kept written out now: `keep` when something's newly done, and the window's place as it closes.
+    /// Everything kept written out now: `keep` when something's newly done, and all of it as the app closes.
     fn save_settings(&mut self) {
         let mut solved: std::collections::BTreeMap<String, BTreeSet<String>> = Default::default();
         for (attr, key) in self.practice.solved() {
@@ -698,7 +695,7 @@ impl Shell {
             reviewed: self.practice.reviewed().clone(),
             finished: self.finished,
             size: Some(size_percent(self.size)).filter(|&p| p != 100),
-            window: self.place,
+            window: None, // eframe keeps the window's place now (`main.rs`, #1073 DST-2)
             path: self.path.map(|p| self.paths[p].name.clone()),
             paths_done: self.paths_done.clone(),
             serve_notes: self.settings.saved().serve_notes, // set by hand in the file, kept as it is
@@ -1638,43 +1635,10 @@ impl Shell {
     }
 }
 
-impl Shell {
-    /// The window's place as the platform tells it, noted each frame (written out as it closes, `on_exit`):
-    /// not while it's maximized or full screen, whose size isn't the reader's to come back to. The platform's
-    /// rectangles are in points, which Size scales; the place is kept at 100 % (points × the zoom), as `main.rs`
-    /// opens the window before Size is applied (#950 U3-1: at 150 % it shrank by a third each run).
-    fn track_place(&mut self, ctx: &egui::Context) {
-        let zoom = ctx.zoom_factor();
-        let place = ctx.input(|i| {
-            let v = i.viewport();
-            if v.maximized == Some(true) || v.fullscreen == Some(true) || v.minimized == Some(true) {
-                return None;
-            }
-            let inner = v.inner_rect?;
-            let outer = v.outer_rect;
-            Some(Place {
-                x: outer.map(|r| (r.min.x * zoom).round()),
-                y: outer.map(|r| (r.min.y * zoom).round()),
-                width: (inner.width() * zoom).round(),
-                height: (inner.height() * zoom).round(),
-            })
-        });
-        if place.is_some() {
-            self.place = place;
-        }
-    }
-
-    /// The window's place as last noted, if any.
-    pub fn place(&self) -> Option<Place> {
-        self.place
-    }
-}
-
 impl eframe::App for Shell {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let update_began = Instant::now();
         let ctx = ui.ctx().clone();
-        self.track_place(&ctx);
         self.timing_frame(&ctx);
         for go in self.served.as_ref().map(NotesServer::take).unwrap_or_default() {
             self.follow(&ctx, go);
@@ -1805,9 +1769,15 @@ impl eframe::App for Shell {
         }
     }
 
-    /// Closing: the window's place kept with the rest, so it opens there next time (#950 B7, U-5).
+    /// Closing: everything kept written out (eframe keeps the window's place, `main.rs`).
     fn on_exit(&mut self) {
         self.save_settings();
+    }
+
+    /// eframe keeps only the window's place (`main.rs`): nothing of egui's memory, which the settings don't
+    /// describe, and which would have the timing runs write a file.
+    fn persist_egui_memory(&self) -> bool {
+        false
     }
 }
 

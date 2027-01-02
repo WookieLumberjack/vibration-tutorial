@@ -64,8 +64,10 @@ The app draws its pages and keeps a few settings; it has no network client and s
 
 - **A settings file**, `egui-settings.json`, in your settings folder: `%APPDATA%\vib-tutorial` on Windows,
   `~/Library/Application Support/vib-tutorial` on macOS, `~/.config/vib-tutorial` (or `$XDG_CONFIG_HOME`) on
-  Linux. It holds the theme, the Size, the window's place, the pages you've seen and the problems you've solved.
-  If the app ever crashes, it writes `crash.txt` beside it. Delete the folder and the app starts afresh.
+  Linux. It holds the theme, the Size, the pages you've seen and the problems you've solved. Beside it,
+  `window.ron` holds the window's place (if the monitor it was on has gone, the app opens on one that's there; if
+  the window ever doesn't show, delete `window.ron` alone and it opens where a new window would, your progress kept). If
+  the app ever crashes, it writes `crash.txt` beside it. Delete the folder and the app starts afresh.
 - **A notes server, on this computer only.** F1 opens a page's notes in your browser. So that a goal's *Try it*
   and *Practice it* in the notes can reach back into the running app, the app serves the `notes` folder itself, at
   `http://127.0.0.1:47815/<token>/` (any free port if that one is taken). 127.0.0.1 is the loopback address:
