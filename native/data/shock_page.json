@@ -366,7 +366,7 @@
     },
     {
       "key": "more-q",
-      "title": "Predict: lighter damping",
+      "title": "Predict: heavier damping",
       "hint": "See <a href=\"page:shock_page#damping\">Damping</a>.",
       "figure": ""
     },

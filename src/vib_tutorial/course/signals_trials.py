@@ -381,27 +381,27 @@ def _more_averages(rng: np.random.Generator) -> Question:
 
 def _longer_block(rng: np.random.Generator) -> Question:
     return Question(
-        "A tone sits in white noise, read on a peak amplitude spectrum. The block is made 4 times longer (same "
+        "A tone sits in white noise, read on a peak amplitude spectrum. The block is made 16 times longer (same "
         "sample rate). What happens to the tone's line and to the noise around it?",
         0,
-        "The tone stays at its amplitude; the noise in each line falls by half (√4), since each line now holds "
-        "the noise in a band a quarter as wide. That is how a tone is dug out of noise.",
+        "The tone stays at its amplitude; the noise in each line falls to a quarter (√16), since each line now holds "
+        "the noise in a band a sixteenth as wide. That is how a tone is dug out of noise.",
         choices=(
-            "The tone stays; the noise halves",
+            "The tone stays; the noise falls to a quarter",
             "Both stay the same",
-            "The tone grows 4 times; the noise stays",
-            "Both halve",
+            "The tone grows 16 times; the noise stays",
+            "Both fall to a quarter",
         ),
         why=(
             "",
-            "Each line now holds the noise of a band a quarter as wide, so the noise in it falls by √4; the tone, "
+            "Each line now holds the noise of a band a sixteenth as wide, so the noise in it falls by √16; the tone, "
             "all in one line, keeps its amplitude.",
             "A peak amplitude spectrum reads a tone at its amplitude whatever the block; it's the noise per line "
-            "that falls, by √4.",
+            "that falls, by √16.",
             "The tone's power sits in one line however fine the lines are, so its amplitude stays; only the noise "
             "per line falls.",
         ),
-        setup=dict(force2=0.0, noise=2.0, block=4096, start=Start.SETTLED),
+        setup=dict(force2=0.0, noise=2.0, block=16384, start=Start.SETTLED),
         predict=True,
     )
 

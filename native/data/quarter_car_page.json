@@ -291,7 +291,7 @@
     },
     {
       "key": "soft-damper",
-      "title": "Predict: a softer damper",
+      "title": "Predict: a harder damper",
       "hint": "See <a href=\"page:quarter_car_page#conflict\">The conflict</a>.",
       "figure": "fig:quarter"
     },

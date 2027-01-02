@@ -252,27 +252,29 @@ def _lift(rng: np.random.Generator) -> Question:
     )
 
 
-def _soft_damper(rng: np.random.Generator) -> Question:
+def _hard_damper(rng: np.random.Generator) -> Question:
     return Question(
-        "The family car's damper is softened from 1.5 to 0.83 kN·s/m. What happens to comfort and grip?",
+        "The family car's damper is stiffened from 1.5 to 2.5 kN·s/m. What happens to comfort and grip?",
         0,
-        "Comfort improves (the body's acceleration falls from 1.48 to 1.36 m/s²) and grip worsens (the tire's load "
-        "swings by 29 % of its static load, not 23.9 %): the wheel hop is now lightly damped.",
+        "Comfort worsens (the body's acceleration rises from 1.48 to 1.76 m/s²) and grip improves a little (the "
+        "tire's load swings by 22.7 % of its static load, not 23.9 %): the wheel hop is better damped, at the body's "
+        "cost. Past about 2.5 kN·s/m grip worsens again (23.1 % at 3 kN·s/m).",
         choices=(
-            "Comfort improves, grip worsens",
+            "Comfort worsens, grip improves",
             "Both improve",
             "Both worsen",
-            "Comfort worsens, grip improves",
+            "Comfort improves, grip worsens",
         ),
         why=(
             "",
-            "The damper is the conflict: softer lets the body ride more gently, but it also lets the wheel hop more "
-            "freely, so the tire's load swings more.",
-            "A softer damper passes less of the road's harshness to the body: comfort improves; it's grip that "
-            "suffers.",
-            "That's a harder damper. Softening it takes the harshness out but lets the wheel hop, worsening grip.",
+            "The damper is the conflict: harder damps the wheel's hop, but it also passes more of the road's "
+            "harshness to the body.",
+            "A harder damper damps the wheel's hop: grip improves, here from 23.9 to 22.7 % of the static load; it's "
+            "comfort that suffers.",
+            "That's a softer damper. Stiffening it damps the wheel's hop, helping grip, but passes more of the road's "
+            "harshness to the body.",
         ),
-        setup=dict(damper=830.0, tab=TAB_TRADE),
+        setup=dict(damper=2500.0, tab=TAB_TRADE),
         predict=True,
     )
 
@@ -383,7 +385,7 @@ PROBLEMS = tuple(
         ("body-zeta", "The body's damping", "conflict", "The conflict", _body_zeta),
         ("sag", "Sag", "conflict", "The conflict", _sag),
         ("lift", "The tire off the road", "quarter-car", "The quarter-car", _lift),
-        ("soft-damper", "Predict: a softer damper", "conflict", "The conflict", _soft_damper),
+        ("soft-damper", "Predict: a harder damper", "conflict", "The conflict", _hard_damper),
         ("heavy-wheel", "Predict: a heavier wheel", "conflict", "The conflict", _heavy_wheel),
         ("faster", "Predict: four times as fast", "road", "A road as a random input", _faster),
         ("pitch-only", "Pitch without bounce", "wheelbase", "Wheelbase filtering", _pitch_only),

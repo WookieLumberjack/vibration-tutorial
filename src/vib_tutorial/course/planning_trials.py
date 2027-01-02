@@ -180,12 +180,12 @@ def _one_mode_share(rng: np.random.Generator) -> Question:
 
 def _bunched(rng: np.random.Generator) -> Question:
     return Question(
-        "Three sensors for a chain's first three modes are put on the three masses nearest the ground. What goes "
-        "wrong?",
+        "Three sensors for a chain's first three modes are put on the three masses at its free end, m6 to m8. What "
+        "goes wrong?",
         0,
-        "Near the ground every mode starts out the same way, so at those sensors the modes look alike (the "
-        "auto-MAC's off-diagonal near 1): spatial aliasing. The fit can hardly tell them apart, and the noise "
-        "in their estimates grows hugely (240 times for mode 1 on the eight-mass chain).",
+        "At the free end too the modes look alike, if less than near the ground (the auto-MAC's largest off-diagonal "
+        "0.82): three neighbors see too little of each shape to tell them apart, and the noise in the estimates grows "
+        "(44 times for mode 2 on the eight-mass chain). Spreading the sensors out is what keeps the shapes apart.",
         choices=(
             "The modes look alike at the sensors: the fit can't tell them apart",
             "Nothing: three sensors are enough for three modes",
@@ -194,41 +194,42 @@ def _bunched(rng: np.random.Generator) -> Question:
         ),
         why=(
             "",
-            "Three sensors can do it, but not bunched near the ground, where every mode starts out the same way: "
-            "there the modes look alike.",
-            "Near the ground the motion is smallest, if anything; the trouble is that the modes look alike there.",
-            "All three suffer: at those sensors every mode looks alike, and the noise in every estimate grows (240 "
-            "times for mode 1).",
+            "Three sensors can do it, but not bunched: three neighbors see too little of each shape, and there the "
+            "modes look alike (0.82).",
+            "The free end moves most, but a sensor's range isn't the trouble: the modes look alike at three "
+            "neighboring masses.",
+            "All three suffer: at those sensors the modes look alike, and the noise in every estimate grows (25, 44 "
+            "and 20 times).",
         ),
-        setup=dict(method=Method.HAND, hand=(0, 1, 2), tab=TAB_PLACEMENT, **EIGHT_FIELDS),
+        setup=dict(method=Method.HAND, hand=(5, 6, 7), tab=TAB_PLACEMENT, **EIGHT_FIELDS),
         predict=True,
     )
 
 
 def _ods_at_mode(rng: np.random.Generator) -> Question:
     return Question(
-        "A lightly damped chain is driven at exactly its second natural frequency. What does its operational "
+        "A lightly damped chain is driven at exactly its third natural frequency. What does its operational "
         "deflection shape look like?",
         0,
-        "Mode 2's shape: at its own frequency a lightly damped mode's response is 1/(2ζ) times its static share, "
-        "so it outweighs every other mode by far (MAC 0.999 on the eight-mass chain). Between modes, or with "
-        "heavy damping, the ODS is a mix.",
+        "Mode 3's shape: at its own frequency a lightly damped mode's response is 1/(2ζ) times its static share, "
+        "so it outweighs every other mode by far (MAC over 0.99 on the eight-mass chain), though mode 1 is much the "
+        "largest statically. Between modes, or with heavy damping, the ODS is a mix.",
         choices=(
-            "Mode 2's shape",
+            "Mode 3's shape",
             "Mode 1's shape, the largest",
             "The static deflection under the force",
             "An even mix of all the modes",
         ),
         why=(
             "",
-            "Mode 1 is the largest statically, but at mode 2's frequency mode 2's response is 1/(2ζ) times its "
+            "Mode 1 is the largest statically, but at mode 3's frequency mode 3's response is 1/(2ζ) times its "
             "static share: it outweighs the rest.",
             "That's the ODS near 0 Hz. At a natural frequency a lightly damped mode is amplified 1/(2ζ) times, and "
             "dominates.",
             "A mix is what a frequency between modes, or heavy damping, gives; at a light mode's own frequency it "
             "dominates.",
         ),
-        setup=dict(hz=2.755, tab=TAB_ODS, **EIGHT_FIELDS),
+        setup=dict(hz=4.487, tab=TAB_ODS, **EIGHT_FIELDS),
         predict=True,
     )
 
