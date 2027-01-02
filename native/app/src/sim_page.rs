@@ -726,7 +726,7 @@ impl SimPage {
                 next = system.resized(n).ok();
             }
             if ui
-                .button("Defaults")
+                .button("Default values")
                 .on_hover_text("Reset every mass, spring and damper to its default value, without friction")
                 .clicked()
             {
@@ -1611,7 +1611,7 @@ impl SimPage {
             "Position along chain (0 = ground)",
             "Normalized amplitude",
         )
-        .legend()
+        .legend_above() // the shapes fill every corner: inside, the legend hid a mode's end (#1073 WLK-10)
         .x_names(&names)
         .show(ui, move |p| {
             p.set_plot_bounds_x(-0.05 * n as f64..=1.05 * n as f64);
