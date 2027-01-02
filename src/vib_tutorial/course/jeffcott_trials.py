@@ -183,13 +183,17 @@ TRIALS = (
         "26.4 Hz and settles back.",
         target_rpm=4800.0,
         predict=Prediction(
-            "The unbalance doubled to 40 g·mm, still at 4800 rpm. How far does the disk whirl?",
-            ("About twice as far", "About the same", "Four times as far"),
-            0,
+            'Held at 4800 rpm, three times the critical, with 20 g·mm of unbalance on the 1 kg disk (its center of mass e = 20 µm off the axis). How far does the disk whirl?',
+            (
+                "Far more than 20 µm: it's unbalanced",
+                'About 20 µm, a little over',
+                'Hardly at all',
+            ),
+            1,
             why=(
-                "",
-                "Well above the critical the disk whirls about <m>e = U/m</m>: twice the unbalance, twice <m>e</m>.",
-                "The whirl goes as the unbalance, not its square.",
+                'Well above the critical the disk spins about its own center of mass: it whirls about e, a little over 20 µm.',
+                '',
+                'The disk spins about its center of mass, which sits 20 µm off the axis: it whirls about that far, the heavy spot inside its orbit.',
             ),
         ),
     ),

@@ -18,17 +18,17 @@
       "theory": false,
       "tab": 0,
       "predict": {
-        "prompt": "The same spring with three times the damping, 3 N·s/m, swept up and back down. Its swing…",
+        "prompt": "A hardening spring driven by 2 N, swept up from 1.91 Hz past the linear resonance (3.18 Hz), then back down. Its swing…",
         "choices": [
-          "jumps at the same two frequencies",
-          "jumps, at frequencies closer together",
-          "doesn't jump at all"
+          "follows one smooth curve both ways, peaking at 3.18 Hz",
+          "follows one curve both ways, peaking above 3.18 Hz",
+          "jumps: down at one frequency going up, up at a lower one coming down"
         ],
         "answer": 2,
-        "ordered": true,
+        "ordered": false,
         "why": [
-          "More damping lowers the peak, so the curve leans less: the folds move together, and by 3 N·s/m they've met and gone.",
-          "They do move together as the damping grows, but by 3 N·s/m they've met and gone: the curve no longer folds over.",
+          "A big swing is a stiff one, so the curve leans right and folds over: swept up it rides the upper branch to its fold and drops; back down it jumps up at the lower fold.",
+          "It does lean past 3.18 Hz, but so far that it folds over: the sweep up drops off the upper branch, and the sweep down jumps up, lower.",
           ""
         ],
         "order": [
@@ -110,23 +110,23 @@
       "theory": false,
       "tab": 0,
       "predict": {
-        "prompt": "Plucked from 80 mm instead of 50 mm. Its first swing is…",
+        "prompt": "Plucked from 50 mm on the hardening spring, nothing acting. As its swing dies away, its frequency…",
         "choices": [
-          "slower than 3.69 Hz",
-          "3.69 Hz again",
-          "faster than 3.69 Hz"
+          "rises",
+          "stays the same",
+          "falls toward the small swing's 3.18 Hz"
         ],
         "answer": 2,
         "ordered": true,
         "why": [
-          "A hardening spring is stiffer at a bigger swing, so a bigger swing is faster.",
-          "Only a linear spring's frequency is the same at every swing; this one stiffens as it stretches.",
+          "A hardening spring is stiffest at the biggest swing: as the swing shrinks it softens, and the frequency falls.",
+          "Only a linear spring's frequency is the same at every swing; this one's first swing is the fastest.",
           ""
         ],
         "order": [
-          2,
+          0,
           1,
-          0
+          2
         ]
       }
     },
@@ -147,23 +147,23 @@
       "theory": false,
       "tab": 0,
       "predict": {
-        "prompt": "The same spring, let go from 95 mm, inside the hilltop. It…",
+        "prompt": "A softening spring whose force is back to zero at 100 mm, the potential's hilltop. Let go from 102 mm, just past it. It…",
         "choices": [
-          "runs away all the same",
-          "swings back, slower than 3.18 Hz",
-          "swings back, faster than 3.18 Hz"
+          "swings back, slowly",
+          "sits still at 102 mm",
+          "runs away"
         ],
-        "answer": 1,
+        "answer": 2,
         "ordered": false,
         "why": [
-          "Inside the hilltop the spring still pulls back, however weakly: the mass swings back.",
-          "",
-          "A softening spring is weaker at a big swing, so a big swing is slower: its first is at 2.65 Hz."
+          "Past the hilltop the spring pushes outward: there's nothing to bring it back.",
+          "Only at the hilltop itself is there no force, and it's unstable there; at 102 mm the spring pushes outward.",
+          ""
         ],
         "order": [
+          0,
           1,
-          2,
-          0
+          2
         ]
       }
     },
@@ -184,22 +184,22 @@
       "theory": false,
       "tab": 2,
       "predict": {
-        "prompt": "Pumped at 3.18 Hz, the natural frequency itself, not twice it. Rest…",
+        "prompt": "No force: the linear spring's stiffness pulses ±30 % at 6.37 Hz, twice its natural frequency, the mass at rest but for a little noise. Rest…",
         "choices": [
-          "grows, faster",
-          "grows, slower",
-          "stays at rest"
+          "stays: nothing pushes it",
+          "shakes at 6.37 Hz, the pump's",
+          "grows into a swing at 3.18 Hz, half the pump's"
         ],
         "answer": 2,
         "ordered": false,
         "why": [
-          "The second tongue, at Ω = ω<sub>n</sub>, is narrow and starts higher: at μ = 0.3 and this damping, it hasn't opened yet.",
-          "The second tongue, at Ω = ω<sub>n</sub>, is narrow and starts higher: at μ = 0.3 and this damping, it hasn't opened yet, so rest stays.",
+          "Pumped at twice its frequency rest is unstable: the noise grows, as a swing pumped twice a swing does.",
+          "A pumped spring swings, if at all, at half the pump's frequency.",
           ""
         ],
         "order": [
-          1,
           2,
+          1,
           0
         ]
       }
@@ -221,23 +221,23 @@
       "theory": false,
       "tab": 0,
       "predict": {
-        "prompt": "Pumped at 5.09 Hz, 1.6 times the natural frequency, from rest. It…",
+        "prompt": "The same pump, ±30 % at 6.37 Hz, on the hardening spring. Rest grows into a swing, and then…",
         "choices": [
-          "stays at rest",
-          "swings at 2.55 Hz, half the pump's",
-          "swings at 5.09 Hz, the pump's"
+          "grows without bound, as the linear spring's does",
+          "settles at a steady size",
+          "dies away again"
         ],
-        "answer": 0,
+        "answer": 1,
         "ordered": false,
         "why": [
+          "As the swing grows the hardening spring stiffens, its frequency rising out of the tongue: it settles.",
           "",
-          "Only inside the tongue, 5.89 to 6.80 Hz here, is rest unstable: at 5.09 Hz nothing grows.",
-          "A pumped spring swings, if at all, at half the pump's frequency, and at 5.09 Hz rest is stable."
+          "It keeps its swing: once its frequency has risen out of the tongue the growth stops, and the pump holds it there."
         ],
         "order": [
-          0,
+          1,
           2,
-          1
+          0
         ]
       }
     },

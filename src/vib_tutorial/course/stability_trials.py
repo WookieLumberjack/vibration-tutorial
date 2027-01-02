@@ -104,14 +104,18 @@ TRIALS = (
         target_rpm=2000.0,
         top_rpm=4000.0,
         predict=Prediction(
-            "The shaft's internal damping doubled, to 100 N·s/m. Where does the whirl start to grow by itself now?",
-            ("Lower, nearer the critical", "Higher", "Nowhere: more damping holds it"),
-            0,
+            "The shaft's internal damping, 50 N·s/m at the disk, turns with it. Tapped at rest, at 1000 and at 2000 rpm, the forward whirl's damping…",
+            (
+                'grows with the speed',
+                'stays the same',
+                'falls with the speed',
+            ),
+            2,
+            ordered=True,
             why=(
-                "",
-                "Internal damping turns with the shaft: above the critical it pushes the whirl along, so more of it "
-                "feeds the whirl sooner.",
-                "The shaft's damping damps only below the critical; above it, it drives the whirl.",
+                'Internal damping turns with the shaft: the faster it spins, the less it resists the forward whirl, and past a speed it drives it.',
+                'It resists the whirl only as the shaft turns relative to it: the faster the spin, the less it damps the forward whirl.',
+                '',
             ),
         ),
     ),
@@ -126,15 +130,17 @@ TRIALS = (
         top_rpm=4000.0,
         element=3,
         predict=Prediction(
-            "With k<sub>xy</sub> at 3 kN/m the whirl grows at 1000 rpm. At 3000 rpm, does it still?",
-            ("Yes: the speed doesn't enter", "No: faster, it's stable", "Only faster than the critical"),
-            0,
+            "A fixed cross-coupled stiffness of 2 kN/m at the disk pushes it along its forward whirl. Tapped at 1000 rpm, against the supports' ζ = 0.046 for both, how do the whirls die away?",
+            (
+                'Both as before',
+                'The forward one slower, the backward one faster',
+                'The forward one faster, the backward one slower',
+            ),
+            1,
             why=(
-                "",
-                "The disk at midspan doesn't tilt, so the speed doesn't change its whirl: it's k<sub>xy</sub> against "
-                "the damping's c<i>ω</i>, both the same at any speed.",
-                "A fixed k<sub>xy</sub> doesn't grow with the speed, but neither does the damping: it grows at any "
-                "speed.",
+                'The push is along the forward whirl: it feeds the forward one and works against the backward one.',
+                '',
+                'Pushing along the forward whirl feeds it: it dies away slower, and the backward one faster.',
             ),
         ),
     ),

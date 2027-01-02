@@ -60,8 +60,6 @@ def test_bases_trials():
             assert n in note(name), (name, n)
 
     says("Pluck one mass", "0.699 s", "1.398 s")
-    weak = TwoMass(k2=10.0).modes()[0]
-    assert f"{weak[1]:.3f}" == "3.262" and f"{1 / (weak[1] - weak[0]):.1f}" == "12.7"
     t = next(t for t in TRIALS if t.name.startswith("The arrows along"))
     M, _, K = system(t).matrices()
     V = basis(t)
@@ -104,7 +102,7 @@ def test_bases_mass_weighted():
         assert mode_angle(TwoMass(m2=m2), True) == pytest.approx(90.0, abs=1e-9)
     t = next(t for t in TRIALS if t.name == "Unequal masses, mass-weighted")
     assert t.weighted and system(t) == s
-    assert mode_angle(TwoMass(m2=10.0), False) == pytest.approx(78.8, abs=0.05)  # the prediction's why
+    assert "80.1°" in t.predict.prompt and f"{mode_angle(s, False):.1f}" == "80.1"  # the prediction's
     p = plane_view(s, np.eye(2), False, True, True)
     a, b = (np.array([xs[1], ys[1]]) for xs, ys in p.modes)
     assert float(a @ b) == pytest.approx(0.0, abs=1e-9)  # drawn at right angles

@@ -2,7 +2,6 @@
 `tests/test_tutorial_numbers.py`, which checks every number in the notes is tied by a `quoted` call)."""
 
 import math
-from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -86,10 +85,8 @@ def test_state_space_trials():
 
     peak, at = passed_peak(1.0)
     says("The dampers couple the modes of M and K", f"{peak:.2f} mm", f"{at:.2f} s")
-    assert (
-        f"{passed_peak(2.0)[0]:.2f}" == "2.28"
-        and "2.28 mm" in trial("The dampers couple the modes of M and K").predict.why[1]
-    )
+    # its prediction: mode 1's pair climbs from zero, fed by mode 2 (#1073 CRS1-1: about the trial's own dampers)
+    assert peak > 0 and trial("The dampers couple the modes of M and K").predict.answer == 1
     s = v.system(trial("The same start"))
     x, xd = v.start_state(s, 1)
     sz = v.sizes(s, x[None, :], xd[None, :])
@@ -98,11 +95,9 @@ def test_state_space_trials():
     says("One state-space mode", f"{two.omega / TWO_PI:.3f} Hz", "−1.14 /s")
     one, _ = state_modes(*v.system(trial("Heavier dampers")).matrices())
     says("Heavier dampers", f"{-one.phase:.1f}°")
-    # its prediction: twice the dampers lag mode 1's masses further, 24.0°, and by 15 N·s/m less again, 21.4°
+    # its prediction: in mode 1, m₂ a little behind m₁ (a lag well short of opposed)
     heavier = trial("Heavier dampers")
-    lags = {c: -state_modes(*v.system(replace(heavier, c=c)).matrices())[0].phase for c in (5.0, 10.0, 15.0)}
-    assert f"{lags[10.0]:.1f}" == "24.0" and f"{lags[15.0]:.1f}" == "21.4" and lags[10.0] > lags[5.0]
-    assert "24.0°" in heavier.predict.why[1] and "21.4°" in heavier.predict.why[0]
+    assert 0 < -one.phase < 90 and heavier.predict.answer == 1
     one, two = state_modes(*v.system(trial("Mode 2 overdamped")).matrices())
     a, b = (e.real for e in two.eigenvalues)
     says("Mode 2 overdamped", f"−{-a:.1f}", f"−{-b:.1f} /s", f"{one.omega / TWO_PI:.3f} Hz", "18.8 N·s/m")
