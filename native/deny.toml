@@ -1,6 +1,7 @@
 # cargo-deny's checks of the workspace's dependencies (#950 B5, T-8), run by the Lint workflow: no crate with a
 # security advisory or yanked, every crate from crates.io, and every license one the project can ship (its own is
-# MIT; the app bundles them). `cargo deny check` runs them here.
+# MIT). `cargo deny check` runs them here. The release bundles carry the licenses' texts (about.toml, which accepts
+# the same list, and scripts/stage_licenses.py).
 
 [graph]
 all-features = false

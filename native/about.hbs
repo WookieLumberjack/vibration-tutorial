@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vibration tutorial: third-party notices</title>
+<style>
+body { font-family: sans-serif; max-width: 60em; margin: 2em auto; padding: 0 1em; line-height: 1.4; }
+pre { white-space: pre-wrap; background: #f4f4f4; padding: 1em; }
+li { margin: 0.2em 0; }
+</style>
+</head>
+<body>
+<h1>Third-party notices: @WHAT@</h1>
+<p>These Rust crates are built into @WHAT@. Each license text is given once, with the crates that use it. The fonts built into the app have their
+licenses in <code>fonts/</code> beside this file; the notes' own fonts and KaTeX carry theirs in
+<code>notes/fonts</code> and <code>notes/katex</code>.</p>
+<h2>Licenses used</h2>
+<ul>
+{{#each overview}}<li>{{name}} ({{count}})</li>
+{{/each}}</ul>
+<h2>The licenses</h2>
+{{#each licenses}}
+<h3>{{name}}</h3>
+<p>Used by:</p>
+<ul>
+{{#each used_by}}<li>{{crate.name}} {{crate.version}}{{#if crate.repository}} (<a href="{{crate.repository}}">{{crate.repository}}</a>){{/if}}</li>
+{{/each}}</ul>
+<pre>{{text}}</pre>
+{{/each}}
+</body>
+</html>

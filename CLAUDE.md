@@ -174,6 +174,7 @@ holds it in full, with the reasons (its file names are the Python app's; the rul
   its README), never editing CHANGELOG.md itself; a release runs `scripts/changelog.py` to fold them under
   *Unreleased*, then renames that to its version (`test_docs`).
 - Pushing a `v*` tag matching `pyproject.toml`'s and `native/Cargo.toml`'s version runs `release.yml`: the egui app,
-  unsigned, with its notes and LICENSE, on Linux, Windows and macOS, smoke-tested and published
+  unsigned, with its notes, LICENSE and the third-party licenses (`scripts/stage_licenses.py`, cargo-about), on
+  Linux, Windows and macOS, smoke-tested and published
   (`.github/release-notes.md`, a template whose `{changes}` `scripts/release_notes.py` fills with the version's
   CHANGELOG section). Try the builds on a branch with `gh workflow run release.yml --ref <branch>`.
