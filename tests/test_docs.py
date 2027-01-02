@@ -158,6 +158,16 @@ def test_the_changelog_fragments_are_one_bullet_each_and_fold_in():
     assert changelog.fold(top + "## Unreleased\n\n" + released, new[:1]) == (
         top + "## Unreleased\n\n- newer (#2)\n\n" + released
     )
+    # into a version bumped but not yet tagged (#1073 TST4): below its summary, above its bullets, redated
+    bumped = "## 0.4.0 (2026-12-27)\n\nSummary.\n\n- first\n\n"
+    assert changelog.fold_into(top + bumped + released, "0.4.0", new, "2026-12-30") == (
+        top + "## 0.4.0 (2026-12-30)\n\nSummary.\n\n- newer (#2)\n- new\n  wrapped (#1)\n- first\n\n" + released
+    )
+    assert changelog.fold_into(
+        top + "## 0.4.0 (2026-12-27)\n\nSummary.\n\n" + released, "0.4.0", new[:1], "2026-12-30"
+    ) == (top + "## 0.4.0 (2026-12-30)\n\nSummary.\n\n- newer (#2)\n\n" + released)
+    with pytest.raises(ValueError, match=r"no section for 9\.9\.9"):
+        changelog.fold_into(top + released, "9.9.9", new, "2026-12-30")
 
 
 def test_every_test_the_docs_name_exists():
