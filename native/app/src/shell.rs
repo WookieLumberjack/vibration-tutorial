@@ -35,7 +35,8 @@
 //! - A page whose goals are all met (each one's trial tried and its problem solved) is ticked in the course list.
 //! - A path (`links.PATHS`, picked over the course list, #950 B8 C-2) is a shorter way through: Previous and Next
 //!   (and Ctrl+PgUp/PgDown) step along its pages, n / N counts them, the course list mutes the pages off it, and a
-//!   group's progress and its recap count only the path's pages in it. Once every page of the path is done, a strip
+//!   group's progress and its recap count only the path's pages in it: a group the path holds in part recaps a line
+//!   on each of its pages on the path and names the rest, and its Review asks only their problems (#1073 CRS1-2). Once every page of the path is done, a strip
 //!   says so (`path_end`, once a path) with a Review of the path's problems. *Whole course* is no path.
 //! - The theme, the pages seen, the trials tried and the problems solved are kept between runs (`settings`, `with_settings`): saved
 //!   when one changes, not every frame.
@@ -722,10 +723,10 @@ impl Shell {
         }
         let done = (0..self.groups.len()).find(|&g| {
             let (done, total) = self.group_progress(g);
-            total > 0 && done == total && !self.recapped.contains(&self.groups[g].name)
+            total > 0 && done == total && !self.recapped.contains(&self.recap_key(g))
         });
         if let Some(g) = done {
-            self.recapped.insert(self.groups[g].name.clone());
+            self.recapped.insert(self.recap_key(g));
             self.recap = Some(g);
         }
     }
@@ -807,18 +808,61 @@ impl Shell {
         self.recap.map(|g| self.groups[g].name.as_str())
     }
 
-    /// The recap strip, once a group is done: what the group built, and a round of its problems mixed in Practice.
+    /// Group `g`'s pages on the path followed and off it, in the course's order (all on it for the whole course).
+    fn group_pages(&self, g: usize) -> (Vec<usize>, Vec<usize>) {
+        (0..self.order.len())
+            .filter(|&i| self.group_of[i] == g)
+            .partition(|&i| self.on_path(i))
+    }
+
+    /// How a group's recap is kept as shown: by its name, or on a path that leaves some of its pages out, by its
+    /// name and the path's, so the whole group's still recaps once the reader finishes it (#1073 CRS1-2).
+    fn recap_key(&self, g: usize) -> String {
+        let name = &self.groups[g].name;
+        match self.path {
+            Some(p) if !self.group_pages(g).1.is_empty() => format!("{name} · {}", self.paths[p].name),
+            _ => name.clone(),
+        }
+    }
+
+    /// The recap a group shows: its own, or on a path that leaves some of its pages out, a line on each page the
+    /// path holds and the names of the rest, so it never tells the reader they've read a page they skipped
+    /// (#1073 CRS1-2).
+    pub fn recap_text(&self, g: usize) -> String {
+        let (on, off) = self.group_pages(g);
+        if off.is_empty() {
+            return self.groups[g].recap.clone();
+        }
+        let read: Vec<String> = on
+            .iter()
+            .map(|&i| {
+                format!(
+                    "<b>{}</b>: {}",
+                    self.order[i].title,
+                    self.order[i].about.trim_end_matches('.')
+                )
+            })
+            .collect();
+        let skipped: Vec<&str> = off.iter().map(|&i| self.order[i].title.as_str()).collect();
+        format!("On this path, {}. Not on it: {}.", read.join("; "), skipped.join(", "))
+    }
+
+    /// The recap strip, once a group is done: what the group built, and a round of its problems mixed in Practice
+    /// (on a path, only its pages' problems).
     fn group_recap(&mut self, ui: &mut egui::Ui) {
         let Some(g) = self.recap else { return };
-        let (name, text) = (self.groups[g].name.clone(), self.groups[g].recap.clone());
+        let (name, text) = (self.groups[g].name.clone(), self.recap_text(g));
+        let (on, off) = self.group_pages(g);
         let (mut review, mut close) = (false, false);
         ui.horizontal_wrapped(|ui| {
             ui.strong(format!("✓ {name}."));
             crate::rich::label(ui, &text, false);
-            review = ui
-                .button(format!("Review: {name}"))
-                .on_hover_text("A round of the group's problems mixed together, with new numbers, in Practice")
-                .clicked();
+            let tip = if off.is_empty() {
+                "A round of the group's problems mixed together, with new numbers, in Practice"
+            } else {
+                "A round of the problems of the group's pages on this path, mixed together, with new numbers"
+            };
+            review = ui.button(format!("Review: {name}")).on_hover_text(tip).clicked();
             let r = ui.small_button("✕").on_hover_text("Close this");
             let enabled = r.enabled();
             r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Button, enabled, "Close the recap"));
@@ -826,7 +870,12 @@ impl Shell {
         });
         if review {
             self.practice.open = true;
-            self.practice.start_review(&name);
+            if off.is_empty() {
+                self.practice.start_review(&name);
+            } else {
+                let attrs: Vec<String> = on.iter().map(|&i| self.order[i].attr.clone()).collect();
+                self.practice.start_review_of(&self.recap_key(g), &attrs);
+            }
         }
         if review || close {
             self.recap = None;

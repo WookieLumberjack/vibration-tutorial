@@ -121,7 +121,7 @@ fn a_groups_recap_on_a_path_needs_only_its_pages_on_the_path() {
     for (followed, recaps) in [(Some("Essentials"), true), (None, false)] {
         let file = folder(&format!("recap-{recaps}")).join(FILE);
         std::fs::write(&file, serde_json::to_string(&done(&on, followed)).unwrap()).unwrap();
-        let mut h = harness(Settings::at(file));
+        let mut h = harness(Settings::at(file.clone()));
         h.run();
         let (d, total) = h.state().group_progress(g);
         assert_eq!(d == total, recaps, "{}: {d}/{total}", group.name);
@@ -130,6 +130,37 @@ fn a_groups_recap_on_a_path_needs_only_its_pages_on_the_path() {
             recaps,
             "{followed:?}"
         );
+        if recaps {
+            // #1073 CRS1-2: it recaps the pages read, names the rest, and reviews only the pages read
+            let text = h.state().recap_text(g);
+            let skipped = group
+                .pages
+                .iter()
+                .find(|p| !on.contains(&p.attr))
+                .expect("a page skipped");
+            assert!(text.starts_with("On this path,"), "{text}");
+            assert!(text.contains(&format!("Not on it: {}", skipped.title)), "{text}");
+            h.get_by_label(&format!("Review: {}", group.name)).click();
+            h.run();
+            let queue: Vec<String> = h
+                .state_mut()
+                .practice()
+                .review_queue()
+                .into_iter()
+                .map(|(a, _)| a.to_string())
+                .collect();
+            assert!(!queue.is_empty() && queue.iter().all(|a| on.contains(a)), "{queue:?}");
+            drop(h);
+            // the whole group done later, on the whole course: its own recap, once
+            let all: Vec<String> = group.pages.iter().map(|p| p.attr.clone()).collect();
+            let mut saved = done(&all, None);
+            saved.recapped = [format!("{} · Essentials", group.name)].into();
+            std::fs::write(&file, serde_json::to_string(&saved).unwrap()).unwrap();
+            let mut h = harness(Settings::at(file.clone()));
+            h.run();
+            assert_eq!(h.state().recap_showing(), Some(group.name.as_str()));
+            assert_eq!(h.state().recap_text(g), group.recap, "the group's own");
+        }
     }
 }
 
